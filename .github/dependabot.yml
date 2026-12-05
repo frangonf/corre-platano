@@ -7,7 +7,7 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      cargo-minor-and-patch:
+      cargo:
         patterns: ["*"]
         update-types: [minor, patch]
 
@@ -18,20 +18,8 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      schedule-x:
-        patterns: ["@schedule-x/*"]
-        update-types: [minor, patch]
-      radix-ui:
-        patterns: ["@radix-ui/*"]
-        update-types: [minor, patch]
-      tauri-js:
-        patterns: ["@tauri-apps/*"]
-        update-types: [minor, patch]
-      js-development:
-        dependency-type: development
-        update-types: [minor, patch]
-      js-production:
-        dependency-type: production
+      npm:
+        patterns: ["*"]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
