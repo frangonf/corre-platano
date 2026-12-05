@@ -33,12 +33,14 @@
 !/hk.pkl
 !/icon-manifest.json
 !/index.html
+!/messages/en.json
 !/mise.lock
 !/mise.toml
 !/package.json
 !/pnpm-lock.yaml
 !/pnpm-workspace.yaml
 !/prettier.config.ts
+!/project.inlang/settings.json
 !/public/fonts/**/*.pbf
 !/public/fonts/OFL.txt
 !/public/brand/correplatano-logo-yellow-black.png
@@ -64,6 +66,7 @@
 !/scripts/map-probe.test.ts
 !/scripts/android-tooling.test.ts
 !/scripts/android-tooling.ts
+!/scripts/compile-messages.ts
 !/scripts/run-android.ts
 !/tsconfig.app.json
 !/tsconfig.json
@@ -107,6 +110,7 @@ node_modules/
 dist/
 build/
 target/
+/src/paraglide/
 .pnpm-store/
 .vite/
 .turbo/

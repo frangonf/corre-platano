@@ -1,0 +1,21 @@
+{
+  "common_retry": "Try again",
+
+  "layout_app_name": "CorrePlatano",
+
+  "today_page_title": "Today",
+
+  "activities_page_title": "Activities",
+
+  "chart_activity_title": "Activity chart",
+
+  "map_activity_title": "Activity map",
+
+  "coach_page_title": "Coach",
+
+  "planner_page_title": "Plan",
+
+  "tracking_page_title": "Progress",
+
+  "settings_page_title": "Settings"
+}

@@ -8,7 +8,8 @@
     "dev": "tauri dev",
     "dev:web": "vite",
     "build": "pnpm build:web",
-    "build:web": "tsc -b && vite build",
+    "build:web": "pnpm messages:compile && tsc -b && vite build",
+    "messages:compile": "node scripts/compile-messages.ts",
     "format": "prettier --write . --ignore-unknown",
     "format:check": "prettier --check . --ignore-unknown",
     "lint": "oxlint --format=default",
@@ -18,7 +19,7 @@
     "test:tooling": "node --test scripts/*.test.ts",
     "test:web": "vitest run",
     "test:web:watch": "vitest",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "pnpm messages:compile && tsc -b --pretty false"
   },
   "engines": {
     "node": ">=26.8.2 <27",
@@ -49,6 +50,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@inlang/paraglide-js": "3.3.0",
+    "@inlang/plugin-message-format": "4.6.3",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.170.0",
     "@tauri-apps/cli": "2.13.0",
