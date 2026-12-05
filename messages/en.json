@@ -2,7 +2,9 @@
   "common_activity": "Activity",
   "common_distance_km": "{value} km",
   "common_distance_unavailable": "Distance unavailable",
+  "common_error_generic": "Something went wrong.",
   "common_retry": "Try again",
+  "common_technical_details": "Technical details",
   "common_time_unavailable": "Time unavailable",
 
   "layout_app_name": "CorrePlatano",
