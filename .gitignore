@@ -14,6 +14,8 @@
 # Toolchain and workspace configuration currently tracked by the project.
 !/.editorconfig
 !/.prettierignore
+!/.github/actionlint.yaml
+!/.github/dependabot.yml
 !/.github/zizmor.yml
 !/.github/workflows/ci.yml
 !/AGENTS.md

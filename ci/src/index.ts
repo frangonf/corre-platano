@@ -6,6 +6,7 @@ type CheckStep = {
 };
 
 const FRONTEND_CHECKS: readonly CheckStep[] = [
+  { name: "audit", command: ["pnpm", "audit", "-r"] },
   { name: "format", command: ["pnpm", "format:check"] },
   { name: "lint", command: ["pnpm", "lint"] },
   { name: "typecheck", command: ["pnpm", "typecheck"] },
@@ -90,7 +91,9 @@ export class Ci {
 
     return dag
       .container()
-      .from("node:26.8.2-bookworm-slim")
+      .from(
+        "node:26.8.2-bookworm-slim@sha256:cd9f682fa2885cd1056e830424764158570061c59736a1da836bc3d73df095ae",
+      )
       .withEnvVariable("DEBIAN_FRONTEND", "noninteractive")
       .withExec(["apt-get", "update", "-qq"])
       .withExec([
@@ -150,7 +153,9 @@ export class Ci {
 
     return dag
       .container()
-      .from("rust:1.98.1-bookworm")
+      .from(
+        "rust:1.98.1-bookworm@sha256:93ce27a88655056a51dbdd8f5f2d7ddc071c7b0070fb288a37b5a285fc83971e",
+      )
       .withEnvVariable("DEBIAN_FRONTEND", "noninteractive")
       .withEnvVariable("CARGO_INCREMENTAL", "0")
       .withExec(["apt-get", "update", "-qq"])
