@@ -27,7 +27,7 @@ futures-util = "=0.3.34"
 keyring-core = "=1.0.0"
 png = "=0.18.1"
 rig-agent = { version = "=0.42.0", default-features = false }
-rig-core = { version = "=0.42.0", default-features = false, features = ["rustls"] }
+rig-core = { version = "=0.46.0", default-features = false, features = ["rustls"] }
 reqwest = { version = "=0.13.5", default-features = false }
 rusqlite = { version = "=0.40.2", default-features = false, features = ["backup", "bundled"] }
 serde = { version = "=1.0.229", features = ["derive"] }
