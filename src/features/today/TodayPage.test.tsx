@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { m } from "@/paraglide/messages.js";
 import type { Plan } from "@/lib/planner";
 import type {
   DailySeries,
@@ -130,7 +131,7 @@ describe("today page", () => {
     expect(screen.getByText("10.00 km")).toBeVisible();
     expect(screen.getAllByText("1 missing distance")).toHaveLength(2);
     expect(screen.getByText("Walking")).toBeVisible();
-    expect(screen.getByText("Distance unavailable")).toBeVisible();
+    expect(screen.getByText(m.common_distance_unavailable())).toBeVisible();
   });
 
   it("shows upcoming planned sessions without changing their status", async () => {
