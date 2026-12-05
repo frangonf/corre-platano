@@ -1,0 +1,10 @@
+node_modules
+dist
+src/routeTree.gen.ts
+target
+ci/sdk
+src-tauri/gen
+specs/media
+pnpm-lock.yaml
+ci/pnpm-lock.yaml
+mise.lock

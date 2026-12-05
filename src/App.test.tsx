@@ -1,0 +1,528 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ActivityLibraryApi, ImportJob } from "@/lib/activity-library";
+import type { MapsApi } from "@/lib/maps";
+import type { PlannerApi } from "@/lib/planner";
+import type { MetricsApi } from "@/lib/tauri-metrics";
+import type { TrackingApi } from "@/lib/tracking";
+
+import App from "./App";
+
+function emptyLibraryApi(): ActivityLibraryApi {
+  return {
+    listActivities: vi.fn().mockResolvedValue([]),
+    activityDetail: vi.fn(),
+    startImport: vi.fn().mockResolvedValue(null),
+    getImportJob: vi.fn(),
+    cancelImportJob: vi.fn(),
+    listDuplicateCandidates: vi.fn().mockResolvedValue([]),
+    resolveDuplicate: vi.fn(),
+    selectActivitySource: vi.fn(),
+    updateAnnotations: vi.fn(),
+  };
+}
+
+function emptyMapsApi(): MapsApi {
+  return {
+    packStatus: vi.fn().mockResolvedValue({ pack: null, terrainPack: null }),
+    installPack: vi.fn(),
+    removePack: vi.fn(),
+    activityRoute: vi.fn().mockResolvedValue(null),
+    activityTerrainProfile: vi.fn().mockResolvedValue(null),
+  };
+}
+
+function emptyMetricsApi(): MetricsApi {
+  return {
+    profileHistory: vi.fn().mockResolvedValue([]),
+    upsertProfileEntry: vi.fn().mockResolvedValue(1),
+    deleteProfileEntry: vi.fn().mockResolvedValue(2),
+    loadSeed: vi.fn().mockResolvedValue(null),
+    upsertLoadSeed: vi.fn().mockResolvedValue(3),
+    clearLoadSeed: vi.fn().mockResolvedValue(4),
+    activityMetrics: vi.fn().mockResolvedValue(null),
+    activityChartData: vi.fn().mockResolvedValue(null),
+    activitySegmentMetrics: vi.fn().mockResolvedValue(null),
+    dailySeries: vi.fn().mockResolvedValue({
+      method: "hr-reserve-trimp",
+      methodVersion: "1",
+      rows: [],
+      seededFromZero: true,
+    }),
+    recentActivitySummary: vi.fn().mockResolvedValue({
+      startDate: "2026-09-10",
+      endDate: "2026-09-16",
+      activityCount: 0,
+      sports: [],
+    }),
+  };
+}
+
+function emptyPlannerApi(): PlannerApi {
+  return {
+    calendar: vi.fn().mockResolvedValue({
+      calendarRevision: 0,
+      plans: [],
+      templates: [],
+      manualActivities: [],
+      actualActivities: [],
+    }),
+    context: vi.fn().mockResolvedValue({
+      availability: [],
+      keyDates: [],
+      rowRevision: 0,
+    }),
+    updateContext: vi.fn(),
+    applyBatch: vi.fn(),
+    createPlan: vi.fn(),
+    updatePlan: vi.fn(),
+    deletePlan: vi.fn(),
+    copyPlan: vi.fn(),
+    createTemplate: vi.fn(),
+    applyTemplate: vi.fn(),
+    createManualActivity: vi.fn(),
+    suggestActuals: vi.fn(),
+    linkActual: vi.fn(),
+    unlinkActual: vi.fn(),
+    replaceManualWithFit: vi.fn(),
+    undo: vi.fn(),
+  };
+}
+
+function emptyTrackingApi(): TrackingApi {
+  return {
+    dashboard: vi.fn().mockResolvedValue({
+      goalProgress: [],
+      shoes: [],
+      removedActivities: [],
+      savedComparisons: [],
+      routeGroups: [],
+      achievements: [],
+      activityShoeIds: {},
+    }),
+    createGoal: vi.fn(),
+    reviseGoal: vi.fn(),
+    archiveGoal: vi.fn(),
+    createShoe: vi.fn(),
+    archiveShoe: vi.fn(),
+    setDefaultShoe: vi.fn(),
+    assignActivityShoe: vi.fn(),
+    createSavedComparison: vi.fn(),
+    createRouteGroup: vi.fn(),
+    removeActivity: vi.fn(),
+    restoreActivity: vi.fn(),
+  };
+}
+
+const noOpenedFits = () => Promise.resolve(() => undefined);
+
+const fictionalActivity = {
+  id: "fit:fictional:0",
+  rowRevision: 1,
+  startTimeUtc: 1_712_909_700,
+  localDate: "2024-04-12",
+  sport: "running",
+  subSport: "street",
+  distanceM: 7_500,
+  timerSeconds: 2_400,
+  elapsedSeconds: 2_400,
+  lapCount: 8,
+  duplicateStatus: "clear" as const,
+};
+
+const fictionalDetail = {
+  activity: fictionalActivity,
+  source: {
+    sourceSessionId: "fictional:0",
+    sha256: "fictional",
+    bytes: 30_000,
+    sourceName: "fictional-run.fit",
+    manufacturer: "Fictional Devices",
+    productName: "Fictional Trail Watch",
+    parserVersion: "fitparser-0.11.0/normalizer-1",
+    localDateSource: { kind: "fitOffset", offsetMinutes: 120 },
+  },
+  availableSources: [],
+  laps: [],
+  sampleCount: 2_401,
+  nonNullHeartRateCount: 2_390,
+  nonNullSpeedCount: 2_388,
+  nonNullCadenceCount: 2_388,
+  nonNullAltitudeCount: 2_389,
+  nonNullStepLengthCount: 2_388,
+  validPositionCount: 2_300,
+};
+
+const emptySeries = {
+  method: "hr-reserve-trimp",
+  methodVersion: "1",
+  rows: [],
+  seededFromZero: true,
+};
+
+function renderApp(
+  library: ActivityLibraryApi = emptyLibraryApi(),
+  metrics: MetricsApi = emptyMetricsApi(),
+  tracking: TrackingApi = emptyTrackingApi(),
+  maps: MapsApi = emptyMapsApi(),
+) {
+  return render(
+    <App
+      libraryApi={library}
+      mapsApi={maps}
+      metricsApi={metrics}
+      plannerApi={emptyPlannerApi()}
+      trackingApi={tracking}
+      watchOpenedFits={noOpenedFits}
+    />,
+  );
+}
+
+describe("application shell", () => {
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("hides the bottom navigation while the software keyboard is visible", async () => {
+    const originalViewport = Object.getOwnPropertyDescriptor(
+      window,
+      "visualViewport",
+    );
+    const viewport = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+    });
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      value: viewport,
+    });
+
+    try {
+      renderApp();
+      expect(
+        await screen.findByRole("navigation", { name: "Primary" }),
+      ).toBeVisible();
+
+      act(() => {
+        viewport.height = window.innerHeight - 300;
+        viewport.dispatchEvent(new Event("resize"));
+      });
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("navigation", { name: "Primary" }),
+        ).toBeNull(),
+      );
+    } finally {
+      if (originalViewport) {
+        Object.defineProperty(window, "visualViewport", originalViewport);
+      } else {
+        Reflect.deleteProperty(window, "visualViewport");
+      }
+    }
+  });
+
+  it("shows Today with the bottom navigation bar", async () => {
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Today" }),
+    ).toBeVisible();
+    expect(screen.getByText("Local-first")).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(nav).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+    expect(screen.getByRole("link", { name: "Activities" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Plan" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Import FIT" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the activity library through the bottom navigation", async () => {
+    renderApp();
+
+    fireEvent.click(await screen.findByRole("link", { name: "Activities" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Activities" }),
+    ).toBeVisible();
+    expect(await screen.findByText("No activities yet")).toBeVisible();
+  });
+
+  it("opens the planner and its Progress tab through the bottom navigation", async () => {
+    renderApp();
+
+    fireEvent.click(await screen.findByRole("link", { name: "Plan" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Plan" }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Progress" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Progress" }),
+    ).toBeVisible();
+    expect(screen.getByText(/No goals yet/)).toBeVisible();
+  });
+
+  it("keeps the activity sport filter as shareable URL state", async () => {
+    const api: ActivityLibraryApi = {
+      ...emptyLibraryApi(),
+      listActivities: vi.fn().mockResolvedValue([fictionalActivity]),
+    };
+    renderApp(api);
+
+    fireEvent.click(await screen.findByRole("link", { name: "Activities" }));
+    expect(await screen.findByText("2024-04-12")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Walking" }));
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe("#/activities?sport=walking");
+    });
+    expect(
+      await screen.findByText("No activities for this sport"),
+    ).toBeVisible();
+    expect(screen.queryByText("2024-04-12")).not.toBeInTheDocument();
+  });
+
+  it("opens an activity detail as a typed deep link and returns to the library", async () => {
+    const library: ActivityLibraryApi = {
+      ...emptyLibraryApi(),
+      listActivities: vi.fn().mockResolvedValue([fictionalActivity]),
+      activityDetail: vi.fn().mockResolvedValue(fictionalDetail),
+    };
+    renderApp(library);
+
+    fireEvent.click(await screen.findByRole("link", { name: "Activities" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "View activity" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Running" }),
+    ).toBeVisible();
+    expect(window.location.hash).toBe("#/activities/fit%3Afictional%3A0");
+    expect(
+      screen.getByRole("link", { name: "Back to activities" }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to activities" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Activities" }),
+    ).toBeVisible();
+  });
+
+  it("keeps the Today load method as shareable URL state", async () => {
+    const metrics: MetricsApi = {
+      ...emptyMetricsApi(),
+      dailySeries: vi.fn().mockResolvedValue({
+        ...emptySeries,
+        rows: [
+          {
+            localDate: "2024-04-12",
+            load: 89.5,
+            ctl: 2.1,
+            atl: 12.8,
+            tsb: -10.7,
+            dayKind: "full" as const,
+          },
+        ],
+      }),
+    };
+    renderApp(emptyLibraryApi(), metrics);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Session RPE" }));
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe("#/?method=session-rpe");
+    });
+    expect(metrics.dailySeries).toHaveBeenCalledWith("session-rpe");
+  });
+
+  it("opens settings with workspace tools and the profile entry point", async () => {
+    renderApp();
+
+    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: /Athlete profile/i }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Back up library" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Restore library" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Chart probe" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Map probe" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Coach probe" })).toBeVisible();
+  });
+
+  it("edits an effective-dated profile and optional CTL seed", async () => {
+    const metrics = emptyMetricsApi();
+    renderApp(emptyLibraryApi(), metrics);
+
+    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: /Athlete profile/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Athlete profile" }),
+    ).toBeVisible();
+
+    const profileForm = screen.getByRole("form", {
+      name: "Add or update a profile entry",
+    });
+    fireEvent.change(within(profileForm).getByLabelText("Effective date"), {
+      target: { value: "2026-01-01" },
+    });
+    fireEvent.change(within(profileForm).getByLabelText("Resting HR (bpm)"), {
+      target: { value: "50" },
+    });
+    fireEvent.change(within(profileForm).getByLabelText("Max HR (bpm)"), {
+      target: { value: "190" },
+    });
+    const zoneFields: Array<[string, string]> = [
+      ["Zone 1 up to (bpm)", "100"],
+      ["Zone 2 up to (bpm)", "120"],
+      ["Zone 3 up to (bpm)", "140"],
+      ["Zone 4 up to (bpm)", "160"],
+    ];
+    for (const [label, value] of zoneFields) {
+      fireEvent.change(within(profileForm).getByLabelText(label), {
+        target: { value },
+      });
+    }
+    fireEvent.click(
+      within(profileForm).getByRole("button", { name: "Save profile entry" }),
+    );
+
+    await waitFor(() => {
+      expect(metrics.upsertProfileEntry).toHaveBeenCalled();
+    });
+    expect(vi.mocked(metrics.upsertProfileEntry).mock.calls.at(0)?.[0]).toEqual(
+      {
+        effectiveDate: "2026-01-01",
+        restingHrBpm: 50,
+        maxHrBpm: 190,
+        zone1MaxBpm: 100,
+        zone2MaxBpm: 120,
+        zone3MaxBpm: 140,
+        zone4MaxBpm: 160,
+        cadenceUnit: "strides",
+      },
+    );
+
+    const seedForm = screen.getByRole("form", { name: "CTL seed" });
+    fireEvent.change(within(seedForm).getByLabelText("Effective date"), {
+      target: { value: "2026-01-01" },
+    });
+    fireEvent.change(within(seedForm).getByLabelText("Seed CTL"), {
+      target: { value: "40" },
+    });
+    fireEvent.change(within(seedForm).getByLabelText("Seed ATL"), {
+      target: { value: "15" },
+    });
+    fireEvent.click(
+      within(seedForm).getByRole("button", { name: "Save seed" }),
+    );
+
+    await waitFor(() => {
+      expect(metrics.upsertLoadSeed).toHaveBeenCalled();
+    });
+    expect(vi.mocked(metrics.upsertLoadSeed).mock.calls.at(0)?.[0]).toEqual({
+      effectiveDate: "2026-01-01",
+      ctl: 40,
+      atl: 15,
+    });
+  });
+
+  it("reports a completed portable snapshot", async () => {
+    render(
+      <App
+        libraryApi={emptyLibraryApi()}
+        metricsApi={emptyMetricsApi()}
+        watchOpenedFits={noOpenedFits}
+        createSnapshot={() => Promise.resolve(true)}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Back up library" }),
+    );
+
+    expect(await screen.findByText("Portable snapshot created.")).toBeVisible();
+  });
+
+  it("opens a probe as its own screen and maps back navigation to closing it", async () => {
+    renderApp();
+
+    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Coach probe" }));
+
+    expect(
+      await screen.findByRole("link", { name: "Close coach probe" }),
+    ).toBeVisible();
+
+    window.history.back();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Chart probe" })).toBeVisible();
+  });
+
+  it("opens the import status for a FIT delivered through the Android share sheet", async () => {
+    const sharedJob: ImportJob = {
+      id: 4,
+      status: "queued",
+      totalFiles: 1,
+      completedFiles: 0,
+      items: [],
+    };
+    const library = emptyLibraryApi();
+    vi.mocked(library.getImportJob).mockResolvedValue(sharedJob);
+    let receiveSharedJob: ((job: ImportJob) => void) | undefined;
+    render(
+      <App
+        libraryApi={library}
+        metricsApi={emptyMetricsApi()}
+        watchOpenedFits={(onJob) => {
+          receiveSharedJob = onJob;
+          return Promise.resolve(() => undefined);
+        }}
+      />,
+    );
+    await waitFor(() => expect(receiveSharedJob).toBeDefined());
+
+    act(() => {
+      receiveSharedJob?.(sharedJob);
+    });
+
+    expect(screen.getByText("Shared FIT import started.")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Activities" }),
+    ).toBeVisible();
+    expect(await screen.findByText("Importing 0 of 1 files")).toBeVisible();
+    expect(window.location.hash).toContain("importJob=4");
+  });
+});

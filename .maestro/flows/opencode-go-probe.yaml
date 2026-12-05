@@ -1,0 +1,42 @@
+appId: com.frangonf.correplatano
+name: OpenCode Go live coach probe
+androidWebViewHierarchy: devtools
+tags:
+  - live-provider
+---
+- launchApp:
+    clearState: true
+- assertVisible: CorrePlatano
+- scrollUntilVisible:
+    element: Open coach probe
+    direction: DOWN
+- tapOn: Open coach probe
+- scrollUntilVisible:
+    element: ".*deepseek-v4-flash.*"
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: OpenCode Go key stored securely
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: Start coach probe
+    direction: DOWN
+- tapOn: Start coach probe
+- extendedWaitUntil:
+    visible: Coach probe finished
+    timeout: 120000
+- assertVisible: "read_activity_summary executed.*5,000 m.*1,800 s.*5 laps"
+- assertVisible: "[1-5] of 5 model rounds"
+- scrollUntilVisible:
+    element: Start coach probe
+    direction: UP
+- tapOn: Start coach probe
+- scrollUntilVisible:
+    element: Cancel coach probe
+    direction: DOWN
+- tapOn: Cancel coach probe
+- extendedWaitUntil:
+    visible: Coach probe cancelled
+    timeout: 30000
+- assertNotVisible: Coach probe finished

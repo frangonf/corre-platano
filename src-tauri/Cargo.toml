@@ -1,0 +1,70 @@
+[package]
+name = "corre-platano"
+version = "0.1.0"
+description = "Local-first running and walking intelligence"
+authors = ["Fran Gonzalez"]
+edition = "2024"
+license = "MIT"
+
+[lib]
+name = "corre_platano_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "corre-platano"
+test = false
+bench = false
+
+[build-dependencies]
+tauri-build = { version = "=2.6.3", features = [] }
+
+[dependencies]
+chrono = "=0.4.45"
+chrono-tz = "=0.10.4"
+fitparser = "=0.11.0"
+flate2 = "=1.1.10"
+futures-util = "=0.3.34"
+keyring-core = "=1.0.0"
+png = "=0.18.1"
+rig-agent = { version = "=0.42.0", default-features = false }
+rig-core = { version = "=0.42.0", default-features = false, features = ["rustls"] }
+reqwest = { version = "=0.13.5", default-features = false }
+rusqlite = { version = "=0.40.2", default-features = false, features = ["backup", "bundled"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.151"
+sha2 = "=0.11.0"
+tauri = { version = "=2.11.5", features = [] }
+tauri-plugin-dialog = "=2.7.3"
+tauri-plugin-fs = "=2.5.2"
+tempfile = "=3.23.0"
+tokio = { version = "=1.53.1", features = ["macros"] }
+tokio-util = "=0.7.19"
+zip = { version = "=6.0.0", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "=1.0.0"
+jni = "=0.22.4"
+rustls-platform-verifier = "=0.7.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "=1.0.1", features = ["crypto-rust"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+apple-native-keyring-store = { version = "=1.0.2", features = ["keychain", "protected"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "=1.1.0"
+
+# Keep native probe links within CI and Android debug-build storage limits while
+# retaining line tables for useful crash locations.
+[profile.dev]
+debug = 1
+
+[profile.dev.package."*"]
+debug = 0
+
+[profile.test]
+debug = 1
+
+[profile.test.package."*"]
+debug = 0

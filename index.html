@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0c0a09" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/brand/correplatano-mobile-launcher.png"
+    />
+    <title>CorrePlatano</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0c0a09;
+      }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        background: #0c0a09;
+      }
+      #splash img {
+        display: block;
+        width: min(100%, 56.25dvh);
+        max-height: 100dvh;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="splash" role="status" aria-label="Loading CorrePlatano">
+      <img src="/brand/correplatano-splash-yellow-black.webp" alt="" />
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

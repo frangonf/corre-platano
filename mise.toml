@@ -1,0 +1,469 @@
+min_version = "2026.9.5"
+
+[settings]
+experimental = true
+lockfile = true
+minimum_release_age = "1d"
+
+[env]
+_.path = ["./node_modules/.bin"]
+HK_MISE = "1"
+HK_PKL_BACKEND = "pklr"
+
+[tools]
+node = "26.8.2"
+pnpm = "12.3.4"
+uv = "0.13.9"
+# rust is installed through mise's core:rust backend (rustup symlink mode).
+# Pin every rustup component the repo depends on so `mise install` is enough:
+# fmt/clippy drive the quality gates (mise tasks, hk hooks, dagger CI) and
+# rust-analyzer powers editors (nvim LSP) without manual rustup commands.
+rust = { version = "1.98.1", components = ["rustfmt", "clippy", "rust-analyzer"], mr_boxington = true }
+mr-boxington = "1.11.0"
+java = "temurin-17.0.18+8"
+android-sdk = "19.0"
+dagger = "0.21.9"
+hk = "1.58.1"
+fnox = "1.34.1"
+"http:maestro" = { version = "2.6.0", url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-{{ version }}/maestro.zip" }
+"github:zizmorcore/zizmor" = "v1.30.1"
+actionlint = "1.7.12"
+shellcheck = "0.11.0"
+"github:protomaps/go-pmtiles" = "1.31.2"
+
+[tasks."setup:linux"]
+description = "Install Linux packages for desktop builds and the Android emulator (Debian/Ubuntu)"
+run = """
+set -eu
+[ "$(uname -s)" = "Linux" ] || { echo "setup:linux only applies to Linux; macOS uses system frameworks."; exit 0; }
+command -v apt-get >/dev/null 2>&1 || { echo "setup:linux expects apt-get (Debian/Ubuntu)."; exit 1; }
+packages="pkg-config libdbus-1-dev libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev libxkbfile1 patchelf"
+missing=""
+for package in $packages; do
+  if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
+    missing="$missing $package"
+  fi
+done
+if [ -z "$missing" ]; then
+  echo "All required system packages are already installed."
+  exit 0
+fi
+echo "Installing:$missing"
+sudo apt-get update -qq
+sudo apt-get install -y $missing
+"""
+
+[tasks.install]
+description = "Install frontend and Rust dependencies from lockfiles"
+run = """
+pnpm install --frozen-lockfile
+cargo fetch --manifest-path src-tauri/Cargo.toml --locked
+"""
+
+[tasks.dev]
+description = "Run the Tauri desktop development shell"
+run = "pnpm tauri dev"
+
+[tasks."dev:web"]
+description = "Run the React UI in a browser"
+run = "pnpm dev:web"
+
+[tasks."android:sdk"]
+description = "Install the pinned Android SDK components with sdkmanager (idempotent)"
+run = """
+set -eu
+yes | sdkmanager --licenses >/dev/null
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+"""
+
+[tasks."android:init"]
+description = "Install the ARM64 Rust target and generate the Tauri Android project"
+depends = ["android:sdk"]
+run = """
+rustup target add aarch64-linux-android
+node scripts/run-android.ts pnpm tauri android init
+"""
+
+[tasks."android:avd:init"]
+description = "Install and create the pinned Pixel 9 Android 16 AVD"
+depends = ["android:sdk"]
+run = """
+set -eu
+export ANDROID_AVD_HOME="$(node scripts/android-avd-home.ts)"
+name="$(node scripts/android-avd-name.ts)"
+image="system-images;android-36;google_apis_playstore;x86_64"
+sdkmanager "emulator" "$image"
+rustup target add x86_64-linux-android
+emulator="$ANDROID_SDK_ROOT/emulator/emulator"
+if "$emulator" -list-avds | grep -Fqx "$name"; then
+  echo "Android virtual device $name is already configured."
+else
+  echo no | avdmanager create avd --force --name "$name" --package "$image" --device pixel_9
+fi
+"$emulator" -list-avds | grep -Fqx "$name"
+echo "Android virtual device $name is ready."
+"""
+
+[tasks."android:doctor"]
+description = "Check the local Java, Android and Tauri toolchain"
+run = """
+node scripts/run-android.ts java -version
+node scripts/run-android.ts sdkmanager --version
+node scripts/run-android.ts adb version
+node scripts/run-android.ts pnpm tauri --version
+"""
+
+[tasks."android:avd:doctor"]
+description = "Check the Pixel 9 AVD and host acceleration"
+run = """
+set -eu
+export ANDROID_AVD_HOME="$(node scripts/android-avd-home.ts)"
+name="$(node scripts/android-avd-name.ts)"
+emulator="$ANDROID_SDK_ROOT/emulator/emulator"
+[ -x "$emulator" ] || { echo "Android Emulator is missing. Run mise run android:avd:init."; exit 1; }
+"$emulator" -version >/dev/null || { echo "Android Emulator runtime libraries are missing. Run mise run setup:linux."; exit 1; }
+"$emulator" -list-avds | grep -Fqx "$name" || { echo "Android virtual device $name is missing. Run mise run android:avd:init."; exit 1; }
+if [ "$(uname -s)" = "Linux" ] && { [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; }; then
+  echo "KVM exists but is not accessible. Add $USER to the kvm group, then log out and back in:"
+  echo "  sudo usermod -aG kvm $USER"
+  exit 1
+fi
+"$emulator" -accel-check
+echo "Android virtual device $name and host acceleration are ready."
+"""
+
+[tasks."android:device"]
+description = "Reuse a ready device or start and wait for an Android emulator"
+run = "node scripts/run-android.ts node scripts/android-device.ts"
+
+[tasks."dev:android"]
+description = "Run the Tauri Android development build on a connected device"
+run = """
+set -eu
+host_args=""
+if [ -n "${TAURI_DEV_HOST:-}" ]; then
+  host_args="--host ${TAURI_DEV_HOST}"
+fi
+mise run map:galicia:prepare
+mise run map:galicia:terrain:prepare
+node scripts/run-android.ts pnpm tauri android dev ${host_args}
+"""
+
+[tasks."dev:android:probe"]
+description = "Run the live Android dev loop on a physical phone with the local OpenCode Go probe key"
+run = """
+set -eu
+env_file="${CORRE_PLATANO_ANDROID_PROBE_ENV_FILE:-.env.android-probe}"
+case "$env_file" in /*) ;; *) env_file="$PWD/$env_file" ;; esac
+[ -f "$env_file" ] || { echo "Missing $env_file. See docs/how-to/test-the-coach-probe.md."; exit 1; }
+set -a
+. "$env_file"
+set +a
+[ -n "${OPENCODE_API_KEY:-}" ] || { echo "OPENCODE_API_KEY is missing from $env_file."; exit 1; }
+export CORRE_PLATANO_DEV_OPENCODE_API_KEY="$OPENCODE_API_KEY"
+unset OPENCODE_API_KEY
+export TAURI_DEV_HOST="$(node scripts/android-dev-host.ts)"
+echo "Live Android dev server: http://${TAURI_DEV_HOST}:1420 (phone on the same Wi-Fi)"
+mise run dev:android
+"""
+
+[tasks."build:android"]
+description = "Build a debug Android APK through the Tauri CLI"
+run = """
+set -eu
+mise run map:galicia:prepare
+mise run map:galicia:terrain:prepare
+target="$(node scripts/android-build-target.ts)"
+node scripts/run-android.ts pnpm tauri android build --debug --apk --target "$target"
+"""
+
+[tasks."build:android:probe"]
+description = "Build a debug Android APK with the local OpenCode Go probe key"
+run = """
+set -eu
+env_file="${CORRE_PLATANO_ANDROID_PROBE_ENV_FILE:-.env.android-probe}"
+case "$env_file" in /*) ;; *) env_file="$PWD/$env_file" ;; esac
+[ -f "$env_file" ] || { echo "Missing $env_file. See docs/how-to/test-the-coach-probe.md."; exit 1; }
+set -a
+. "$env_file"
+set +a
+[ -n "${OPENCODE_API_KEY:-}" ] || { echo "OPENCODE_API_KEY is missing from $env_file."; exit 1; }
+export CORRE_PLATANO_DEV_OPENCODE_API_KEY="$OPENCODE_API_KEY"
+unset OPENCODE_API_KEY
+mise run build:android
+"""
+
+[tasks."distribute:android"]
+description = "Build an ARM64 debug APK without probe credentials and upload it to invited Firebase testers"
+run = "node --env-file-if-exists=.env.firebase scripts/android-distribute.ts"
+
+[tasks."install:android"]
+description = "Install the latest debug APK on one ready Android device"
+run = "node scripts/run-android.ts node scripts/android-install.ts"
+
+[tasks."deploy:android"]
+description = "Build, install, cold-launch and verify the secret-free app on the Moto G85 5G"
+run = "node scripts/run-android.ts node scripts/android-deploy.ts"
+
+[tasks."deploy:android:probe"]
+description = "Build, install, cold-launch and verify the probe app on the Moto G85 5G"
+run = "node scripts/run-android.ts node scripts/android-deploy.ts --probe"
+
+[tasks."map:probe:prepare"]
+description = "Prepare the pinned Lugo city PMTiles pack for the S0 device probe"
+run = """
+set -eu
+source="$PWD/src-tauri/maps/lugo-s0.pmtiles"
+output="${LUGO_PMTILES_PATH:-$PWD/.cache/maps/lugo-s0.pmtiles}"
+expected="edfdf7621c2e4e772dfa94d6119d35c0014d0c985df6a547f280a50bc0f096e5"
+has_expected_hash() {
+  node --input-type=module -e '
+    import { createHash } from "node:crypto";
+    import { readFileSync } from "node:fs";
+    const [path, expected] = process.argv.slice(1);
+    const actual = createHash("sha256").update(readFileSync(path)).digest("hex");
+    process.exitCode = actual === expected ? 0 : 1;
+  ' -- "$1" "$expected"
+}
+mkdir -p "$(dirname "$output")"
+if [ -f "$output" ] && has_expected_hash "$output"; then
+  echo "Lugo PMTiles already prepared at $output"
+  exit 0
+fi
+trap 'rm -f "$output.tmp"' EXIT
+cp "$source" "$output.tmp"
+if ! has_expected_hash "$output.tmp"; then
+  echo "SHA-256 verification failed for $output.tmp" >&2
+  exit 1
+fi
+mv "$output.tmp" "$output"
+echo "Prepared $output"
+"""
+
+[tasks."map:galicia:prepare"]
+description = "Download and verify the pinned Galicia vector PMTiles pack"
+run = "node scripts/prepare-galicia-map.ts vector"
+
+[tasks."map:galicia:terrain:prepare"]
+description = "Download and verify the pinned Galicia terrain PMTiles pack"
+run = "node scripts/prepare-galicia-map.ts terrain"
+
+[tasks."clean:android"]
+description = "Remove generated ARM64, x86_64 and Gradle build artifacts"
+run = """
+cargo clean --manifest-path src-tauri/Cargo.toml --target-dir src-tauri/target/aarch64-linux-android
+cargo clean --manifest-path src-tauri/Cargo.toml --target-dir src-tauri/target/x86_64-linux-android
+if [ -x src-tauri/gen/android/gradlew ]; then
+  src-tauri/gen/android/gradlew -p src-tauri/gen/android clean
+fi
+"""
+
+[tasks."clean:rust"]
+description = "Remove every Rust build artifact in src-tauri/target (desktop and Android)"
+run = "cargo clean --manifest-path src-tauri/Cargo.toml"
+
+[tasks."clean:web"]
+description = "Remove frontend dependencies and Vite build output"
+run = "rm -rf node_modules dist"
+
+[tasks."clean:mbx"]
+description = "Evict mbx cache objects until the machine-wide store fits MBX_MAX_SIZE (default 50MiB)"
+run = """
+set -eu
+budget="${MBX_MAX_SIZE:-50MiB}"
+mbx gc --max-size "$budget"
+"""
+
+[tasks.clean]
+description = "Remove all build artifacts, dependencies and caches (Android, Rust, web, mbx)"
+run = """
+set -eu
+mise run clean:android
+mise run clean:rust
+mise run clean:web
+mise run clean:mbx
+"""
+
+[tasks."test:android"]
+description = "Build, install and smoke-test the Android app (Maestro journey is Pixel AVD-scoped)"
+run = """
+set -eu
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+device_abi="$(node scripts/run-android.ts adb -s "$serial" shell getprop ro.product.cpu.abi)"
+target="$(node scripts/android-build-target.ts "$device_abi")"
+echo "Building Android target $target for $serial ($device_abi)."
+mise run map:galicia:prepare
+mise run map:galicia:terrain:prepare
+node scripts/run-android.ts pnpm tauri android build --debug --apk --target "$target"
+ANDROID_SERIAL="$serial" node scripts/run-android.ts node scripts/android-install.ts
+device_date="$(node scripts/run-android.ts adb -s "$serial" shell date +%Y-%m-%d | tr -d '[:space:]')"
+python3 src-tauri/tests/fixtures/generate_synthetic_fit.py --date "$device_date" --output .cache/android/synthetic-activity.fit
+node scripts/run-android.ts adb -s "$serial" push .cache/android/synthetic-activity.fit /sdcard/Download/synthetic-activity.fit
+node scripts/run-android.ts adb -s "$serial" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/synthetic-activity.fit
+ANDROID_SERIAL="$serial" node scripts/run-android.ts maestro test --config .maestro/config.yaml --device "$serial" .maestro/flows/smoke.yaml
+"""
+
+[tasks."test:android:avd"]
+description = "Run the Pixel-scoped Android smoke on the pinned Pixel 9 AVD"
+depends = ["android:avd:init"]
+run = """
+set -eu
+export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
+export CORRE_PLATANO_ANDROID_TARGET=x86_64
+export CORRE_PLATANO_ANDROID_HEADLESS="${CORRE_PLATANO_ANDROID_HEADLESS:-1}"
+# A named AVD owns this journey. Never inherit another project's emulator serial.
+unset ANDROID_SERIAL
+mise run android:avd:doctor
+# Keep connectivity unchanged: toggling airplane mode can destroy wireless ADB sessions.
+mise run test:android
+"""
+
+[tasks."test:android:avd:probe"]
+description = "Run the Pixel smoke and live OpenCode Go probe with the local key"
+run = """
+set -eu
+env_file="${CORRE_PLATANO_ANDROID_PROBE_ENV_FILE:-.env.android-probe}"
+case "$env_file" in /*) ;; *) env_file="$PWD/$env_file" ;; esac
+[ -f "$env_file" ] || { echo "Missing $env_file. See docs/how-to/test-the-coach-probe.md."; exit 1; }
+set -a
+. "$env_file"
+set +a
+[ -n "${OPENCODE_API_KEY:-}" ] || { echo "OPENCODE_API_KEY is missing from $env_file."; exit 1; }
+export CORRE_PLATANO_DEV_OPENCODE_API_KEY="$OPENCODE_API_KEY"
+unset OPENCODE_API_KEY
+export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
+export CORRE_PLATANO_ANDROID_TARGET=x86_64
+unset ANDROID_SERIAL
+mise run test:android:avd
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+ANDROID_SERIAL="$serial" node scripts/run-android.ts maestro test --config .maestro/config.yaml --device "$serial" .maestro/flows/opencode-go-probe.yaml
+"""
+
+[tasks."test:android:rerun"]
+description = "Rerun the Android smoke flow against the selected installed app"
+run = """
+set -eu
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+device_date="$(node scripts/run-android.ts adb -s "$serial" shell date +%Y-%m-%d | tr -d '[:space:]')"
+python3 src-tauri/tests/fixtures/generate_synthetic_fit.py --date "$device_date" --output .cache/android/synthetic-activity.fit
+node scripts/run-android.ts adb -s "$serial" push .cache/android/synthetic-activity.fit /sdcard/Download/synthetic-activity.fit
+node scripts/run-android.ts adb -s "$serial" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/synthetic-activity.fit
+ANDROID_SERIAL="$serial" node scripts/run-android.ts maestro test --config .maestro/config.yaml --device "$serial" .maestro/flows/smoke.yaml
+"""
+
+[tasks."test:android:avd:rerun"]
+description = "Rerun the Android smoke on the dedicated CorrePlatano Maestro AVD"
+depends = ["android:avd:init"]
+run = """
+set -eu
+export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
+export CORRE_PLATANO_ANDROID_HEADLESS="${CORRE_PLATANO_ANDROID_HEADLESS:-1}"
+unset ANDROID_SERIAL
+mise run android:avd:doctor
+# Keep connectivity unchanged: toggling airplane mode can destroy wireless ADB sessions.
+mise run test:android:rerun
+"""
+
+[tasks.format]
+alias = "fmt"
+description = "Format documentation, frontend and Rust files"
+run = """
+pnpm format
+cargo fmt --manifest-path src-tauri/Cargo.toml --all
+"""
+
+[tasks."format:check"]
+alias = "fmtcheck"
+description = "Check documentation, frontend and Rust formatting"
+run = """
+pnpm format:check
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+"""
+
+[tasks."lint:web"]
+description = "Lint the React frontend"
+run = "pnpm lint"
+
+[tasks."lint:rust"]
+description = "Lint the Rust/Tauri crate"
+run = "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings"
+
+[tasks."actions:lint"]
+description = "Lint GitHub Actions workflows"
+run = "actionlint .github/workflows/*.yml"
+
+[tasks."actions:audit"]
+description = "Audit GitHub Actions workflows with strict zizmor settings"
+run = "zizmor --pedantic --no-ignores .github/workflows"
+
+[tasks.lint]
+description = "Run all static analysis"
+run = """
+mise run lint:web
+mise run lint:rust
+mise run actions:lint
+mise run actions:audit
+"""
+
+[tasks.typecheck]
+alias = "tc"
+description = "Type-check the React frontend"
+run = "pnpm typecheck"
+
+[tasks."test:web"]
+description = "Run frontend unit tests"
+run = "pnpm test:web"
+
+[tasks."test:tooling"]
+description = "Run repository tooling unit tests"
+run = "pnpm test:tooling"
+
+[tasks."test:fixtures"]
+description = "Test synthetic FIT fixture generation"
+run = "python3 -B -m unittest discover -s src-tauri/tests/fixtures -p test_generate_synthetic_fit.py"
+
+[tasks."test:rust"]
+description = "Run Rust unit and integration tests"
+run = "cargo test --manifest-path src-tauri/Cargo.toml --locked"
+
+[tasks.test]
+description = "Run all unit and integration tests"
+run = """
+mise run test:web
+mise run test:tooling
+mise run test:fixtures
+mise run test:rust
+"""
+
+[tasks."build:web"]
+description = "Build the React frontend"
+run = "pnpm build:web"
+
+[tasks."build:rust"]
+description = "Build the Rust/Tauri desktop binary"
+run = "cargo build --manifest-path src-tauri/Cargo.toml --bin corre-platano --locked"
+
+[tasks.build]
+description = "Build the frontend and Rust/Tauri crate"
+run = """
+mise run build:web
+mise run build:rust
+"""
+
+[tasks.verify]
+description = "Run every local quality gate"
+run = """
+mise run format:check
+mise run lint
+mise run typecheck
+mise run test
+mise run build
+"""
+
+[tasks."ci:dagger"]
+description = "Run the same containerized checks used by GitHub Actions"
+run = "mise exec -- dagger call -m ci check --source=."
+
+[tasks."hooks:install"]
+description = "Install git hooks with mise-managed tools"
+run = "hk install --mise"

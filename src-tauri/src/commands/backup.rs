@@ -1,0 +1,222 @@
+use std::{
+    fs,
+    io::{self, Read as _, Write as _},
+    path::Path,
+};
+
+use tauri_plugin_fs::{FilePath, FsExt as _, OpenOptions};
+
+use crate::{backup, library::LibraryRuntime};
+
+const MAX_PORTABLE_SNAPSHOT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const STAGING_MARKER: &str = ".corre-snapshot-staging";
+const STAGING_MARKER_CONTENTS: &[u8] = b"corre-platano snapshot staging v1\n";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_cleans_owned_staging_but_preserves_unrecognized_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = crate::storage::LibraryStorage::open(root.path(), "Europe/Madrid").unwrap();
+        let first = stage_snapshot(root.path(), &b"private backup"[..]).unwrap();
+        let first_path = first.keep();
+        let export = create_staging(root.path(), "snapshot-export-").unwrap();
+        fs::write(export.path().join("snapshot.tmp"), b"unfinished").unwrap();
+        let export_path = export.keep();
+        let unknown_contents = create_staging(root.path(), "snapshot-export-").unwrap();
+        fs::write(unknown_contents.path().join("precious"), b"keep").unwrap();
+        let unknown_path = unknown_contents.keep();
+        let other = root.path().join("snapshot-export-user-data");
+        fs::create_dir(&other).unwrap();
+        fs::write(other.join("precious"), b"do not delete").unwrap();
+        let lookalike = root.path().join("snapshot-restore-ABC123");
+        fs::create_dir(&lookalike).unwrap();
+        fs::write(lookalike.join("snapshot"), b"user data").unwrap();
+        let second = crate::storage::LibraryStorage::open(root.path(), "Europe/Madrid").unwrap();
+        assert!(
+            first_path.exists(),
+            "an in-process open must not clean active staging"
+        );
+        drop(second);
+        drop(storage);
+        let reopened = crate::storage::LibraryStorage::open(root.path(), "Europe/Madrid").unwrap();
+        assert!(!first_path.exists());
+        assert!(!export_path.exists());
+        assert_eq!(fs::read(unknown_path.join("precious")).unwrap(), b"keep");
+        assert_eq!(fs::read(other.join("precious")).unwrap(), b"do not delete");
+        assert_eq!(fs::read(lookalike.join("snapshot")).unwrap(), b"user data");
+        drop(reopened);
+    }
+
+    #[test]
+    fn overlapping_restore_staging_keeps_each_selected_input() {
+        let root = tempfile::tempdir().unwrap();
+        let first = stage_snapshot(root.path(), &b"first archive"[..]).unwrap();
+        let second = stage_snapshot(root.path(), &b"second archive"[..]).unwrap();
+        assert_ne!(first.path(), second.path());
+        assert_eq!(
+            fs::read(first.path().join("snapshot")).unwrap(),
+            b"first archive"
+        );
+        assert_eq!(
+            fs::read(second.path().join("snapshot")).unwrap(),
+            b"second archive"
+        );
+        drop(first);
+        assert_eq!(
+            fs::read(second.path().join("snapshot")).unwrap(),
+            b"second archive"
+        );
+    }
+}
+
+fn create_staging(root: &Path, prefix: &str) -> io::Result<tempfile::TempDir> {
+    let temporary = tempfile::Builder::new().prefix(prefix).tempdir_in(root)?;
+    fs::write(
+        temporary.path().join(STAGING_MARKER),
+        STAGING_MARKER_CONTENTS,
+    )?;
+    Ok(temporary)
+}
+
+pub(crate) fn cleanup_abandoned_staging(root: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let suffix = name
+            .strip_prefix("snapshot-export-")
+            .or_else(|| name.strip_prefix("snapshot-restore-"));
+        if !suffix.is_some_and(|value| {
+            value.len() == 6 && value.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        }) || !entry.file_type()?.is_dir()
+        {
+            continue;
+        }
+        let path = entry.path();
+        let marker = path.join(STAGING_MARKER);
+        if !fs::symlink_metadata(&marker).is_ok_and(|metadata| {
+            metadata.file_type().is_file() && metadata.len() == STAGING_MARKER_CONTENTS.len() as u64
+        }) || fs::read(&marker).ok().as_deref() != Some(STAGING_MARKER_CONTENTS)
+        {
+            continue;
+        }
+        let mut safe = true;
+        for child in fs::read_dir(&path)? {
+            let child = child?;
+            if ![STAGING_MARKER, "snapshot", "snapshot.tmp"]
+                .iter()
+                .any(|name| child.file_name() == *name)
+                || !child.file_type()?.is_file()
+            {
+                safe = false;
+                break;
+            }
+        }
+        if safe {
+            fs::remove_dir_all(path)?;
+        }
+    }
+    Ok(())
+}
+
+fn stage_snapshot(root: &Path, mut input: impl io::Read) -> io::Result<tempfile::TempDir> {
+    let temporary = create_staging(root, "snapshot-restore-")?;
+    let mut output = fs::File::create(temporary.path().join("snapshot"))?;
+    let copied = io::copy(
+        &mut (&mut input).take(MAX_PORTABLE_SNAPSHOT_BYTES + 1),
+        &mut output,
+    )?;
+    if copied > MAX_PORTABLE_SNAPSHOT_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "snapshot exceeds the configured input limit",
+        ));
+    }
+    output.sync_all()?;
+    Ok(temporary)
+}
+
+#[tauri::command]
+pub async fn create_library_snapshot(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    destination: FilePath,
+) -> Result<(), String> {
+    if library
+        .imports
+        .has_active_jobs()
+        .map_err(|error| error.to_string())?
+    {
+        return Err("wait for active FIT imports before creating a snapshot".to_string());
+    }
+    let temporary = create_staging(library.storage.root(), "snapshot-export-")
+        .map_err(|error| format!("could not stage snapshot: {error}"))?;
+    let storage = library.storage.clone();
+    let temporary = tauri::async_runtime::spawn_blocking(move || {
+        backup::create_snapshot(&storage, &temporary.path().join("snapshot"))?;
+        Ok::<_, backup::BackupError>(temporary)
+    })
+    .await
+    .map_err(|error| format!("snapshot task failed: {error}"))?
+    .map_err(|error| error.to_string())?;
+
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    let mut output = app
+        .fs()
+        .open(destination, options)
+        .map_err(|error| format!("could not create snapshot destination: {error}"))?;
+    let storage = library.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || -> io::Result<()> {
+        let _storage = storage;
+        let mut input = fs::File::open(temporary.path().join("snapshot"))?;
+        io::copy(&mut input, &mut output)?;
+        output.flush()
+    })
+    .await
+    .map_err(|error| format!("snapshot copy task failed: {error}"))?
+    .map_err(|error| format!("could not write snapshot: {error}"))
+}
+
+#[tauri::command]
+pub async fn restore_library_snapshot(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    source: FilePath,
+) -> Result<(), String> {
+    let storage = library.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || storage.recover_pending_restore())
+        .await
+        .map_err(|error| format!("restore recovery task failed: {error}"))?
+        .map_err(|error| error.to_string())?;
+    if library
+        .imports
+        .has_active_jobs()
+        .map_err(|error| error.to_string())?
+    {
+        return Err("cancel or finish active FIT imports before restoring a snapshot".to_string());
+    }
+    let mut options = OpenOptions::new();
+    options.read(true);
+    let input = app
+        .fs()
+        .open(source, options)
+        .map_err(|error| format!("could not read snapshot: {error}"))?;
+    let staging_storage = library.storage.clone();
+    let temporary =
+        tauri::async_runtime::spawn_blocking(move || stage_snapshot(staging_storage.root(), input))
+            .await
+            .map_err(|error| format!("snapshot copy task failed: {error}"))?
+            .map_err(|error| format!("could not stage snapshot: {error}"))?;
+
+    let storage = library.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        backup::restore_snapshot(&storage, &temporary.path().join("snapshot"))
+    })
+    .await
+    .map_err(|error| format!("restore task failed: {error}"))?
+    .map_err(|error| error.to_string())
+}

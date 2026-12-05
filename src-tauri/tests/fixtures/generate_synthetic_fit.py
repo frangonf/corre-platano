@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Generate the two public, wholly invented running FIT fixtures (Python 3 only).
+
+Run: python3 src-tauri/tests/fixtures/generate_synthetic_fit.py
+For a dated smoke fixture without modifying either checked-in file:
+  python3 src-tauri/tests/fixtures/generate_synthetic_fit.py --date YYYY-MM-DD --output PATH
+
+Both checked-in files describe one session on 2026-09-18 12:00:00–12:40:00 UTC
+(14:00–14:40 in Europe/Madrid), with a FIT local offset of +120 minutes.
+There are 2401 records, indices 0..2400 inclusive, spaced by one second;
+distance is index * 2.5 m. A spherical 1000 m circle centered on invented
+Galician coordinates 43.0, -7.5 is repeated six times; it is not a real
+route or recording. Position is FIT semicircles, quantized to the nearest
+integer. Each of six laps is 1000 m / 400 s, trigger distance. Timer events
+are start and stop_all. All records have cadence 80 strides/min (160
+steps/min), altitude 100 m, step_length 937.5 mm, and HR 150 bpm; all have
+speed 2.5 m/s except as noted below. Session and lap mean/max HR 150, mean
+speed 2.5 m/s, mean/max cadence 80. Session first_lap_index 0 and num_laps 6.
+
+Both fixtures deliberately omit both GPS coordinates at zero-based indices
+1000..1004 inclusive (2396 valid positions) and omit speed at index 1500
+(2400 valid speeds); FIT base-type invalid sentinels encode the gaps.
+All other fields remain present at these records.
+
+The alternative file has record and session/lap HR 140 rather than 150 and
+record speed 2.4 m/s rather than 2.5 (except the same missing speed). Its
+session/lap average speed remains 2.5 m/s, consistent with 6000 m / 2400 s;
+the intentionally conflicting record speeds enable source-selection tests.
+Step length and distance remain identical to the primary fixture, even
+though they do not agree with the alternative recorded speed.
+
+File ID uses FIT manufacturer 255 (development), product 1, product_name
+'Synthetic Runner', and no serial number: these are not claims about a real
+device. FIT 14-byte header and whole-file CRCs are included. No fixture or
+external input is read. Default regeneration overwrites only these two files;
+--date and --output generate only the primary fixture at the requested path.
+"""
+
+import argparse
+import math
+import struct
+from datetime import date, datetime, time, timezone
+from pathlib import Path
+
+START = int(datetime(2026, 9, 18, 12, tzinfo=timezone.utc).timestamp()) - 631065600
+# Field tuples: number, byte width, FIT base type, struct format.
+ENUM = (1, 0x00, "B")
+U8 = (1, 0x02, "B")
+U16 = (2, 0x84, "H")
+U32 = (4, 0x86, "I")
+S32 = (4, 0x85, "i")
+
+
+def fields(*items):
+    return [(number, *kind) for number, kind in items]
+
+
+def crc(data):
+    value = 0
+    for byte in data:
+        value ^= byte
+        for _ in range(8):
+            value = (value >> 1) ^ (0xA001 if value & 1 else 0)
+    return value
+
+
+def generate(heart_rate, recorded_speed, start=START):
+    end = start + 2400
+    data = bytearray()
+
+    def define(local, global_number, schema):
+        data.extend(struct.pack("<BBBH B", 0x40 | local, 0, 0, global_number, len(schema)))
+        for number, size, base, _ in schema:
+            data.extend((number, size, base))
+
+    def message(local, schema, *values):
+        data.append(local)
+        data.extend(struct.pack("<" + "".join(item[3] for item in schema), *values))
+
+    file_id = fields((0, ENUM), (1, U16), (2, U16), (4, U32), (8, (17, 0x07, "17s")))
+    event = fields((253, U32), (0, ENUM), (1, ENUM), (4, U8))
+    record = fields((253, U32), (0, S32), (1, S32), (2, U16), (3, U8),
+                    (4, U8), (5, U32), (6, U16), (85, U16))
+    lap = fields((254, U16), (253, U32), (0, ENUM), (1, ENUM), (2, U32),
+                 (7, U32), (8, U32), (9, U32), (13, U16), (14, U16),
+                 (15, U8), (16, U8), (17, U8), (18, U8), (24, ENUM), (25, ENUM))
+    session = fields((254, U16), (253, U32), (0, ENUM), (1, ENUM), (2, U32),
+                     (5, ENUM), (7, U32), (8, U32), (9, U32), (14, U16),
+                     (15, U16), (16, U8), (17, U8), (18, U8), (19, U8),
+                     (25, U16), (26, U16))
+    activity = fields((253, U32), (0, U32), (1, U16), (2, ENUM),
+                      (3, ENUM), (4, ENUM), (5, U32))
+    for local, number, schema in [(0, 0, file_id), (1, 21, event), (2, 20, record),
+                                  (3, 19, lap), (4, 18, session), (5, 34, activity)]:
+        define(local, number, schema)
+    message(0, file_id, 4, 255, 1, start, b"Synthetic Runner\0")
+    message(1, event, start, 0, 0, 0)
+
+    # A 1000 m small circle on a sphere; the geodesic radius is chosen so
+    # its circumference, not merely its planar approximation, is 1000 m.
+    radius = 6371000.0
+    angular_radius = math.asin(1000.0 / (2 * math.pi * radius))
+    lat0, lon0 = map(math.radians, (43.0, -7.5))
+    for index in range(2401):
+        bearing = 2 * math.pi * (index % 400) / 400
+        lat = math.asin(math.sin(lat0) * math.cos(angular_radius) +
+                        math.cos(lat0) * math.sin(angular_radius) * math.cos(bearing))
+        lon = lon0 + math.atan2(math.sin(bearing) * math.sin(angular_radius) * math.cos(lat0),
+                                math.cos(angular_radius) - math.sin(lat0) * math.sin(lat))
+        lat_sc = round(math.degrees(lat) * 2**31 / 180)
+        lon_sc = round(math.degrees(lon) * 2**31 / 180)
+        if 1000 <= index <= 1004:
+            lat_sc = lon_sc = 0x7fffffff
+        speed = 0xffff if index == 1500 else recorded_speed
+        message(2, record, start + index, lat_sc, lon_sc, 3000, heart_rate,
+                80, index * 250, speed, 9375)
+        if index and index % 400 == 0:
+            lap_index = index // 400 - 1
+            message(3, lap, lap_index, start + index, 9, 1, start + index - 400,
+                    400000, 400000, 100000, 2500, 2500, heart_rate, heart_rate,
+                    80, 80, 2, 1)
+    message(1, event, end, 0, 4, 0)
+    message(4, session, 0, end, 8, 1, start, 1, 2400000, 2400000, 600000,
+            2500, 2500, heart_rate, heart_rate, 80, 80, 0, 6)
+    message(5, activity, end, 2400000, 1, 0, 26, 1, end + 7200)
+    header = struct.pack("<BBHI4s", 14, 0x20, 2140, len(data), b".FIT")
+    header += struct.pack("<H", crc(header))
+    content = header + data
+    return content + struct.pack("<H", crc(content))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--date", type=date.fromisoformat)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if (args.date is None) != (args.output is None):
+        parser.error("--date and --output must be supplied together")
+    if args.date is not None:
+        start = int(datetime.combine(args.date, time(12), timezone.utc).timestamp()) - 631065600
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(generate(150, 2500, start))
+    else:
+        directory = Path(__file__).resolve().parent
+        for name, hr, speed in [("synthetic-activity.fit", 150, 2500),
+                                ("synthetic-alternative.fit", 140, 2400)]:
+            (directory / name).write_bytes(generate(hr, speed))

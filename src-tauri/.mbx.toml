@@ -1,0 +1,3 @@
+# Tauri composes ACL manifests from dependency build-script metadata. Always run
+# build scripts so those metadata paths are regenerated for the active target.
+build_script_execution = false

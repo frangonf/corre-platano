@@ -1,0 +1,452 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { ActivityListItem } from "@/lib/activity-library";
+import type { TrackingApi, TrackingDashboard } from "@/lib/tracking";
+
+import { TrackingPage } from "./TrackingPage";
+
+const activity: ActivityListItem = {
+  id: "activity-1",
+  rowRevision: 1,
+  startTimeUtc: 1_712_909_700,
+  localDate: "2024-04-12",
+  sport: "running",
+  distanceM: 7_500,
+  timerSeconds: 2_400,
+  elapsedSeconds: 2_400,
+  lapCount: 8,
+  duplicateStatus: "clear",
+};
+
+const dashboard: TrackingDashboard = {
+  goalProgress: [
+    {
+      goal: {
+        id: "goal-1",
+        rowRevision: 1,
+        sport: "running",
+        cadence: "weekly",
+        measure: "distance",
+        target: 20_000,
+        effectiveDate: "2024-04-01",
+      },
+      sport: "running",
+      methodVersion: "calendar-goal/v1",
+      definition: "Sum of recorded selected-source distance_m for running.",
+      periodStart: "2024-04-08",
+      periodEnd: "2024-04-14",
+      value: 7_500,
+      target: 20_000,
+      measuredActivityCount: 1,
+      missingActivityCount: 0,
+      history: [
+        {
+          periodStart: "2024-04-08",
+          periodEnd: "2024-04-14",
+          value: 7_500,
+          target: 20_000,
+          measuredActivityCount: 1,
+          missingActivityCount: 0,
+        },
+      ],
+    },
+  ],
+  achievements: [
+    {
+      key: "source-lap:running:1000",
+      kind: "sourceLap",
+      label: "Fastest recorded 1 km lap",
+      activityId: activity.id,
+      localDate: activity.localDate,
+      sport: "running",
+      value: 320,
+      unit: "s/km",
+      origin: "recorded",
+      methodVersion: "source-lap-achievement/v1",
+      definition:
+        "Fastest recorded FIT lap within 5% of 1 km; no rolling estimate.",
+    },
+  ],
+  shoes: [
+    {
+      shoe: {
+        id: "shoe-1",
+        name: "Daily banana",
+        archived: false,
+        rowRevision: 1,
+        reminderDistanceM: 500_000,
+      },
+      distanceM: 7_500,
+      methodVersion: "shoe-usage/v1",
+      definition: "Starts at 0 km; recorded assigned distance only.",
+      activityCount: 1,
+      isDefault: true,
+      reminderReached: false,
+    },
+  ],
+  savedComparisons: [
+    {
+      id: "comparison-1",
+      name: "Park sessions",
+      activities: [activity],
+      deltas: [
+        {
+          activityId: "activity-1",
+          distanceM: 7_500,
+          timerSeconds: 2_400,
+          paceSecondsPerKm: 320,
+          distanceDeltaM: 0,
+          timerDeltaSeconds: 0,
+          paceDeltaSecondsPerKm: 0,
+        },
+      ],
+    },
+  ],
+  routeGroups: [{ id: "route-1", name: "River loop", activities: [activity] }],
+  removedActivities: [],
+  activityShoeIds: { "activity-1": "shoe-1" },
+};
+
+function api(): TrackingApi {
+  return {
+    dashboard: vi.fn().mockResolvedValue(dashboard),
+    createGoal: vi.fn(),
+    reviseGoal: vi.fn(),
+    archiveGoal: vi.fn(),
+    createShoe: vi.fn(),
+    archiveShoe: vi.fn(),
+    setDefaultShoe: vi.fn(),
+    assignActivityShoe: vi.fn(),
+    createSavedComparison: vi.fn(),
+    createRouteGroup: vi.fn(),
+    removeActivity: vi.fn(),
+    restoreActivity: vi.fn(),
+  };
+}
+
+describe("tracking page", () => {
+  it("creates a metric goal from owner-friendly kilometre input", async () => {
+    const tracking = api();
+    tracking.createGoal = vi
+      .fn()
+      .mockResolvedValue(dashboard.goalProgress[0]!.goal);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.change(screen.getByLabelText("Goal target"), {
+      target: { value: "20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add goal" }));
+
+    await waitFor(() => {
+      expect(tracking.createGoal).toHaveBeenCalledWith(
+        {
+          sport: "running",
+          cadence: "weekly",
+          measure: "distance",
+          target: 20_000,
+          effectiveDate: "2024-04-12",
+        },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("revises a goal prospectively without rewriting its history", async () => {
+    const tracking = api();
+    tracking.reviseGoal = vi.fn().mockResolvedValue({
+      ...dashboard.goalProgress[0]!.goal,
+      target: 25_000,
+      rowRevision: 2,
+      effectiveDate: "2024-04-12",
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.change(
+      screen.getByLabelText("Revised target for running weekly distance"),
+      { target: { value: "25" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Revise running weekly distance goal",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(tracking.reviseGoal).toHaveBeenCalledWith(
+        {
+          id: "goal-1",
+          expectedRowRevision: 1,
+          effectiveDate: "2024-04-12",
+          target: 25_000,
+        },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("creates shoes without starting mileage and can choose the import default", async () => {
+    const tracking = api();
+    tracking.dashboard = vi.fn().mockResolvedValue({
+      ...dashboard,
+      shoes: [{ ...dashboard.shoes[0]!, isDefault: false }],
+    });
+    tracking.createShoe = vi.fn().mockResolvedValue(dashboard.shoes[0]!.shoe);
+    tracking.setDefaultShoe = vi.fn().mockResolvedValue(2);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.change(screen.getByLabelText("Shoe name"), {
+      target: { value: "Tempo peel" },
+    });
+    fireEvent.change(screen.getByLabelText("Usage reminder (km)"), {
+      target: { value: "600" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add shoe" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use Daily banana by default" }),
+    );
+
+    await waitFor(() => {
+      expect(tracking.createShoe).toHaveBeenCalledWith(
+        {
+          name: "Tempo peel",
+          reminderDistanceM: 600_000,
+        },
+        expect.anything(),
+      );
+      expect(tracking.setDefaultShoe).toHaveBeenCalledWith("shoe-1");
+    });
+  });
+
+  it("saves a named comparison from two selected activities", async () => {
+    const second = { ...activity, id: "activity-2", localDate: "2026-09-04" };
+    const tracking = api();
+    tracking.createSavedComparison = vi.fn().mockResolvedValue({
+      id: "comparison-2",
+      name: "Two park runs",
+      activities: [activity, second],
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity, second]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.change(screen.getByLabelText("Comparison name"), {
+      target: { value: "Two park runs" },
+    });
+    fireEvent.click(
+      screen.getByLabelText("Select running on 2024-04-12 for comparison"),
+    );
+    fireEvent.click(
+      screen.getByLabelText("Select running on 2026-09-04 for comparison"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save comparison" }));
+
+    await waitFor(() => {
+      expect(tracking.createSavedComparison).toHaveBeenCalledWith(
+        {
+          name: "Two park runs",
+          activityIds: ["activity-1", "activity-2"],
+        },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("saves an owner-named manual route group without geographic matching", async () => {
+    const tracking = api();
+    tracking.createRouteGroup = vi.fn().mockResolvedValue({
+      id: "route-2",
+      name: "Canal loop",
+      activities: [activity],
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.change(screen.getByLabelText("Route group name"), {
+      target: { value: "Canal loop" },
+    });
+    fireEvent.click(
+      screen.getByLabelText("Select running on 2024-04-12 for route group"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save route group" }));
+
+    await waitFor(() => {
+      expect(tracking.createRouteGroup).toHaveBeenCalledWith(
+        { name: "Canal loop", activityIds: ["activity-1"] },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("reassigns an existing activity shoe explicitly", async () => {
+    const tracking = api();
+    tracking.assignActivityShoe = vi.fn().mockResolvedValue(2);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.change(screen.getByLabelText("Shoe for running on 2024-04-12"), {
+      target: { value: "" },
+    });
+
+    await waitFor(() => {
+      expect(tracking.assignActivityShoe).toHaveBeenCalledWith(
+        "activity-1",
+        undefined,
+      );
+    });
+  });
+
+  it("removes an activity through an explicit tracking action", async () => {
+    const tracking = api();
+    tracking.removeActivity = vi.fn().mockResolvedValue(2);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage
+          api={tracking}
+          activities={[activity]}
+          onDate="2024-04-12"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove running on 2024-04-12" }),
+    );
+
+    await waitFor(() => {
+      expect(tracking.removeActivity).toHaveBeenCalledWith(
+        "activity-1",
+        expect.anything(),
+      );
+    });
+  });
+
+  it("offers explicit restoration for removed activities", async () => {
+    const tracking = api();
+    tracking.dashboard = vi.fn().mockResolvedValue({
+      ...dashboard,
+      removedActivities: [activity],
+    });
+    tracking.restoreActivity = vi.fn().mockResolvedValue(2);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage api={tracking} activities={[]} onDate="2024-04-12" />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore running on 2024-04-12" }),
+    );
+
+    await waitFor(() => {
+      expect(tracking.restoreActivity).toHaveBeenCalledWith(
+        "activity-1",
+        expect.anything(),
+      );
+    });
+  });
+
+  it("presents goals, provenance-rich achievements, comparisons, routes and shoe kilometres", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TrackingPage api={api()} activities={[activity]} onDate="2024-04-12" />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("38%")).toBeVisible();
+    expect(screen.getByText("7.50 km of 20.00 km")).toBeVisible();
+    expect(
+      screen.getByText(/Imports may not represent complete training history/),
+    ).toBeVisible();
+    expect(screen.getByText("Fastest recorded 1 km lap")).toBeVisible();
+    expect(screen.getByText("source-lap-achievement/v1")).toBeVisible();
+    expect(screen.getByText(/calendar-goal\/v1/)).toBeVisible();
+    expect(screen.getByText(/shoe-usage\/v1/)).toBeVisible();
+    expect(screen.getByText("Park sessions")).toBeVisible();
+    expect(screen.getByText("Reference activity")).toBeVisible();
+    expect(screen.getByText("River loop")).toBeVisible();
+    expect(screen.getAllByText("Daily banana")[0]).toBeVisible();
+    expect(screen.getByText("7.50 km · 1 activity")).toBeVisible();
+    expect(screen.getByText("Default for new imports")).toBeVisible();
+  });
+});

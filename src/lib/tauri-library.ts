@@ -1,0 +1,166 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import {
+  open as openDialog,
+  save as saveDialog,
+} from "@tauri-apps/plugin-dialog";
+
+import type {
+  ActivityDetail,
+  ActivityLibraryApi,
+  ActivityListItem,
+  DuplicateCandidate,
+  DuplicateResolution,
+  ImportJob,
+} from "./activity-library";
+
+export type { ImportJob } from "./activity-library";
+
+export function startFitImportPaths(paths: string[]): Promise<ImportJob> {
+  return invoke<ImportJob>("start_fit_import", { paths });
+}
+
+export async function watchOpenedFitImports(
+  onJob: (job: ImportJob) => void,
+  onDatasetChanged: () => void = () => undefined,
+): Promise<() => void> {
+  if (!isTauri()) {
+    return () => undefined;
+  }
+  const drain = async () => {
+    const paths = await invoke<string[]>("take_opened_fit_urls");
+    if (paths.length > 0) {
+      onJob(await startFitImportPaths(paths));
+    }
+  };
+  const [unlistenOpened, unlistenChanged] = await Promise.all([
+    listen("fit-opened", () => {
+      void drain();
+    }),
+    listen("library-dataset-changed", onDatasetChanged),
+  ]);
+  await drain();
+  return () => {
+    unlistenOpened();
+    unlistenChanged();
+  };
+}
+
+export async function selectAndStartFitImport(): Promise<ImportJob | null> {
+  if (!isTauri()) {
+    throw new Error("FIT import is available in the installed application.");
+  }
+  const selected = await openDialog({
+    directory: false,
+    multiple: true,
+    pickerMode: "document",
+    filters: [
+      {
+        name: "FIT activities",
+        extensions:
+          import.meta.env.TAURI_ENV_PLATFORM === "android"
+            ? ["image/fits", "application/octet-stream"]
+            : ["fit"],
+      },
+    ],
+  });
+  if (selected === null) {
+    return null;
+  }
+  const paths = Array.isArray(selected) ? selected : [selected];
+  return startFitImportPaths(paths);
+}
+
+export function listActivities(): Promise<ActivityListItem[]> {
+  return invoke<ActivityListItem[]>("list_activities");
+}
+
+export function activityDetail(
+  activityId: string,
+): Promise<ActivityDetail | null> {
+  return invoke<ActivityDetail | null>("activity_detail", { activityId });
+}
+
+export function getImportJob(jobId: number): Promise<ImportJob | null> {
+  return invoke<ImportJob | null>("get_import_job", { jobId });
+}
+
+export function cancelImportJob(jobId: number): Promise<ImportJob> {
+  return invoke<ImportJob>("cancel_import_job", { jobId });
+}
+
+export function listDuplicateCandidates(): Promise<DuplicateCandidate[]> {
+  return invoke<DuplicateCandidate[]>("list_duplicate_candidates");
+}
+
+export function resolveDuplicate(
+  candidateId: number,
+  resolution: DuplicateResolution,
+): Promise<number> {
+  return invoke<number>("resolve_duplicate", { candidateId, resolution });
+}
+
+export function selectActivitySource(input: {
+  activityId: string;
+  expectedRowRevision: number;
+  sourceSessionId: string;
+}): Promise<number> {
+  return invoke<number>("select_activity_source", input);
+}
+
+export function updateActivityAnnotations(input: {
+  activityId: string;
+  expectedRowRevision: number;
+  note?: string | undefined;
+  sessionRpe?: number | undefined;
+}): Promise<{ rowRevision: number; datasetRevision: number }> {
+  return invoke("update_activity_annotations", input);
+}
+
+export async function createPortableSnapshot(): Promise<boolean> {
+  const destination = await saveDialog({
+    defaultPath: "CorrePlatano.correplatano-backup",
+    filters: [
+      { name: "CorrePlatano backup", extensions: ["correplatano-backup"] },
+    ],
+  });
+  if (destination === null) {
+    return false;
+  }
+  await invoke("create_library_snapshot", { destination });
+  return true;
+}
+
+export async function restorePortableSnapshot(): Promise<boolean> {
+  const source = await openDialog({
+    directory: false,
+    multiple: false,
+    pickerMode: "document",
+    filters: [
+      {
+        name: "CorrePlatano backup",
+        extensions:
+          import.meta.env.TAURI_ENV_PLATFORM === "android"
+            ? ["application/zip", "application/octet-stream"]
+            : ["correplatano-backup"],
+      },
+    ],
+  });
+  if (source === null || Array.isArray(source)) {
+    return false;
+  }
+  await invoke("restore_library_snapshot", { source });
+  return true;
+}
+
+export const tauriActivityLibrary: ActivityLibraryApi = {
+  listActivities,
+  activityDetail,
+  startImport: selectAndStartFitImport,
+  getImportJob,
+  cancelImportJob,
+  listDuplicateCandidates,
+  resolveDuplicate,
+  selectActivitySource,
+  updateAnnotations: updateActivityAnnotations,
+};

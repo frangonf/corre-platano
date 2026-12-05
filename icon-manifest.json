@@ -1,0 +1,7 @@
+{
+  "default": "public/brand/correplatano-logo-yellow-black.png",
+  "bg_color": "#0c0a09",
+  "android_fg": "public/brand/correplatano-mobile-foreground.png",
+  "android_fg_scale": 85,
+  "android_monochrome": "public/brand/correplatano-mobile-foreground.png"
+}

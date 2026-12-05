@@ -1,0 +1,80 @@
+# Metrics, formulas, and eligibility
+
+All deterministic calculations run in `src-tauri/src/metrics/`. Every `MetricResult` carries a `metric`, `unit`, `origin` (`recorded`, `calculated`, or `estimated`), `provenance` (`method`, `methodVersion`, `inputs`), optional time `coverage`, `qualityFlags`, and an `unavailableReason` when absent.
+
+## Implemented method versions
+
+| Metric / Pipeline      | `method` ID               | Version | Notes                                                                       |
+| ---------------------- | ------------------------- | ------- | --------------------------------------------------------------------------- |
+| Recorded pace          | `recorded-distance-pace`  | `1`     | Primary average pace `timer_seconds / distance_km`                          |
+| HR-reserve TRIMP       | `hr-reserve-trimp`        | `1`     | Uncalibrated Banister-style variant; requires effective HR profile          |
+| Session-RPE load       | `session-rpe`             | `1`     | Separate series from TRIMP                                                  |
+| Daily load history     | `daily-series`            | `1`     | Chronological CTL/ATL/TSB rebuilds                                          |
+| Cadence normalization  | `cadence-normalization`   | `1`     | Applies profile unit to running/walking only; other sports stay source-only |
+| Efficiency & drift     | `efficiency`              | `1`     | Efficiency factor, cardiac cost, HR decoupling                              |
+| Reconstructed distance | `distance-reconstruction` | `1`     | Per-interval GPS haversine with speed fallback                              |
+| Grade                  | `grade`                   | `1`     | Smoothed altitude over eligible reconstructed distance                      |
+| Grade-adjusted pace    | `gap-minetti`             | `1`     | Minetti grade–energy-cost ratio (always `estimated`)                        |
+
+## Timeline and interval eligibility
+
+- Adjacent FIT samples form half-open intervals `[t_i, t_(i+1))` accepted only when `0 < dt <= 5 s`.
+- Intervals bridging explicit `null` values, timer pauses, or gaps larger than `5 s` are rejected per channel (no terminal-sample bonus second and no extrapolation).
+- Active running time comes from FIT `timer` events (`start`, `stop_all`, `stop`). When events are absent or unusable, one continuous interval is inferred only if session start/end, elapsed duration, and timer duration agree within `1 s` (flagged `assumed_unpaused_timeline`); otherwise active-time metrics stay unavailable.
+- Coverage is duration-weighted (`covered_seconds / total_seconds`), never sample-counted.
+
+## Core formulas and gates
+
+### HR-reserve TRIMP (`hr-reserve-trimp` v1)
+
+Requires an effective-dated profile on or before the activity date with `HRmax > HRrest`. Integrated trapezoidally over accepted HR intervals intersected with timer-running time:
+
+```text
+r_i = (HR_i - HRrest) / (HRmax - HRrest)
+f(r) = r * 0.64 * exp(1.92 * r)
+TRIMP = sum(accepted_dt_seconds / 60 * (f(r_i) + f(r_(i+1))) / 2)
+```
+
+- **95% interpretation gate:** Below 95% active-time coverage, the observed subtotal is retained with `insufficient_coverage` and excluded from full-session parity comparisons.
+
+### Session-RPE (`session-rpe` v1)
+
+- `RPE_load = duration_minutes * CR10_RPE` (whole CR-10 values `0–10`; FIT timer minutes when available, else identified source/manual duration). Missing RPE is unknown, not `0`. Never mixed into HR-TRIMP series.
+
+### Daily CTL / ATL / TSB (`daily-series` v1)
+
+Computed per selected load method over local journal days `d`:
+
+```text
+L_d = sum(eligible loads on journal day d)
+CTL_d = CTL_(d-1) + (L_d - CTL_(d-1)) / 42
+ATL_d = ATL_(d-1) + (L_d - ATL_(d-1)) / 7
+TSB_d = CTL_(d-1) - ATL_(d-1)
+```
+
+- Empty days decay the recorded-load model without asserting confirmed rest.
+- Without an owner-provided `(CTL, ATL)` seed, the series starts from zero immediately before the first activity and carries `seeded_from_zero`.
+
+### Efficiency, cardiac cost, and decoupling (`efficiency` v1)
+
+Segment eligibility requires **≥ 20 minutes**, **≥ 95% common speed + HR coverage**, and **no timer pauses**:
+
+- **Efficiency factor (EF):** duration-weighted mean speed (`m/min`) ÷ duration-weighted mean HR (`bpm`) over identical accepted intervals (`m/beat`).
+- **Cardiac cost:** integrated HR over time ÷ identified distance (`beats/km`).
+- **HR decoupling:** `100 * (EF_first - EF_second) / EF_first` across equal elapsed-time halves of the segment.
+
+### Distance reconstruction, grade, and GAP
+
+- `DISTANCE_ELIGIBLE_RESIDUAL = 0.02` (2%): reconstructed distance powers approximate route/summary views (`≈` distance) when needed, and powers best-efforts, pace curves, grade, and GAP only when worst relative residual against session and lap totals is `<= 2%`.
+
+## Quality flags (`MetricQualityFlag`)
+
+| Flag                        | Meaning                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| `insufficient_coverage`     | Observed subtotal kept below the 95% active-time gate                            |
+| `assumed_unpaused_timeline` | No usable timer events; single continuous interval inferred within 1 s tolerance |
+| `reconstructed_inputs`      | Calculation uses reconstructed rather than directly recorded inputs              |
+| `partial_history`           | A known session in the day/series lacks the selected load method                 |
+| `seeded_from_zero`          | Daily load series started from a zero-history estimate rather than an owner seed |
+| `source_metadata`           | Attributed vendor value preserved without relabeling or unit conversion          |
+| `profile_incompatible`      | Recorded HR values fall outside the effective resting/max HR range               |

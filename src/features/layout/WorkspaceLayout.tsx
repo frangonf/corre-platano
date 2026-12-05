@@ -1,0 +1,183 @@
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  useRouteContext,
+  useRouterState,
+} from "@tanstack/react-router";
+import {
+  Activity,
+  CalendarDays,
+  Home,
+  MessageCircle,
+  Settings,
+} from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+import { useSoftwareKeyboard } from "@/lib/use-software-keyboard";
+import { cn } from "@/lib/utils";
+
+const NAV_ITEMS = [
+  { label: "Today", to: "/" as const, icon: Home },
+  { label: "Activities", to: "/activities" as const, icon: Activity },
+  { label: "Plan", to: "/plan" as const, icon: CalendarDays },
+  { label: "Coach", to: "/coach" as const, icon: MessageCircle },
+  { label: "Settings", to: "/settings" as const, icon: Settings },
+];
+
+export function WorkspaceLayout() {
+  useEffect(() => {
+    document.getElementById("splash")?.remove();
+  }, []);
+
+  return (
+    <main className="min-h-screen bg-stone-950 text-stone-50">
+      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pt-8 pb-28 sm:px-10 sm:pt-12">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img
+              src="/brand/correplatano-mobile-launcher.webp"
+              alt=""
+              className="size-10 rounded-2xl ring-1 ring-yellow-300/30"
+            />
+            <span className="font-semibold tracking-tight">CorrePlatano</span>
+          </div>
+          <span className="rounded-full border border-lime-300/30 bg-lime-300/10 px-3 py-1 text-xs font-medium text-lime-200">
+            Local-first
+          </span>
+        </header>
+        <SharedImportBanner />
+        <Outlet />
+      </div>
+      <BottomNav />
+    </main>
+  );
+}
+
+function BottomNav() {
+  const { visible: keyboardVisible } = useSoftwareKeyboard();
+  const { coachRuns } = useRouteContext({ from: "__root__" });
+  const coachRun = useSyncExternalStore(
+    coachRuns.subscribe,
+    coachRuns.getSnapshot,
+  );
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+
+  if (keyboardVisible) return null;
+
+  return (
+    <nav
+      aria-label="Primary"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-stone-950/95 backdrop-blur"
+    >
+      <ul className="mx-auto flex max-w-5xl items-stretch justify-around px-4 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
+          const isActive =
+            to === "/"
+              ? pathname === "/"
+              : pathname === to || pathname.startsWith(`${to}/`);
+          return (
+            <li key={to} className="flex-1">
+              <Link
+                to={to}
+                activeOptions={{ exact: to === "/" }}
+                aria-label={
+                  to === "/coach" && coachRun?.status === "streaming"
+                    ? "Coach, response in progress"
+                    : undefined
+                }
+                aria-current={isActive ? "page" : undefined}
+                className="group flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300"
+              >
+                <span className="relative">
+                  <Icon className="size-5" aria-hidden="true" />
+                  {to === "/coach" && coachRun?.status === "streaming" ? (
+                    <span
+                      className="absolute -top-1 -right-1 size-2 animate-pulse rounded-full bg-lime-300 motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </span>
+                <span>{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function SharedImportBanner() {
+  const { watchOpenedFits, queryClient } = useRouteContext({
+    from: "__root__",
+  });
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void watchOpenedFits(
+      (job) => {
+        if (active) {
+          queryClient.setQueryData(["import-job", job.id], job);
+          setStatus("Shared FIT import started.");
+          void navigate({
+            to: "/activities",
+            search: { importJob: job.id, sport: "all" },
+          });
+        }
+      },
+      () => {
+        if (active) {
+          void queryClient.invalidateQueries({ queryKey: ["activities"] });
+        }
+      },
+    ).then((stop) => {
+      if (active) {
+        unlisten = stop;
+      } else {
+        stop();
+      }
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [watchOpenedFits, queryClient, navigate]);
+
+  if (status === undefined) {
+    return null;
+  }
+  return (
+    <p
+      role="status"
+      className="mt-4 rounded-2xl border border-yellow-300/30 bg-yellow-300/5 px-4 py-3 text-sm text-yellow-200"
+    >
+      {status}
+    </p>
+  );
+}
+
+export function WorkspaceBackLink({
+  to,
+  children,
+}: {
+  to: "/activities" | "/settings" | "/";
+  children: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        "inline-flex h-11 w-fit items-center rounded-xl border border-white/15",
+        "px-5 text-sm font-semibold transition-colors hover:bg-white/5",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}

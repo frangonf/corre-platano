@@ -1,0 +1,126 @@
+appId: com.frangonf.correplatano
+name: Android durable FIT library smoke
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "CorrePlatano.*"
+    timeout: 20000
+- tapOn: Activities
+- extendedWaitUntil:
+    visible: No activities yet
+    timeout: 10000
+- tapOn: Import FIT
+- extendedWaitUntil:
+    visible: synthetic-activity.fit
+    timeout: 10000
+- tapOn: synthetic-activity.fit
+- extendedWaitUntil:
+    visible: Imported 1 of 1 files
+    timeout: 30000
+- assertVisible: "6.00 km.*40:00"
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Bundled Galicia map
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- assertVisible: Bundled Galicia map
+- assertVisible: 114.7 MiB
+- assertVisible: "Zoom 0.*14"
+- assertVisible: ".*included with this app.*"
+- assertNotVisible: Remove offline map
+- tapOn:
+    text: Activities
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "6.00 km.*40:00"
+    timeout: 10000
+- tapOn: View activity
+- assertVisible: Running
+- extendedWaitUntil:
+    visible: Activity map
+    timeout: 20000
+- assertVisible: ".*local device storage.*"
+- tapOn: Open full-screen flyover
+- assertVisible: Re-center replay camera
+- assertVisible: "elapsed time"
+- assertVisible: "© OpenStreetMap · ODbL"
+- assertVisible: ".*Obra derivada de CNIG MDT25.*"
+- tapOn:
+    text: Play route replay
+    retryTapIfNoChange: true
+- assertVisible: Pause route replay
+- tapOn: Pause route replay
+- assertVisible: Resume route replay
+- back # Android back closes Flyover but keeps the same activity detail
+- assertVisible: Activity map
+- assertVisible: Open full-screen flyover
+- scrollUntilVisible:
+    element: Replay camera
+    direction: DOWN
+    timeout: 40000
+- tapOn: Color route by recorded pace
+- scrollUntilVisible:
+    element: Pace unavailable
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: Activity chart
+    direction: DOWN
+- assertVisible: Activity chart
+- back # Android back returns from the detail deep link to the library list
+- assertVisible: "6.00 km.*40:00"
+- stopApp
+- launchApp
+- assertVisible: "CorrePlatano.*"
+- tapOn: Activities
+- extendedWaitUntil:
+    visible: "6.00 km.*40:00"
+    timeout: 10000
+- tapOn: Import FIT
+- extendedWaitUntil:
+    visible: synthetic-activity.fit
+    timeout: 10000
+- tapOn: synthetic-activity.fit
+- extendedWaitUntil:
+    visible: Imported 1 of 1 files
+    timeout: 30000
+- assertVisible: "6.00 km.*40:00"
+- tapOn: Plan
+- extendedWaitUntil:
+    visible: Planner and journal
+    timeout: 10000
+- assertVisible: Month
+- assertVisible: "Recorded running.*6.00 km"
+- tapOn: Week
+- assertVisible: Open day
+- tapOn: Month
+- scrollUntilVisible:
+    element: Create planned session
+    direction: DOWN
+    timeout: 20000
+- assertVisible: Create planned session
+- scrollUntilVisible:
+    element: Progress
+    direction: UP
+    timeout: 20000
+- tapOn: Progress
+- extendedWaitUntil:
+    visible: Progress
+    timeout: 10000
+- assertVisible: No goals yet.*
+- scrollUntilVisible:
+    element: Fastest recorded 1 km lap
+    direction: DOWN
+- assertVisible: Fastest recorded 1 km lap
+- scrollUntilVisible:
+    element: Shoes
+    direction: DOWN
+- assertVisible: No shoes yet.*
+- scrollUntilVisible:
+    element: Manage tracking
+    direction: DOWN
+- assertVisible: Manage tracking

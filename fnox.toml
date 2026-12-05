@@ -1,0 +1,8 @@
+#:schema https://fnox.jdx.dev/schema.json
+
+# Fnox is only the developer environment contract. User BYOK credentials are
+# entered in the app and stored through the platform's native secure storage.
+if_missing = "warn"
+
+[secrets]
+RUST_LOG = { default = "info" }

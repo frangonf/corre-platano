@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+:root {
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Coach "thinking" status, adapted from the transitions.dev "thinking states"
+   recipe (https://transitions.dev): a masked shimmer sweeps each label while
+   it holds, then the outgoing label exits up through a small blur while the
+   incoming one rises in from below. A hidden sizer keeps the box width stable
+   across swaps. */
+:root {
+  --think-hold: 2000ms;
+  --think-swap: 150ms;
+  --think-distance: 6px;
+  --think-blur: 2px;
+  --think-shimmer: 1800ms;
+  --think-base: #a8a29e; /* stone-400 */
+  --think-highlight: #fef08a; /* yellow-200 */
+  --think-ease: ease-in-out;
+}
+
+.t-think {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 1.4;
+}
+
+.t-think-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--think-highlight);
+  animation: t-think-pulse 1.6s var(--think-ease) infinite;
+}
+
+@keyframes t-think-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(254 240 138 / 0.35);
+  }
+  50% {
+    opacity: 0.7;
+    box-shadow: 0 0 0 5px rgb(254 240 138 / 0);
+  }
+}
+
+.t-think-label {
+  position: relative;
+  display: inline-block;
+}
+
+.t-think-sizer {
+  display: block;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.t-think-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: block;
+  color: var(--think-base);
+  white-space: nowrap;
+  animation: t-think-enter var(--think-swap) var(--think-ease) both;
+  will-change: transform, filter, opacity;
+}
+
+.t-think-text.is-exit {
+  animation: t-think-exit var(--think-swap) var(--think-ease) both;
+}
+
+/* Shimmer sweeps the glyphs only (background-clip: text). */
+.t-think-text::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 40%,
+    var(--think-highlight) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: t-think-shimmer var(--think-shimmer) linear infinite;
+}
+
+@keyframes t-think-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes t-think-enter {
+  from {
+    transform: translateY(var(--think-distance));
+    filter: blur(var(--think-blur));
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+@keyframes t-think-exit {
+  from {
+    transform: translateY(0);
+    filter: blur(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(calc(var(--think-distance) * -1));
+    filter: blur(var(--think-blur));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-think-text,
+  .t-think-text.is-exit {
+    animation: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .t-think-text.is-exit {
+    display: none;
+  }
+  .t-think-text::before {
+    animation: none !important;
+    display: none !important;
+  }
+  .t-think-dot {
+    animation: none !important;
+  }
+}

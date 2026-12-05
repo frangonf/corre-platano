@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "maps/lugo-s0.pmtiles": "maps/lugo-s0.pmtiles",
+      "../.cache/maps/galicia-s6.pmtiles": "maps/galicia-s6.pmtiles",
+      "../.cache/maps/galicia-mdt25-terrain.pmtiles": "maps/galicia-mdt25-terrain.pmtiles"
+    }
+  }
+}
