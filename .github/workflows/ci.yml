@@ -15,7 +15,7 @@ concurrency:
 jobs:
   workflow-policy:
     name: Workflow policy
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     env:
       MISE_AUTO_INSTALL: "false"
@@ -47,7 +47,7 @@ jobs:
 
   project:
     name: Project checks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read # checkout supplies the source tree to Dagger

@@ -18,8 +18,8 @@ local prettier = new Step {
 
 local oxlint = new Step {
   glob = List("**/*.js", "**/*.ts", "**/*.tsx")
-  check = "pnpm oxlint --format=default {{files}}"
-  fix = "pnpm oxlint --fix {{files}}"
+  check = "pnpm oxlint --format=default --no-error-on-unmatched-pattern {{files}}"
+  fix = "pnpm oxlint --fix --format=default --no-error-on-unmatched-pattern {{files}}"
 }
 
 local typecheck = new Step {
@@ -41,12 +41,12 @@ local clippy = new Step {
 }
 
 local workflowLint = new Step {
-  glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+  glob = List(".github/actionlint.yaml", ".github/workflows/*.yml", ".github/workflows/*.yaml")
   check = "mise run actions:lint"
 }
 
 local workflowAudit = new Step {
-  glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+  glob = List(".github/**/*.yml", ".github/**/*.yaml")
   check = "mise run actions:audit"
 }
 
