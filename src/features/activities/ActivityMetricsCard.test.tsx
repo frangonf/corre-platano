@@ -7,6 +7,7 @@ import type {
   MetricsApi,
   MetricResult,
 } from "@/lib/tauri-metrics";
+import { m } from "@/paraglide/messages.js";
 
 import { ActivityMetricsCard } from "./ActivityMetricsCard";
 
@@ -153,32 +154,47 @@ describe("activity metrics card", () => {
     renderCard(api);
 
     expect(
-      await screen.findByRole("region", { name: "Deterministic metrics" }),
+      await screen.findByRole("region", { name: m.activities_metrics_label() }),
     ).toBeVisible();
     expect(screen.getByText("HR-reserve TRIMP")).toBeVisible();
     expect(screen.getAllByText("12.5 AU").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("test-method v1").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("95.0% coverage").length).toBeGreaterThan(0);
-    expect(screen.getByText("Zone distribution (configured)")).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Heart-rate zone pie chart" }),
+      screen.getAllByText(
+        m.activities_method_version({ method: "test-method", version: "1" }),
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(m.activities_metric_coverage({ value: "95.0" }))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(m.activities_zones_title())).toBeVisible();
+    expect(
+      screen.getByRole("img", { name: m.activities_zones_chart_label() }),
     ).toBeVisible();
     expect(screen.getByText("15.0%")).toBeVisible();
     expect(screen.getByText("35.0%")).toBeVisible();
-    expect(screen.getByText("Unclassified")).toBeVisible();
+    expect(screen.getByText(m.activities_zone_unclassified())).toBeVisible();
     expect(screen.getByText("50.0%")).toBeVisible();
-    expect(screen.getByText("Total elapsed time · 3:20")).toBeVisible();
-    expect(screen.getByText(/Profile effective 2026-01-01/)).toBeVisible();
+    expect(
+      screen.getByText(m.activities_zones_total_time({ duration: "3:20" })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.activities_zones_profile_note({ date: "2026-01-01" })),
+    ).toBeVisible();
   });
 
   it("groups unavailable metric cards in a collapsed section", async () => {
     renderCard({ activityMetrics: vi.fn().mockResolvedValue(report()) });
 
-    const summary = await screen.findByText("Unavailable metrics (1)");
+    const summary = await screen.findByText(
+      m.activities_unavailable_metrics_count({ count: 1 }),
+    );
     const group = summary.closest("details");
     expect(group).not.toHaveAttribute("open");
     expect(screen.getByText("Session-RPE load")).not.toBeVisible();
-    expect(screen.getByText("partial coverage")).not.toBeVisible();
+    expect(
+      screen.getByText(m.activities_flag_insufficient_coverage()),
+    ).not.toBeVisible();
     expect(screen.getByText("HR-reserve TRIMP")).toBeVisible();
   });
 
@@ -186,17 +202,35 @@ describe("activity metrics card", () => {
     renderCard({ activityMetrics: vi.fn().mockResolvedValue(report()) });
 
     expect(
-      await screen.findByRole("region", { name: "Recorded FIT summary" }),
+      await screen.findByRole("region", {
+        name: m.activities_fit_summary_title(),
+      }),
     ).toBeVisible();
-    expect(screen.getByText("420 kcal")).toBeVisible();
-    expect(screen.getByText("+25 m / −45 m")).toBeVisible();
-    expect(screen.getByText("120 / 150 / 170 bpm")).toBeVisible();
-    expect(screen.getByText("3.00 / 4.25 m/s")).toBeVisible();
-    expect(screen.getByText("120 / 136 / 151 m")).toBeVisible();
-    expect(screen.getByText("80 / 90 strides/min")).toBeVisible();
-    expect(screen.getByText("105 cm")).toBeVisible();
-    expect(screen.getByText("6,000 strides")).toBeVisible();
-    expect(screen.getByText(/FIT field name is retained/)).toBeVisible();
+    expect(
+      screen.getByText(m.activities_value_calories({ value: "420" })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        `${m.activities_value_elevation_gain({ value: "25" })} / ${m.activities_value_elevation_loss({ value: "45" })}`,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(`120 / 150 / 170 ${m.activities_unit_bpm()}`),
+    ).toBeVisible();
+    expect(
+      screen.getByText(`3.00 / 4.25 ${m.activities_unit_mps()}`),
+    ).toBeVisible();
+    expect(
+      screen.getByText(`120 / 136 / 151 ${m.activities_unit_m()}`),
+    ).toBeVisible();
+    expect(
+      screen.getByText(`80 / 90 ${m.activities_unit_strides_per_min()}`),
+    ).toBeVisible();
+    expect(screen.getByText(`105 ${m.activities_unit_cm()}`)).toBeVisible();
+    expect(
+      screen.getByText(`6,000 ${m.activities_unit_strides()}`),
+    ).toBeVisible();
+    expect(screen.getByText(m.activities_fit_strides_note())).toBeVisible();
   });
 
   it("preserves a populated FIT summary when its paired field is missing", async () => {
@@ -207,27 +241,41 @@ describe("activity metrics card", () => {
       }),
     });
 
-    expect(await screen.findByText("Elevation gain / loss")).toBeVisible();
-    expect(screen.getByText("Unavailable / −45 m")).toBeVisible();
+    expect(
+      await screen.findByText(m.activities_fact_elevation()),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        `${m.activities_value_unavailable()} / ${m.activities_value_elevation_loss({ value: "45" })}`,
+      ),
+    ).toBeVisible();
   });
 
   it("visualizes FIT training effects and vendor heart-rate bins separately", async () => {
     renderCard({ activityMetrics: vi.fn().mockResolvedValue(report()) });
 
     expect(
-      await screen.findByRole("region", { name: "FIT training summary" }),
+      await screen.findByRole("region", {
+        name: m.activities_training_summary_title(),
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("meter", { name: "Aerobic Training Effect 5.0" }),
+      screen.getByRole("meter", {
+        name: `${m.activities_training_effect_aerobic()} 5.0`,
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("meter", { name: "Anaerobic Training Effect 1.5" }),
+      screen.getByRole("meter", {
+        name: `${m.activities_training_effect_anaerobic()} 1.5`,
+      }),
     ).toBeVisible();
-    expect(screen.getByText("Training load 160")).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Vendor heart-rate zone distribution" }),
+      screen.getByText(m.activities_training_load({ value: "160" })),
     ).toBeVisible();
-    expect(screen.getByText(/boundaries are unavailable/)).toBeVisible();
+    expect(
+      screen.getByRole("img", { name: m.activities_watch_zones_label() }),
+    ).toBeVisible();
+    expect(screen.getByText(m.activities_watch_zones_note())).toBeVisible();
   });
 
   it("does not turn an unavailable result into a zero", async () => {
@@ -244,12 +292,14 @@ describe("activity metrics card", () => {
     };
     renderCard(api);
 
-    expect((await screen.findAllByText("Unavailable")).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      (await screen.findAllByText(m.activities_value_unavailable())).length,
+    ).toBeGreaterThan(0);
     const reason = screen.getByText("no effective athlete profile");
     expect(reason).not.toBeVisible();
-    fireEvent.click(screen.getByText(/Unavailable metrics/));
+    fireEvent.click(
+      screen.getByText(m.activities_unavailable_metrics_count({ count: 2 })),
+    );
     expect(reason).toBeVisible();
     expect(screen.queryByText("0.0 AU")).not.toBeInTheDocument();
   });
@@ -261,7 +311,7 @@ describe("activity metrics card", () => {
     renderCard(api);
 
     expect(
-      await screen.findByText("Metrics are unavailable for this activity."),
+      await screen.findByText(m.activities_metrics_unavailable()),
     ).toBeVisible();
   });
 });
