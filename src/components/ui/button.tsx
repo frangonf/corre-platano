@@ -25,7 +25,7 @@ function Button({
   return (
     <Component
       className={cn(
-        "inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-70",
+        "inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold transition-colors select-none focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-70",
         variantClasses[variant],
         className,
       )}
