@@ -47,6 +47,7 @@ vi.mock("@schedule-x/events-service", () => ({
 }));
 
 import type { PlannerApi, PlannerCalendar } from "@/lib/planner";
+import { formatLocalDate, formatLocalDateWithYear } from "@/lib/date";
 import { m } from "@/paraglide/messages.js";
 
 import { PlannerPage } from "./PlannerPage";
@@ -107,7 +108,12 @@ describe("PlannerPage", () => {
     fireEvent.click(renderedCalendar);
 
     expect(
-      screen.getByText(m.planner_agenda_heading({ date: "2026-09-22" })),
+      screen.getByRole("heading", {
+        name: m.planner_agenda_heading({
+          weekday: "Tuesday",
+          date: formatLocalDateWithYear("2026-09-22"),
+        }),
+      }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
       "2026-09-22",
@@ -119,7 +125,9 @@ describe("PlannerPage", () => {
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: m.planner_day_select_label({ date: "2026-09-24" }),
+        name: m.planner_day_select_label({
+          date: formatLocalDate("2026-09-24"),
+        }),
       }),
     );
     expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
@@ -168,7 +176,12 @@ describe("PlannerPage", () => {
       "actual-fit-fictional-0",
     );
     const dayAgenda = screen
-      .getByText(m.planner_agenda_heading({ date: "2024-04-12" }))
+      .getByRole("heading", {
+        name: m.planner_agenda_heading({
+          weekday: "Friday",
+          date: formatLocalDateWithYear("2024-04-12"),
+        }),
+      })
       .closest("section");
     expect(dayAgenda).not.toBeNull();
     expect(
@@ -281,5 +294,102 @@ describe("PlannerPage", () => {
       3,
       expect.any(String),
     );
+  });
+
+  it("converts m:ss pace inputs to seconds and keeps numeric inputs for other intensities", async () => {
+    const api = plannerApi();
+    render(
+      <PlannerPage
+        api={api}
+        calendar={calendar}
+        activities={[]}
+        progress={<p>Recorded progress</p>}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+      />,
+    );
+
+    const editor = screen
+      .getByText(m.planner_create_heading())
+      .closest("details");
+    expect(editor).not.toBeNull();
+    fireEvent.click(screen.getByText(m.planner_create_heading()));
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_plan_date()),
+      {
+        target: { value: "2026-09-21" },
+      },
+    );
+    fireEvent.click(
+      within(editor!).getByLabelText(m.planner_structure_enabled()),
+    );
+
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_label()),
+      { target: { value: "pace" } },
+    );
+    const low = within(editor!).getByLabelText(m.planner_form_intensity_low());
+    const high = within(editor!).getByLabelText(
+      m.planner_form_intensity_high(),
+    );
+    expect(low).toHaveAttribute("type", "text");
+    expect(low).toHaveValue("5:00");
+    expect(high).toHaveAttribute("type", "text");
+    expect(high).toHaveValue("5:30");
+    fireEvent.change(low, { target: { value: "4:30" } });
+    fireEvent.change(high, { target: { value: "5:00" } });
+
+    fireEvent.click(
+      within(editor!).getByRole("button", { name: m.planner_create_submit() }),
+    );
+    await waitFor(() => expect(api.createPlan).toHaveBeenCalledOnce());
+    expect(api.createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          {
+            steps: [
+              expect.objectContaining({
+                role: "warmup",
+                targetKind: "duration",
+                targetValue: 600,
+              }),
+            ],
+          },
+          {
+            repeatCount: 6,
+            steps: [
+              expect.objectContaining({
+                role: "work",
+                targetKind: "distance",
+                targetValue: 400,
+                intensityKind: "pace",
+                intensityLow: 270,
+                intensityHigh: 300,
+              }),
+              expect.objectContaining({ role: "recovery" }),
+            ],
+          },
+          {
+            steps: [
+              expect.objectContaining({
+                role: "cooldown",
+                targetKind: "duration",
+                targetValue: 600,
+              }),
+            ],
+          },
+        ],
+      }),
+      3,
+      expect.any(String),
+    );
+
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_label()),
+      { target: { value: "heartRate" } },
+    );
+    expect(
+      within(editor!).getByLabelText(m.planner_form_intensity_low()),
+    ).toHaveAttribute("type", "number");
   });
 });
