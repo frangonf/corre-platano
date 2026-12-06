@@ -12,7 +12,7 @@
     "messages:compile": "node scripts/compile-messages.ts",
     "format": "prettier --write . --ignore-unknown",
     "format:check": "prettier --check . --ignore-unknown",
-    "lint": "oxlint --format=default",
+    "lint": "pnpm messages:compile && oxlint --format=default",
     "lint:fix": "oxlint --fix --format=default",
     "tauri": "tauri",
     "test": "pnpm test:web",
