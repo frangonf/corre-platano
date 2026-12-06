@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { formatLocalDateWithYear } from "@/lib/date";
 import type { ActivityLap, ActivityLibraryApi } from "@/lib/activity-library";
 import type { MapsApi } from "@/lib/maps";
 import { m } from "@/paraglide/messages.js";
@@ -80,11 +81,17 @@ export function ActivityDetailPage({
     return (
       <section>
         <h2>{m.activities_detail_load_error()}</h2>
-        <p role="alert">
-          {detail.isError
-            ? String(detail.error)
-            : m.activities_detail_unavailable()}
-        </p>
+        {detail.isError ? (
+          <>
+            <p role="alert">{m.common_error_generic()}</p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre>{String(detail.error)}</pre>
+            </details>
+          </>
+        ) : (
+          <p role="alert">{m.activities_detail_unavailable()}</p>
+        )}
       </section>
     );
   }
@@ -92,7 +99,9 @@ export function ActivityDetailPage({
   return (
     <section aria-label={m.activities_detail_label()} className="space-y-6">
       <header>
-        <p className="text-sm text-yellow-300">{selected.activity.localDate}</p>
+        <p className="text-sm text-yellow-300">
+          {formatLocalDateWithYear(selected.activity.localDate)}
+        </p>
         <h1 className="text-3xl font-black">
           {formatSport(selected.activity.sport)}
         </h1>
@@ -203,9 +212,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function SummaryFact({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-      <dt className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
-        {label}
-      </dt>
+      <dt className="text-xs font-semibold text-stone-400">{label}</dt>
       <dd className="mt-1 text-lg font-black">{value}</dd>
     </div>
   );
@@ -248,38 +255,45 @@ function FitSourceDetails({
             {source.manufacturer}
           </SourceProperty>
         ) : null}
-        <SourceProperty label={m.activities_source_size_label()}>
-          {m.activities_source_size_value({
-            value: source.bytes.toLocaleString(),
-          })}
-        </SourceProperty>
-        <SourceProperty label={m.activities_source_parser_label()}>
-          {source.parserVersion}
-        </SourceProperty>
-        <SourceProperty label={m.activities_source_session_label()}>
-          {source.sourceSessionId}
-        </SourceProperty>
-        <SourceProperty label={m.activities_source_hash_label()}>
-          {source.sha256}
-        </SourceProperty>
-        <SourceProperty label={m.activities_source_local_time_label()}>
-          {formatLocalDateSource(source.localDateSource)}
-        </SourceProperty>
       </dl>
-      <h3 className="mt-4 text-sm font-semibold">
-        {m.activities_coverage_title()}
-      </h3>
-      <ul className="mt-2 grid gap-1 text-xs text-stone-400 sm:grid-cols-2">
-        {coverage.map(([label, count]) => (
-          <li key={label}>
-            {m.activities_coverage_row({
-              label,
-              count: count.toLocaleString(),
-              total: detail.sampleCount.toLocaleString(),
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-semibold">
+          {m.common_technical_details()}
+        </summary>
+        <dl className="mt-3 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
+          <SourceProperty label={m.activities_source_size_label()}>
+            {m.activities_source_size_value({
+              value: source.bytes.toLocaleString(),
             })}
-          </li>
-        ))}
-      </ul>
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_parser_label()}>
+            {source.parserVersion}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_session_label()}>
+            {source.sourceSessionId}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_hash_label()}>
+            {source.sha256}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_local_time_label()}>
+            {formatLocalDateSource(source.localDateSource)}
+          </SourceProperty>
+        </dl>
+        <h3 className="mt-4 text-sm font-semibold">
+          {m.activities_coverage_title()}
+        </h3>
+        <ul className="mt-2 grid gap-1 text-xs text-stone-400 sm:grid-cols-2">
+          {coverage.map(([label, count]) => (
+            <li key={label}>
+              {m.activities_coverage_row({
+                label,
+                count: count.toLocaleString(),
+                total: detail.sampleCount.toLocaleString(),
+              })}
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }
@@ -386,12 +400,6 @@ function LapComparison({ laps }: { laps: ActivityLap[] }) {
   });
   if (comparable.length < 2) return null;
   const maximumSpeed = Math.max(...comparable.map((item) => item.speed));
-  const hasPartialLap = laps.some(
-    (lap) =>
-      lap.distanceM != null &&
-      maximumDistance > 0 &&
-      lap.distanceM < maximumDistance * 0.9,
-  );
 
   return (
     <div className="mt-3 rounded-3xl border border-white/10 bg-white/[0.035] p-4">
@@ -426,11 +434,6 @@ function LapComparison({ laps }: { laps: ActivityLap[] }) {
           </div>
         ))}
       </div>
-      {hasPartialLap ? (
-        <p className="mt-3 text-xs text-stone-500">
-          {m.activities_partial_laps_note()}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -443,7 +446,7 @@ function formatCompactPace(secondsPerKm: number): string {
 function formatLapSources(lap: ActivityLap): string {
   const values = [];
   if (lap.avgSpeedMps != null && Number.isFinite(lap.avgSpeedMps)) {
-    values.push(`${lap.avgSpeedMps.toFixed(2)} ${m.activities_unit_mps()}`);
+    values.push(formatCompactPace(1_000 / lap.avgSpeedMps));
   }
   if (lap.avgHeartRateBpm != null && Number.isFinite(lap.avgHeartRateBpm)) {
     values.push(`${lap.avgHeartRateBpm} ${m.activities_unit_bpm()}`);
@@ -590,11 +593,15 @@ function ActivityAnalysis({
             {m.activities_map_loading()}
           </p>
         ) : route.isError || pack.isError ? (
-          <p role="alert" className="text-sm text-amber-200">
-            {m.activities_map_error({
-              message: String(route.error ?? pack.error),
-            })}
-          </p>
+          <>
+            <p role="alert" className="text-sm text-amber-200">
+              {m.common_error_generic()}
+            </p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre>{String(route.error ?? pack.error)}</pre>
+            </details>
+          </>
         ) : route.data ? (
           <ActivityRouteMap
             route={route.data}
@@ -668,9 +675,15 @@ function SegmentAnalysis({
   }
   if (query.isError) {
     return (
-      <p role="alert" className="text-sm text-amber-200">
-        {m.activities_segment_error({ message: String(query.error) })}
-      </p>
+      <>
+        <p role="alert" className="text-sm text-amber-200">
+          {m.common_error_generic()}
+        </p>
+        <details>
+          <summary>{m.common_technical_details()}</summary>
+          <pre>{String(query.error)}</pre>
+        </details>
+      </>
     );
   }
   if (query.data === null) {
@@ -689,8 +702,6 @@ function SegmentAnalysis({
       <h2 className="text-lg font-bold">{m.activities_segment_title()}</h2>
       <p className="mt-1 text-sm text-stone-400">
         {formatDuration(report.endElapsedSeconds - report.startElapsedSeconds)}
-        {" · "}
-        {m.activities_segment_note()}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <SegmentMetric result={report.efficiencyFactor} />
@@ -713,23 +724,28 @@ function SegmentMetric({ result }: { result: MetricResult }) {
               : `${result.value.toFixed(2)} ${result.unit}`}
         </p>
       </div>
-      <p className="mt-1 text-xs text-stone-500">
-        {m.activities_method_version({
-          method: result.provenance.method,
-          version: result.provenance.methodVersion,
-        })}
-      </p>
-      {result.coverage ? (
-        <p className="mt-1 text-xs text-stone-400">
-          {m.activities_metric_common_coverage({
-            value: (
-              (result.coverage.coveredSeconds /
-                Math.max(result.coverage.totalSeconds, 1)) *
-              100
-            ).toFixed(1),
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs font-semibold text-stone-500">
+          {m.common_technical_details()}
+        </summary>
+        <p className="mt-1 text-xs text-stone-500">
+          {m.activities_method_version({
+            method: result.provenance.method,
+            version: result.provenance.methodVersion,
           })}
         </p>
-      ) : null}
+        {result.coverage ? (
+          <p className="mt-1 text-xs text-stone-400">
+            {m.activities_metric_common_coverage({
+              value: (
+                (result.coverage.coveredSeconds /
+                  Math.max(result.coverage.totalSeconds, 1)) *
+                100
+              ).toFixed(1),
+            })}
+          </p>
+        ) : null}
+      </details>
       {result.unavailableReason ? (
         <p className="mt-2 text-xs leading-5 text-stone-500">
           {result.unavailableReason}
@@ -887,11 +903,13 @@ function AnnotationEditor({
           <p role="status">{m.activities_notes_saved()}</p>
         ) : null}
         {mutation.isError ? (
-          <p role="alert">
-            {m.activities_notes_save_error({
-              message: String(mutation.error),
-            })}
-          </p>
+          <>
+            <p role="alert">{m.common_error_generic()}</p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre>{String(mutation.error)}</pre>
+            </details>
+          </>
         ) : null}
       </div>
     </section>

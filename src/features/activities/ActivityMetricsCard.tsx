@@ -72,13 +72,28 @@ export function ActivityMetricsCard({
   const unavailableMetrics = metricResults.filter(
     (result) => result.value === null,
   );
+  const technicalDetails = [
+    ...metricResults.map((result, index) => ({
+      key: `metric:${metricKey(result, index)}`,
+      label: result.label,
+      detail: `${m.activities_method_version({
+        method: result.provenance.method,
+        version: result.provenance.methodVersion,
+      })}${result.origin !== "calculated" ? ` · ${result.origin}` : ""}`,
+    })),
+    ...report.sourceMetadata.map((item) => ({
+      key: `source:${item.key}`,
+      label: item.label,
+      detail: m.activities_method_version({
+        method: item.provenance.method,
+        version: item.provenance.methodVersion,
+      }),
+    })),
+  ];
   return (
     <section aria-label={m.activities_metrics_label()} className="space-y-4">
       <header>
         <h2 className="text-lg font-bold">{m.activities_metrics_title()}</h2>
-        <p className="mt-1 text-xs text-stone-500">
-          {m.activities_metrics_note()}
-        </p>
       </header>
       {report.sourceMetadata.length > 0 ? (
         <RecordedFitSummary metadata={report.sourceMetadata} />
@@ -118,6 +133,19 @@ export function ActivityMetricsCard({
       {report.sourceMetadata.length > 0 ? (
         <SourceMetadataList metadata={report.sourceMetadata} />
       ) : null}
+      <details className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+        <summary className="cursor-pointer text-sm font-semibold">
+          {m.common_technical_details()}
+        </summary>
+        <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+          {technicalDetails.map((entry) => (
+            <div key={entry.key} className="min-w-0">
+              <dt className="text-xs text-stone-500">{entry.label}</dt>
+              <dd className="text-xs text-stone-300">{entry.detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </section>
   );
 }
@@ -160,13 +188,6 @@ function MetricRow({ result }: { result: MetricResult }) {
           )}
         </p>
       </div>
-      <p className="mt-1 text-xs text-stone-500">
-        {m.activities_method_version({
-          method: result.provenance.method,
-          version: result.provenance.methodVersion,
-        })}
-        {result.origin !== "calculated" ? ` · ${result.origin}` : ""}
-      </p>
       {coverage ? (
         <p className="mt-1 text-xs text-stone-400">{coverage}</p>
       ) : null}
@@ -234,8 +255,8 @@ function RecordedFitSummary({ metadata }: { metadata: SourceMetadata[] }) {
     averageSpeed === null && maximumSpeed === null
       ? null
       : [
-          m.activities_fact_speed(),
-          `${optionalFixed(averageSpeed, 2)} / ${optionalFixed(maximumSpeed, 2)} ${m.activities_unit_mps()}`,
+          m.activities_fact_pace(),
+          `${optionalPace(averageSpeed)} / ${optionalPace(maximumSpeed)} ${m.activities_unit_min_per_km()}`,
         ],
     minimumAltitude === null &&
     averageAltitude === null &&
@@ -271,9 +292,6 @@ function RecordedFitSummary({ metadata }: { metadata: SourceMetadata[] }) {
       <h3 className="text-base font-bold">
         {m.activities_fit_summary_title()}
       </h3>
-      <p className="mt-1 text-xs text-stone-500">
-        {m.activities_fit_summary_note()}
-      </p>
       <dl className="mt-3 grid gap-2 sm:grid-cols-2">
         {facts.map(([label, value]) => (
           <div
@@ -285,11 +303,6 @@ function RecordedFitSummary({ metadata }: { metadata: SourceMetadata[] }) {
           </div>
         ))}
       </dl>
-      {totalStrides !== null ? (
-        <p className="mt-2 text-xs text-amber-200">
-          {m.activities_fit_strides_note()}
-        </p>
-      ) : null}
     </section>
   );
 }
@@ -312,9 +325,6 @@ function FitTrainingSummary({ report }: { report: ActivityMetricsReport }) {
       <h3 className="text-base font-bold">
         {m.activities_training_summary_title()}
       </h3>
-      <p className="mt-1 text-xs text-stone-500">
-        {m.activities_training_summary_note()}
-      </p>
       {aerobic !== null || anaerobic !== null ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {aerobic !== null ? (
@@ -404,7 +414,7 @@ function VendorZoneDistribution({
       </h4>
       <div
         role="img"
-        aria-label={m.activities_watch_zones_label()}
+        aria-label={m.activities_watch_zones_title()}
         className="mt-2 flex h-5 overflow-hidden rounded-full bg-stone-800"
       >
         {seconds.map((value, index) => (
@@ -465,10 +475,15 @@ function optionalInteger(value: number | null): string {
     : formatInteger(value);
 }
 
-function optionalFixed(value: number | null, digits: number): string {
-  return value === null
+function optionalPace(speedMps: number | null): string {
+  return speedMps === null
     ? m.activities_value_unavailable()
-    : value.toFixed(digits);
+    : paceMinutesSeconds(1_000 / speedMps);
+}
+
+function paceMinutesSeconds(secondsPerKm: number): string {
+  const seconds = Math.round(secondsPerKm);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function SourceMetadataList({ metadata }: { metadata: SourceMetadata[] }) {
@@ -477,9 +492,6 @@ function SourceMetadataList({ metadata }: { metadata: SourceMetadata[] }) {
       <summary className="cursor-pointer text-sm font-semibold">
         {m.activities_source_fields_title()}
       </summary>
-      <p className="mt-2 text-xs leading-5 text-stone-500">
-        {m.activities_source_fields_note()}
-      </p>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {metadata.map((item) => (
           <li
@@ -490,12 +502,6 @@ function SourceMetadataList({ metadata }: { metadata: SourceMetadata[] }) {
             <p className="mt-1 text-sm text-stone-100">
               {formatSourceMetadataValue(item.value)}
               {item.unit ? ` ${item.unit}` : ""}
-            </p>
-            <p className="mt-1 text-[11px] text-stone-500">
-              {m.activities_method_version({
-                method: item.provenance.method,
-                version: item.provenance.methodVersion,
-              })}
             </p>
           </li>
         ))}
@@ -511,17 +517,15 @@ function formatSourceMetadataValue(value: number | number[]): string {
 }
 
 function formatValue(result: MetricResult): string {
-  if (result.unit === "s/km") {
-    const seconds = Math.round(result.value ?? 0);
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} /km`;
+  if (result.unit === "s/km" || result.unit === "m/s") {
+    const secondsPerKm =
+      result.unit === "m/s" ? 1_000 / (result.value ?? 1) : (result.value ?? 0);
+    return `${paceMinutesSeconds(secondsPerKm)} /km`;
   }
   if (result.unit === "m") {
     return m.common_distance_km({
       value: ((result.value ?? 0) / 1000).toFixed(2),
     });
-  }
-  if (result.unit === "m/s") {
-    return `${(result.value ?? 0).toFixed(2)} ${m.activities_unit_mps()}`;
   }
   if (result.unit === "%") {
     return `${(result.value ?? 0).toFixed(1)}%`;
@@ -619,14 +623,6 @@ function ZoneDistribution({ report }: { report: ActivityMetricsReport }) {
           ) : null}
         </ul>
       </div>
-      <p className="mt-3 text-xs text-stone-500">{m.activities_zones_note()}</p>
-      {report.profileEffectiveDate ? (
-        <p className="mt-2 text-xs text-stone-500">
-          {m.activities_zones_profile_note({
-            date: report.profileEffectiveDate,
-          })}
-        </p>
-      ) : null}
     </div>
   );
 }
