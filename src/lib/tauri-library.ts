@@ -5,6 +5,8 @@ import {
   save as saveDialog,
 } from "@tauri-apps/plugin-dialog";
 
+import { m } from "@/paraglide/messages.js";
+
 import type {
   ActivityDetail,
   ActivityLibraryApi,
@@ -56,7 +58,7 @@ export async function selectAndStartFitImport(): Promise<ImportJob | null> {
     pickerMode: "document",
     filters: [
       {
-        name: "FIT activities",
+        name: m.common_picker_fit_activities(),
         extensions:
           import.meta.env.TAURI_ENV_PLATFORM === "android"
             ? ["image/fits", "application/octet-stream"]
@@ -121,7 +123,7 @@ export async function createPortableSnapshot(): Promise<boolean> {
   const destination = await saveDialog({
     defaultPath: "CorrePlatano.correplatano-backup",
     filters: [
-      { name: "CorrePlatano backup", extensions: ["correplatano-backup"] },
+      { name: m.common_picker_backup(), extensions: ["correplatano-backup"] },
     ],
   });
   if (destination === null) {
@@ -138,7 +140,7 @@ export async function restorePortableSnapshot(): Promise<boolean> {
     pickerMode: "document",
     filters: [
       {
-        name: "CorrePlatano backup",
+        name: m.common_picker_backup(),
         extensions:
           import.meta.env.TAURI_ENV_PLATFORM === "android"
             ? ["application/zip", "application/octet-stream"]

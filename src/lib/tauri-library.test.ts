@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { m } from "@/paraglide/messages.js";
+
 const tauri = vi.hoisted(() => ({
   invoke: vi.fn(),
   isTauri: vi.fn(() => true),
@@ -51,7 +53,7 @@ describe("typed Tauri library boundary", () => {
       pickerMode: "document",
       filters: [
         {
-          name: "FIT activities",
+          name: m.common_picker_fit_activities(),
           extensions: ["image/fits", "application/octet-stream"],
         },
       ],
