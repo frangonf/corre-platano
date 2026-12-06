@@ -211,7 +211,9 @@ describe("coach page", () => {
     });
     renderPage(api, () => "request-1", undefined, "", onSelectConversation);
 
-    expect(await screen.findByText(m.coach_prompts_heading())).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: m.coach_suggested_prompt_1() }),
+    ).toBeVisible();
     expect(
       screen.queryByText("Select a conversation or start a new one."),
     ).toBeNull();
@@ -309,7 +311,7 @@ describe("coach page", () => {
 
     expect(await screen.findByText("Your week was steady.")).toBeVisible();
 
-    // Work performed and Data read stay collapsed and precede the response.
+    // Steps and Sources stay collapsed and precede the response.
     const article = screen
       .getByText("Your week was steady.")
       .closest("article");
@@ -484,8 +486,11 @@ describe("coach page", () => {
       });
     });
     expect(
-      await screen.findByText("OpenCode Go rejected the stored key."),
+      await screen.findByText(m.coach_error_invalid_credential()),
     ).toBeVisible();
+    expect(
+      screen.queryByText("OpenCode Go rejected the stored key."),
+    ).not.toBeInTheDocument();
   });
 
   it("requires explicit note consent before sharing notes", async () => {
@@ -555,7 +560,9 @@ describe("coach page", () => {
       ),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByLabelText(m.coach_proposal_accept_label()));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.coach_proposal_accept() }),
+    );
     await waitFor(() =>
       expect(api.acceptProposal).toHaveBeenCalledWith("proposal-1", 4),
     );
@@ -575,7 +582,9 @@ describe("coach page", () => {
       }),
     });
     renderPage(api);
-    const undo = await screen.findByLabelText(m.coach_proposal_undo_label());
+    const undo = await screen.findByRole("button", {
+      name: m.coach_proposal_undo(),
+    });
     fireEvent.click(undo);
     await waitFor(() =>
       expect(api.undoProposal).toHaveBeenCalledWith("proposal-1", 5),
@@ -658,7 +667,9 @@ describe("coach page", () => {
     fireEvent.keyDown(prompt, { key: "Enter" });
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Build my weekend")).toBeVisible();
-    expect(screen.getByText(m.coach_thinking_state_1())).toBeVisible();
+    expect(screen.getByTestId("coach-thinking")).toHaveTextContent(
+      m.coach_thinking_waiting(),
+    );
   });
 
   it("restores a live response when its user message is already persisted", async () => {
@@ -680,7 +691,9 @@ describe("coach page", () => {
 
     renderPage(api, undefined, controller);
 
-    expect(await screen.findByText(m.coach_thinking_state_1())).toBeVisible();
+    expect(await screen.findByTestId("coach-thinking")).toHaveTextContent(
+      m.coach_thinking_waiting(),
+    );
   });
 
   it("renders the thinking indicator at the end of the streaming card", async () => {
