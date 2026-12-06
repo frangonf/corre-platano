@@ -1,4 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
+
+import { m } from "@/paraglide/messages.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ThinkingIndicator } from "./ThinkingIndicator";
@@ -21,14 +23,18 @@ describe("ThinkingIndicator", () => {
   });
 
   it("holds a label and then swaps to the next one", () => {
-    render(<ThinkingIndicator states={["Thinking…", "Reasoning…"]} />);
+    render(
+      <ThinkingIndicator
+        states={[m.coach_thinking_state_1(), m.coach_thinking_state_2()]}
+      />,
+    );
 
-    expect(activeLabel()).toHaveTextContent("Thinking…");
+    expect(activeLabel()).toHaveTextContent(m.coach_thinking_state_1());
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
-    expect(activeLabel()).toHaveTextContent("Reasoning…");
-    expect(exitingLabel()).toHaveTextContent("Thinking…");
+    expect(activeLabel()).toHaveTextContent(m.coach_thinking_state_2());
+    expect(exitingLabel()).toHaveTextContent(m.coach_thinking_state_1());
     act(() => {
       vi.advanceTimersByTime(150);
     });
@@ -36,12 +42,12 @@ describe("ThinkingIndicator", () => {
   });
 
   it("keeps a single state without cycling", () => {
-    render(<ThinkingIndicator states={["Reading activities"]} />);
+    render(<ThinkingIndicator states={[m.coach_tool_query_activities()]} />);
 
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
-    expect(activeLabel()).toHaveTextContent("Reading activities");
+    expect(activeLabel()).toHaveTextContent(m.coach_tool_query_activities());
     expect(exitingLabel()).toBeNull();
     expect(screen.getByTestId("coach-thinking")).toBeInTheDocument();
   });
