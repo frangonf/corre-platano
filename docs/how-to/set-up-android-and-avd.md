@@ -14,8 +14,8 @@ Remove any shell `ANDROID_HOME` or `ANDROID_SDK_ROOT` exports from your dotfiles
 ```bash
 mise install
 mise run install
-mise run android:doctor
 mise run android:init
+mise run android:doctor
 ```
 
 `android:init` accepts Android SDK licenses, installs the pinned SDK/NDK components, adds the `aarch64-linux-android` Rust target, and generates `src-tauri/gen/android`.

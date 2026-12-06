@@ -14,26 +14,26 @@
 
 ### Quality gates, builds, and CI
 
-| Task                     | Alias      | Purpose                                                          |
-| ------------------------ | ---------- | ---------------------------------------------------------------- |
-| `mise run format`        | `fmt`      | Format docs/frontend (`pnpm format`) and Rust (`cargo fmt`)      |
-| `mise run format:check`  | `fmtcheck` | Check formatting across docs, frontend, and Rust                 |
-| `mise run lint:web`      | —          | Run Oxlint on frontend and TS scripts                            |
-| `mise run lint:rust`     | —          | Run `cargo clippy --all-targets -- -D warnings`                  |
-| `mise run actions:lint`  | —          | Run `actionlint` on `.github/workflows/*.yml`                    |
-| `mise run actions:audit` | —          | Run strict `zizmor --pedantic --no-ignores` on workflows         |
-| `mise run lint`          | —          | Run `lint:web`, `lint:rust`, `actions:lint`, and `actions:audit` |
-| `mise run typecheck`     | `tc`       | Type-check React app and repository TypeScript scripts           |
-| `mise run test:web`      | —          | Run Vitest frontend tests                                        |
-| `mise run test:tooling`  | —          | Run TypeScript tooling unit tests                                |
-| `mise run test:fixtures` | —          | Run Python synthetic FIT generator unit tests                    |
-| `mise run test:rust`     | —          | Run Rust unit and integration tests (`--locked`)                 |
-| `mise run test`          | —          | Run `test:web`, `test:tooling`, `test:fixtures`, and `test:rust` |
-| `mise run build:web`     | —          | Build React production bundle                                    |
-| `mise run build:rust`    | —          | Build desktop Rust/Tauri binary (`--locked`)                     |
-| `mise run build`         | —          | Run `build:web` and `build:rust`                                 |
-| `mise run verify`        | —          | Run `format:check`, `lint`, `typecheck`, `test`, and `build`     |
-| `mise run ci:dagger`     | —          | Run the containerized Dagger CI pipeline used by GitHub Actions  |
+| Task                     | Alias      | Purpose                                                                                |
+| ------------------------ | ---------- | -------------------------------------------------------------------------------------- |
+| `mise run format`        | `fmt`      | Format docs/frontend (`pnpm format`) and Rust (`cargo fmt`)                            |
+| `mise run format:check`  | `fmtcheck` | Check formatting across docs, frontend, and Rust                                       |
+| `mise run lint:web`      | —          | Run Oxlint on frontend and TS scripts                                                  |
+| `mise run lint:rust`     | —          | Run `cargo clippy --all-targets -- -D warnings`                                        |
+| `mise run actions:lint`  | —          | Run `actionlint` on `.github/workflows/*.yml`                                          |
+| `mise run actions:audit` | —          | Run strict `zizmor --pedantic --no-ignores .github` on workflows and Dependabot config |
+| `mise run lint`          | —          | Run `lint:web`, `lint:rust`, `actions:lint`, and `actions:audit`                       |
+| `mise run typecheck`     | `tc`       | Type-check React app and repository TypeScript scripts                                 |
+| `mise run test:web`      | —          | Run Vitest frontend tests                                                              |
+| `mise run test:tooling`  | —          | Run TypeScript tooling unit tests                                                      |
+| `mise run test:fixtures` | —          | Run Python synthetic FIT generator unit tests                                          |
+| `mise run test:rust`     | —          | Run Rust unit and integration tests (`--locked`)                                       |
+| `mise run test`          | —          | Run `test:web`, `test:tooling`, `test:fixtures`, and `test:rust`                       |
+| `mise run build:web`     | —          | Build React production bundle                                                          |
+| `mise run build:rust`    | —          | Build desktop Rust/Tauri binary (`--locked`)                                           |
+| `mise run build`         | —          | Run `build:web` and `build:rust`                                                       |
+| `mise run verify`        | —          | Run local `format:check`, `lint`, `typecheck`, `test`, and `build`                     |
+| `mise run ci:dagger`     | —          | Run containerized Dagger checks used by CI (`project` job; includes `pnpm audit -r`)   |
 
 ### Android, maps, and cleanup
 
@@ -69,28 +69,28 @@
 
 ## Environment variables and ignored local files
 
-| Variable                                     | Default / behavior                                                   | Used by                                                                |
-| -------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `CORRE_PLATANO_ANDROID_AVD`                  | `CorrePlatano_Maestro_Pixel_9_API_36`                                | `android:avd:*`, `android:device`, `test:android:avd*`                 |
-| `CORRE_PLATANO_ANDROID_TARGET`               | `aarch64` (`test:android:avd*` pins `x86_64`)                        | `build:android*`, `test:android*`                                      |
-| `CORRE_PLATANO_ANDROID_HEADLESS`             | Unset (`1` in `test:android:avd*`; set `0` for GUI)                  | `android:device`, `test:android:avd*`                                  |
-| `CORRE_PLATANO_ANDROID_BOOT_TIMEOUT_SECONDS` | `240`                                                                | `scripts/android-device.ts`                                            |
-| `CORRE_PLATANO_ANDROID_PROBE_ENV_FILE`       | `.env.android-probe` (contains `OPENCODE_API_KEY`)                   | `dev:android:probe`, `build:android:probe`, `test:android:avd:probe`   |
-| `CORRE_PLATANO_DEV_OPENCODE_API_KEY`         | Populated at build time from probe env file (debug only)             | `src-tauri/src/commands/credentials.rs`                                |
-| `CORRE_PLATANO_FIREBASE_ACCOUNT`             | Required (CLI/env or `.env.firebase`)                                | `distribute:android`                                                   |
-| `CORRE_PLATANO_FIREBASE_TESTERS`             | Comma-separated emails (or use groups)                               | `distribute:android`                                                   |
-| `CORRE_PLATANO_FIREBASE_GROUPS`              | Comma-separated Firebase tester group aliases                        | `distribute:android`                                                   |
-| `TAURI_DEV_HOST`                             | Auto-resolved LAN IPv4 via `scripts/android-dev-host.ts` in `:probe` | `dev:android`, Vite (`1420` / HMR `1421`)                              |
-| `GALICIA_PMTILES_PATH`                       | Downloads pinned release into `.cache/maps/` when unset              | `map:galicia:prepare`                                                  |
-| `GALICIA_TERRAIN_PMTILES_PATH`               | Downloads pinned release into `.cache/maps/` when unset              | `map:galicia:terrain:prepare`                                          |
-| `LUGO_PMTILES_PATH`                          | `.cache/maps/lugo-s0.pmtiles`                                        | `map:probe:prepare`                                                    |
-| `ANDROID_SERIAL`                             | Explicit target device serial (ignored by `test:android:avd*`)       | `android:device`, `install:android`, `test:android`                    |
-| `ANDROID_AVD_HOME`                           | Falls back to `$XDG_CONFIG_HOME/.android/avd` or `~/.android/avd`    | `android:avd:*`, `scripts/run-android.ts`                              |
-| `ANDROID_HOME` / `ANDROID_SDK_ROOT`          | Overridden inside `mise` tasks by `mise` `android-sdk`               | `scripts/run-android.ts`, `android-device.ts`, `android-distribute.ts` |
-| `NDK_HOME`                                   | Auto-selects latest installed NDK under `ANDROID_HOME`               | `scripts/run-android.ts`                                               |
-| `XDG_CONFIG_HOME`                            | Used as fallback parent for `.android/avd`                           | `scripts/android-avd-home.ts`                                          |
-| `ADB_BINARY`                                 | `adb`                                                                | `scripts/android-device.ts`, `android-install.ts`, `android-deploy.ts` |
-| `MBX_MAX_SIZE`                               | `50MiB`                                                              | `clean:mbx`                                                            |
+| Variable                                     | Default / behavior                                                   | Used by                                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `CORRE_PLATANO_ANDROID_AVD`                  | `CorrePlatano_Maestro_Pixel_9_API_36`                                | `android:avd:*`, `android:device`, `test:android:avd*`                                       |
+| `CORRE_PLATANO_ANDROID_TARGET`               | `aarch64` (`test:android:avd*` pins `x86_64`)                        | `build:android*`, `test:android*`                                                            |
+| `CORRE_PLATANO_ANDROID_HEADLESS`             | Unset (`1` in `test:android:avd*`; set `0` for GUI)                  | `android:device`, `test:android:avd*`                                                        |
+| `CORRE_PLATANO_ANDROID_BOOT_TIMEOUT_SECONDS` | `240`                                                                | `scripts/android-device.ts`                                                                  |
+| `CORRE_PLATANO_ANDROID_PROBE_ENV_FILE`       | `.env.android-probe` (contains `OPENCODE_API_KEY`)                   | `dev:android:probe`, `build:android:probe`, `deploy:android:probe`, `test:android:avd:probe` |
+| `CORRE_PLATANO_DEV_OPENCODE_API_KEY`         | Populated at build time from probe env file (debug only)             | `src-tauri/src/commands/credentials.rs`                                                      |
+| `CORRE_PLATANO_FIREBASE_ACCOUNT`             | Required (CLI/env or `.env.firebase`)                                | `distribute:android`                                                                         |
+| `CORRE_PLATANO_FIREBASE_TESTERS`             | Comma-separated emails (or use groups)                               | `distribute:android`                                                                         |
+| `CORRE_PLATANO_FIREBASE_GROUPS`              | Comma-separated Firebase tester group aliases                        | `distribute:android`                                                                         |
+| `TAURI_DEV_HOST`                             | Auto-resolved LAN IPv4 via `scripts/android-dev-host.ts` in `:probe` | `dev:android`, Vite (`1420` / HMR `1421`)                                                    |
+| `GALICIA_PMTILES_PATH`                       | Downloads pinned release into `.cache/maps/` when unset              | `map:galicia:prepare`                                                                        |
+| `GALICIA_TERRAIN_PMTILES_PATH`               | Downloads pinned release into `.cache/maps/` when unset              | `map:galicia:terrain:prepare`                                                                |
+| `LUGO_PMTILES_PATH`                          | `.cache/maps/lugo-s0.pmtiles`                                        | `map:probe:prepare`                                                                          |
+| `ANDROID_SERIAL`                             | Explicit target device serial (ignored by `test:android:avd*`)       | `android:device`, `install:android`, `test:android`                                          |
+| `ANDROID_AVD_HOME`                           | Falls back to `$XDG_CONFIG_HOME/.android/avd` or `~/.android/avd`    | `android:avd:*`, `scripts/run-android.ts`                                                    |
+| `ANDROID_HOME` / `ANDROID_SDK_ROOT`          | Overridden inside `mise` tasks by `mise` `android-sdk`               | `scripts/run-android.ts`, `android-device.ts`, `android-distribute.ts`                       |
+| `NDK_HOME`                                   | Auto-selects latest installed NDK under `ANDROID_HOME`               | `scripts/run-android.ts`                                                                     |
+| `XDG_CONFIG_HOME`                            | Used as fallback parent for `.android/avd`                           | `scripts/android-avd-home.ts`                                                                |
+| `ADB_BINARY`                                 | `adb`                                                                | `scripts/android-device.ts`, `android-install.ts`, `android-deploy.ts`                       |
+| `MBX_MAX_SIZE`                               | `50MiB`                                                              | `clean:mbx`                                                                                  |
 
 Ignored local config files:
 
@@ -104,5 +104,5 @@ Ignored local config files:
 - **Pixel 9 AVD:** name `CorrePlatano_Maestro_Pixel_9_API_36`, profile `pixel_9` (1080 × 2424 @ 420 dpi, 2 GB RAM, CPU rendering), image `system-images;android-36;google_apis_playstore;x86_64`.
 - **Physical acceptance target:** Motorola Moto G85 5G (`moto_g85_5G`, product `malmo_gen`, `arm64-v8a`), Android 15 (API 35).
 - **Production OpenCode Go coach:** endpoint `https://opencode.ai/zen/go/v1`, model `deepseek-v4-flash`, request header `x-opencode-session` = local conversation ID; limits: `8,000` prompt chars, `32` rounds, `2,000` tool calls, `32,768` output tokens, `20 s` connect / `900 s` request timeout.
-- **S0 coach probe:** `deepseek-v4-flash` on OpenCode Go (`/zen/go/v1/chat/completions`), `x-opencode-session` = request run ID, limits: `2,000` prompt chars, `5` rounds, `512` output tokens, `10 s` connect / `90 s` request timeout, fixed stub tool `read_activity_summary` (`5,000 m / 1,800 s / five laps`).
+- **S0 coach probe:** `deepseek-v4-flash` on OpenCode Go (`/zen/go/v1/chat/completions`), `x-opencode-session` = request run ID, limits: `2,000` UI prompt chars (`8,000` in Rust), `5` rounds, `512` output tokens, `10 s` connect / `900 s` request timeout, fixed stub tool `read_activity_summary` (`5,000 m / 1,800 s / five laps`).
 - **Experimental OpenRouter probe:** retained adapter (`openrouter-api-key`, `openai/gpt-4o-mini-2024-07-18`, upstream `OpenAI`), deferred past MVP.
