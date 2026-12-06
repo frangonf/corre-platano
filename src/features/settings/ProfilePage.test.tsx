@@ -9,7 +9,9 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes } from "react";
 
+import { formatLocalDate } from "@/lib/date";
 import type { AthleteProfileEntry, MetricsApi } from "@/lib/tauri-metrics";
+import { m } from "@/paraglide/messages.js";
 
 vi.mock("@tanstack/react-router", async () => {
   const actual = await vi.importActual<typeof import("@tanstack/react-router")>(
@@ -76,7 +78,7 @@ function emptyMetrics(profile: AthleteProfileEntry | null = null): MetricsApi {
 }
 
 describe("athlete profile page", () => {
-  it("shows effective history and the zero-history seed explanation", async () => {
+  it("shows the effective profile history", async () => {
     const profile: AthleteProfileEntry = {
       effectiveDate: "2026-01-01",
       restingHrBpm: 50,
@@ -90,13 +92,27 @@ describe("athlete profile page", () => {
     const metrics = emptyMetrics(profile);
     renderPage(metrics);
 
-    expect(await screen.findByText("Effective from 2026-01-01")).toBeVisible();
     expect(
-      screen.getByText(/Zones ≤ 100 \/ 120 \/ 140 \/ 160 bpm/),
+      await screen.findByText(
+        m.settings_profile_entry_effective_from({
+          date: formatLocalDate("2026-01-01"),
+        }),
+      ),
     ).toBeVisible();
     expect(
       screen.getByText(
-        /Without a seed the series starts from a clearly labeled/,
+        m.settings_profile_entry_heart_rates({ resting: 50, max: 190 }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.settings_profile_entry_zones({
+          zone1: 100,
+          zone2: 120,
+          zone3: 140,
+          zone4: 160,
+          cadence: m.settings_profile_unit_strides(),
+        }),
       ),
     ).toBeVisible();
   });
@@ -105,27 +121,32 @@ describe("athlete profile page", () => {
     const metrics = emptyMetrics();
     renderPage(metrics);
     const form = screen.getByRole("form", {
-      name: "Add or update a profile entry",
+      name: m.settings_profile_form_label(),
     });
     const values: Array<[string, string]> = [
-      ["Effective date", "2026-01-01"],
-      ["Resting HR (bpm)", "50"],
-      ["Max HR (bpm)", "190"],
-      ["Zone 1 up to (bpm)", "100"],
-      ["Zone 2 up to (bpm)", "120"],
-      ["Zone 3 up to (bpm)", "140"],
-      ["Zone 4 up to (bpm)", "160"],
+      [m.settings_profile_field_effective_date(), "2026-01-01"],
+      [m.settings_profile_field_resting_hr(), "50"],
+      [m.settings_profile_field_max_hr(), "190"],
+      [m.settings_profile_field_zone1(), "100"],
+      [m.settings_profile_field_zone2(), "120"],
+      [m.settings_profile_field_zone3(), "140"],
+      [m.settings_profile_field_zone4(), "160"],
     ];
     for (const [label, value] of values) {
       fireEvent.change(within(form).getByLabelText(label), {
         target: { value },
       });
     }
-    fireEvent.change(within(form).getByLabelText("Cadence unit"), {
-      target: { value: "steps" },
-    });
+    fireEvent.change(
+      within(form).getByLabelText(m.settings_profile_field_cadence_unit()),
+      {
+        target: { value: "steps" },
+      },
+    );
     fireEvent.click(
-      within(form).getByRole("button", { name: "Save profile entry" }),
+      within(form).getByRole("button", {
+        name: m.settings_profile_save_button(),
+      }),
     );
 
     await waitFor(() => {
