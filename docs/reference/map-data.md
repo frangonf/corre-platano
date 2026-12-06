@@ -2,7 +2,7 @@
 
 ## Bundled Galicia production packs
 
-The [Galicia v1 map release](https://github.com/frangonf/corre-platano-maps/releases/tag/galicia-v1) supplies both PMTiles archives for the bounding box `9.31° W–6.73° W, 41.80° N–43.80° N` (`-9.31,41.80,-6.73,43.80`).
+The [Galicia v1 map release](https://github.com/frangonf/corre-platano/releases/tag/maps-galicia-v1) supplies both PMTiles archives for the bounding box `9.31° W–6.73° W, 41.80° N–43.80° N` (`-9.31,41.80,-6.73,43.80`).
 
 | Archive                         | Role                                | Zooms |       Bytes | SHA-256                                                            |
 | ------------------------------- | ----------------------------------- | ----- | ----------: | ------------------------------------------------------------------ |

@@ -59,6 +59,7 @@
 !/scripts/android-manifest.test.ts
 !/scripts/android-manifest.ts
 !/scripts/prepare-galicia-map.ts
+!/scripts/prepare-galicia-map.test.ts
 !/scripts/prepare-galicia-terrain.py
 !/scripts/map-probe.test.ts
 !/scripts/android-tooling.test.ts

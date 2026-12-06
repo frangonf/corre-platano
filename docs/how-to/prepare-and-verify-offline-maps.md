@@ -42,6 +42,18 @@ mise exec -- uv run scripts/prepare-galicia-terrain.py \
   --output .cache/map-candidates/galicia-mdt25-terrain.pmtiles
 ```
 
+When publishing a new pinned map release directly in this repository, create a non-latest `maps-galicia-v<N>` GitHub release so map releases do not hijack app release tracking, then update the pinned URL, byte lengths, and SHA-256 checksums across `scripts/prepare-galicia-map.ts`, `src-tauri/src/maps.rs`, `scripts/android-manifest.ts`, and `docs/reference/map-data.md`:
+
+```bash
+gh release create maps-galicia-v<N> \
+  .cache/map-candidates/galicia-s6.pmtiles \
+  .cache/map-candidates/galicia-mdt25-terrain.pmtiles \
+  --target main \
+  --title "Galicia offline maps v<N>" \
+  --latest=false \
+  --notes-file <release-notes.md>
+```
+
 ## 4. Install or remove a regional basemap override in the app
 
 1. Open **Settings → Offline maps**.
