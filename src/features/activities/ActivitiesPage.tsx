@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { m } from "@/paraglide/messages.js";
+import { formatLocalDateWithYear } from "@/lib/date";
 import type {
   ActivityLibraryApi,
   DuplicateCandidate,
@@ -184,7 +185,9 @@ export function ActivitiesPage({
             <li key={activity.id} className="p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-sm text-stone-400">{activity.localDate}</p>
+                  <p className="text-sm text-stone-400">
+                    {formatLocalDateWithYear(activity.localDate)}
+                  </p>
                   <h2 className="text-lg font-bold capitalize">
                     {activity.sport}
                   </h2>
