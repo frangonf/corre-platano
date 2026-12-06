@@ -11,8 +11,13 @@ import "temporal-polyfill/global";
 import "@schedule-x/theme-default/dist/index.css";
 
 import type { ActivityListItem } from "@/lib/activity-library";
-import { localDateOffset } from "@/lib/date";
+import {
+  formatLocalDate,
+  formatLocalDateWithYear,
+  localDateOffset,
+} from "@/lib/date";
 import { formatDistance, formatDuration } from "@/features/activities/format";
+import { m } from "@/paraglide/messages.js";
 import type {
   CalendarActualActivity,
   NewPlan,
@@ -34,6 +39,11 @@ function formString(data: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+function paceToSeconds(value: string): number {
+  const match = /^(\d+):([0-5]?\d)$/.exec(value.trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN;
+}
+
 function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
   const input: NewPlan = {
     localDate,
@@ -53,7 +63,20 @@ function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
 }
 
 function planTitle(plan: Plan): string {
-  return plan.title?.trim() || `${plan.sport} workout`;
+  return plan.title?.trim() || m.planner_title_fallback({ sport: plan.sport });
+}
+
+function planStatusLabel(status: Plan["status"]): string {
+  switch (status) {
+    case "completed":
+      return m.planner_status_completed();
+    case "skipped":
+      return m.planner_status_skipped();
+    case "cancelled":
+      return m.planner_status_cancelled();
+    default:
+      return m.planner_status_planned();
+  }
 }
 
 function scheduleXEventId(prefix: string, sourceId: string): string {
@@ -61,7 +84,10 @@ function scheduleXEventId(prefix: string, sourceId: string): string {
 }
 
 function actualTitle(actual: CalendarActualActivity): string {
-  return `${actual.origin === "fit" ? "Recorded" : "Manual"} ${actual.sport}`;
+  const values = { sport: actual.sport };
+  return actual.origin === "fit"
+    ? m.planner_actual_title_recorded(values)
+    : m.planner_actual_title_manual(values);
 }
 
 function actualSummary(actual: CalendarActualActivity): string {
@@ -73,7 +99,7 @@ function actualSummary(actual: CalendarActualActivity): string {
     parts.push(formatDistance(actual.distanceM));
   }
   if (actual.sessionRpe != null) {
-    parts.push(`RPE ${actual.sessionRpe}`);
+    parts.push(m.planner_actual_summary_rpe({ value: actual.sessionRpe }));
   }
   return parts.join(" · ");
 }
@@ -94,7 +120,7 @@ function calendarEvents(
         end: start.add({
           seconds: Math.round(plan.targetDurationSeconds ?? 3_600),
         }),
-        description: plan.status,
+        description: planStatusLabel(plan.status),
         calendarId: "planned",
         _options: { disableDND: true, disableResize: true },
       };
@@ -105,7 +131,7 @@ function calendarEvents(
       title: planTitle(plan),
       start: date,
       end: date,
-      description: plan.status,
+      description: planStatusLabel(plan.status),
       calendarId: "planned",
       _options: { disableDND: true, disableResize: true },
     };
@@ -118,7 +144,7 @@ function calendarEvents(
       title: `${actualTitle(actual)}${actual.distanceM == null ? "" : ` · ${formatDistance(actual.distanceM)}`}`,
       start: date,
       end: date,
-      description: summary || "Recorded activity",
+      description: summary || m.planner_event_recorded_activity(),
       calendarId: actual.origin === "fit" ? "recorded" : "manual",
       _options: { disableDND: true, disableResize: true },
     } satisfies CalendarEventExternal;
@@ -153,9 +179,11 @@ function ActualActivityCard({
           <p className="mt-1 text-xs text-stone-300">{actualSummary(actual)}</p>
         )}
       </div>
-      <span className="rounded-full bg-white/10 px-2 py-1 text-[0.65rem] text-stone-200">
-        {actual.linkedPlanId ? "Linked" : "Actual"}
-      </span>
+      {actual.linkedPlanId && (
+        <span className="rounded-full bg-white/10 px-2 py-1 text-[0.65rem] text-stone-200">
+          {m.planner_actual_badge_linked()}
+        </span>
+      )}
     </div>
   );
   return actual.origin === "fit" ? (
@@ -163,7 +191,7 @@ function ActualActivityCard({
       type="button"
       className={className}
       onClick={() => onSelectActivity(actual.activityId)}
-      aria-label={`Open ${actualTitle(actual)} activity`}
+      aria-label={m.planner_actual_open_label({ title: actualTitle(actual) })}
     >
       {content}
     </button>
@@ -175,10 +203,18 @@ function ActualActivityCard({
 function targetSummary(plan: Plan): string {
   const parts: string[] = [];
   if (plan.targetDurationSeconds) {
-    parts.push(`${Math.round(plan.targetDurationSeconds / 60)} min`);
+    parts.push(
+      m.planner_duration_minutes({
+        value: Math.round(plan.targetDurationSeconds / 60),
+      }),
+    );
   }
   if (plan.targetDistanceM) {
-    parts.push(`${(plan.targetDistanceM / 1_000).toFixed(2)} km`);
+    parts.push(
+      m.common_distance_km({
+        value: (plan.targetDistanceM / 1_000).toFixed(2),
+      }),
+    );
   }
   return parts.join(" · ");
 }
@@ -253,7 +289,8 @@ function MonthCalendar({
     calendarControls.setDate(Temporal.PlainDate.from(selectedDate));
   }, [calendarControls, selectedDate]);
 
-  if (!calendarApp) return <p role="status">Preparing calendar…</p>;
+  if (!calendarApp)
+    return <p role="status">{m.planner_calendar_preparing()}</p>;
   return (
     <div className="sx-react-calendar-wrapper h-fit overflow-hidden rounded-3xl bg-stone-900 text-stone-950">
       <ScheduleXCalendar calendarApp={calendarApp} />
@@ -288,7 +325,7 @@ function WeekList({
       <div className="flex items-center justify-between gap-2 border-b border-white/10 p-3">
         <button
           type="button"
-          aria-label="Previous week"
+          aria-label={m.planner_week_previous_label()}
           onClick={() => moveWeek(-7)}
           className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold"
         >
@@ -305,14 +342,17 @@ function WeekList({
         </p>
         <button
           type="button"
-          aria-label="Next week"
+          aria-label={m.planner_week_next_label()}
           onClick={() => moveWeek(7)}
           className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold"
         >
           →
         </button>
       </div>
-      <ol aria-label="Weekly plan" className="divide-y divide-white/10">
+      <ol
+        aria-label={m.planner_week_list_label()}
+        className="divide-y divide-white/10"
+      >
         {dates.map((date) => {
           const localDate = date.toString();
           const dayPlans = plans.filter((plan) => plan.localDate === localDate);
@@ -330,7 +370,9 @@ function WeekList({
                 type="button"
                 onClick={() => onSelectDate(localDate)}
                 className={`min-h-11 rounded-xl p-2 text-left ${isSelected ? "bg-yellow-300 text-stone-950" : ""}`}
-                aria-label={`Select ${localDate}`}
+                aria-label={m.planner_day_select_label({
+                  date: formatLocalDate(localDate),
+                })}
                 aria-current={isToday ? "date" : undefined}
               >
                 <span
@@ -344,7 +386,9 @@ function WeekList({
               </button>
               <div className="min-w-0">
                 {dayPlans.length === 0 && dayActuals.length === 0 ? (
-                  <p className="py-3 text-sm text-stone-500">Open day</p>
+                  <p className="py-3 text-sm text-stone-500">
+                    {m.planner_day_empty()}
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     {dayPlans.map((plan) => (
@@ -358,15 +402,17 @@ function WeekList({
                               {planTitle(plan)}
                             </p>
                             <p className="mt-1 text-xs text-stone-400">
-                              {plan.localTime || "Any time"}
+                              {plan.localTime || m.planner_any_time()}
                               {targetSummary(plan)
                                 ? ` · ${targetSummary(plan)}`
                                 : ""}
                             </p>
                           </div>
-                          <span className="rounded-full bg-white/5 px-2 py-1 text-[0.65rem] text-stone-300 capitalize">
-                            {plan.status}
-                          </span>
+                          {plan.status !== "planned" && (
+                            <span className="rounded-full bg-white/5 px-2 py-1 text-[0.65rem] text-stone-300 capitalize">
+                              {planStatusLabel(plan.status)}
+                            </span>
+                          )}
                         </div>
                       </article>
                     ))}
@@ -426,7 +472,9 @@ function CalendarSurface({
             onClick={() => selectView(option)}
             className="min-h-11 rounded-xl px-4 text-sm font-semibold capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
           >
-            {option === "month" ? "Month" : "Week"}
+            {option === "month"
+              ? m.planner_view_month()
+              : m.planner_view_week()}
           </button>
         ))}
       </div>
@@ -448,17 +496,18 @@ function CalendarSurface({
       )}
       {view === "month" && (
         <section className="rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-stone-900 to-yellow-950/30 p-4 shadow-lg shadow-black/20">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold tracking-wide text-yellow-200 uppercase">
-              Day agenda · {selectedDate}
-            </p>
-            <span className="rounded-full bg-yellow-300/10 px-2.5 py-1 text-[0.65rem] font-semibold text-yellow-100 uppercase">
-              Selected day
-            </span>
-          </div>
+          <h2 className="text-lg font-semibold">
+            {m.planner_agenda_heading({
+              weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
+                "en-GB",
+                { weekday: "long" },
+              ),
+              date: formatLocalDateWithYear(selectedDate),
+            })}
+          </h2>
           {agendaPlans.length === 0 && agendaActuals.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-white/10 p-3 text-sm text-stone-400">
-              No planned sessions or recorded activities.
+              {m.planner_agenda_empty()}
             </p>
           ) : (
             <div className="mt-3 space-y-2 text-sm">
@@ -467,7 +516,7 @@ function CalendarSurface({
                   key={plan.id}
                   className="rounded-xl border border-white/10 bg-stone-950/60 p-3"
                 >
-                  <strong>{plan.localTime || "Any time"}</strong> ·{" "}
+                  <strong>{plan.localTime || m.planner_any_time()}</strong> ·{" "}
                   {planTitle(plan)}
                 </div>
               ))}
@@ -478,7 +527,9 @@ function CalendarSurface({
                     type="button"
                     className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-lime-300/30 bg-lime-300/10 p-3 text-left shadow-sm transition hover:border-lime-200/50 hover:bg-lime-300/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 active:scale-[0.99]"
                     onClick={() => onSelectActivity(actual.activityId)}
-                    aria-label={`Open ${actualTitle(actual)} activity`}
+                    aria-label={m.planner_actual_open_label({
+                      title: actualTitle(actual),
+                    })}
                   >
                     <span className="min-w-0">
                       <strong className="block text-lime-100">
@@ -491,7 +542,7 @@ function CalendarSurface({
                       )}
                     </span>
                     <span className="shrink-0 text-xs font-semibold text-lime-200">
-                      View activity →
+                      {m.planner_actual_view_link()}
                     </span>
                   </button>
                 ) : (
@@ -499,8 +550,10 @@ function CalendarSurface({
                     key={`actual:${actual.activityId}`}
                     className="rounded-xl border border-blue-300/20 bg-blue-300/10 p-3"
                   >
-                    <strong>{actual.localTime || "Manual"}</strong> ·{" "}
-                    {actualTitle(actual)}
+                    <strong>
+                      {actual.localTime || m.planner_actual_manual_time()}
+                    </strong>{" "}
+                    · {actualTitle(actual)}
                     {actualSummary(actual) ? ` · ${actualSummary(actual)}` : ""}
                   </div>
                 ),
@@ -558,8 +611,14 @@ export function PlannerPage({
       const recoveryDistance = Number(data.get("recoveryDistance"));
       const cooldown = Number(data.get("cooldown"));
       const intensityKind = formString(data, "intensityKind");
-      const intensityLow = Number(data.get("intensityLow"));
-      const intensityHigh = Number(data.get("intensityHigh"));
+      const intensityLow =
+        intensityKind === "pace"
+          ? paceToSeconds(formString(data, "intensityLow"))
+          : Number(data.get("intensityLow"));
+      const intensityHigh =
+        intensityKind === "pace"
+          ? paceToSeconds(formString(data, "intensityHigh"))
+          : Number(data.get("intensityHigh"));
       const workStep: WorkoutStepInput = {
         role: "work",
         targetKind: "distance",
@@ -629,7 +688,7 @@ export function PlannerPage({
       const key = mutationKey("create-plan");
       await api.createPlan(input, calendar.calendarRevision, key);
       setUndoKey(key);
-      setStatus("Planned session saved.");
+      setStatus(m.planner_saved_status());
       event.currentTarget.reset();
       await onChanged();
     } catch (reason) {
@@ -640,14 +699,9 @@ export function PlannerPage({
   return (
     <section className="mt-8 space-y-6">
       <div>
-        <p className="text-sm font-semibold tracking-[0.18em] text-yellow-300 uppercase">
-          Planner and journal
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Plan</h1>
-        <p className="mt-2 max-w-2xl text-sm text-stone-400">
-          Local dates stay fixed. Planned targets never rewrite completed
-          activity facts.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          {m.planner_page_title()}
+        </h1>
       </div>
 
       <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-stone-900 p-1">
@@ -659,7 +713,9 @@ export function PlannerPage({
             aria-pressed={tab === value}
             className="min-h-11 rounded-xl px-4 text-sm font-semibold capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
           >
-            {value === "calendar" ? "Calendar" : "Progress"}
+            {value === "calendar"
+              ? m.planner_tab_calendar()
+              : m.planner_tab_progress()}
           </button>
         ))}
       </div>
@@ -678,7 +734,7 @@ export function PlannerPage({
 
           <details className="rounded-3xl border border-white/10 bg-stone-900 p-5">
             <summary className="cursor-pointer font-semibold text-yellow-200">
-              Create planned session
+              {m.planner_create_heading()}
             </summary>
             <form
               className="mt-5 grid gap-4"
@@ -687,9 +743,9 @@ export function PlannerPage({
               }}
             >
               <label className="grid gap-2 text-sm">
-                Plan date
+                {m.planner_form_plan_date()}
                 <input
-                  aria-label="Plan date"
+                  aria-label={m.planner_form_plan_date()}
                   name="date"
                   type="date"
                   required
@@ -699,7 +755,7 @@ export function PlannerPage({
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                Optional time
+                {m.planner_form_optional_time()}
                 <input
                   name="time"
                   type="time"
@@ -707,31 +763,31 @@ export function PlannerPage({
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                Sport
+                {m.planner_form_sport()}
                 <select
                   name="sport"
                   defaultValue="running"
                   className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3"
                 >
-                  <option value="running">Running</option>
-                  <option value="walking">Walking</option>
-                  <option value="cycling">Cycling</option>
-                  <option value="other">Other</option>
+                  <option value="running">{m.planner_sport_running()}</option>
+                  <option value="walking">{m.planner_sport_walking()}</option>
+                  <option value="cycling">{m.planner_sport_cycling()}</option>
+                  <option value="other">{m.planner_sport_other()}</option>
                 </select>
               </label>
               <label className="grid gap-2 text-sm">
-                Plan title
+                {m.planner_form_plan_title()}
                 <input
-                  aria-label="Plan title"
+                  aria-label={m.planner_form_plan_title()}
                   name="title"
-                  placeholder="Easy run"
+                  placeholder={m.planner_form_title_placeholder()}
                   className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3"
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                Target minutes
+                {m.planner_form_target_minutes()}
                 <input
-                  aria-label="Target minutes"
+                  aria-label={m.planner_form_target_minutes()}
                   name="minutes"
                   type="number"
                   min="1"
@@ -740,7 +796,7 @@ export function PlannerPage({
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                Target RPE
+                {m.planner_form_target_rpe()}
                 <input
                   name="targetRpe"
                   type="number"
@@ -755,7 +811,7 @@ export function PlannerPage({
                 type="submit"
                 className="min-h-11 rounded-xl bg-yellow-300 px-4 font-semibold text-stone-950"
               >
-                Save planned session
+                {m.planner_create_submit()}
               </button>
             </form>
           </details>
@@ -798,61 +854,121 @@ export function PlannerPage({
                 void api
                   .undo(undoKey, calendar.calendarRevision, undoMutationKey)
                   .then(async () => {
-                    setStatus("Change undone.");
+                    setStatus(m.planner_undone_status());
                     setUndoKey(undefined);
                     await onChanged();
                   })
                   .catch((reason: unknown) => setError(String(reason)));
               }}
             >
-              Undo
+              {m.planner_undo_button()}
             </button>
           )}
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-300">
-          {error}
-        </p>
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-red-300">
+            {m.common_error_generic()}
+          </p>
+          <details className="text-sm text-stone-400">
+            <summary className="cursor-pointer">
+              {m.common_technical_details()}
+            </summary>
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap">
+              {error}
+            </pre>
+          </details>
+        </div>
       )}
     </section>
   );
 }
 
 function StructuredFields() {
+  const [intensityKind, setIntensityKind] = useState("");
   return (
     <details className="rounded-2xl border border-white/10 p-4">
       <summary className="cursor-pointer text-sm font-semibold">
-        Add workout structure
+        {m.planner_structure_heading()}
       </summary>
       <label className="mt-4 flex min-h-11 items-center gap-3 text-sm">
         <input name="structured" type="checkbox" />
-        Use warm-up, repeated work/recovery, and cooldown
+        {m.planner_structure_enabled()}
       </label>
       <div className="grid grid-cols-2 gap-3">
-        <NumberField name="warmup" label="Warm-up min" value="10" />
-        <NumberField name="repeats" label="Repeats" value="6" />
-        <NumberField name="workDistance" label="Work metres" value="400" />
+        <NumberField name="warmup" label={m.planner_form_warmup()} value="10" />
+        <NumberField
+          name="repeats"
+          label={m.planner_form_repeats()}
+          value="6"
+        />
+        <NumberField
+          name="workDistance"
+          label={m.planner_form_work_metres()}
+          value="400"
+        />
         <NumberField
           name="recoveryDistance"
-          label="Recovery metres"
+          label={m.planner_form_recovery_metres()}
           value="200"
         />
-        <NumberField name="cooldown" label="Cooldown min" value="10" />
+        <NumberField
+          name="cooldown"
+          label={m.planner_form_cooldown()}
+          value="10"
+        />
         <label className="mt-3 grid gap-1 text-xs text-stone-300">
-          Optional work intensity
+          {m.planner_form_intensity_label()}
           <select
             name="intensityKind"
+            value={intensityKind}
+            onChange={(event) => setIntensityKind(event.currentTarget.value)}
             className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
           >
-            <option value="">No intensity target</option>
-            <option value="pace">Pace (seconds/km)</option>
-            <option value="heartRate">Heart rate (bpm)</option>
-            <option value="heartRateZone">Heart-rate zone number</option>
+            <option value="">{m.planner_intensity_none()}</option>
+            <option value="pace">{m.planner_intensity_pace()}</option>
+            <option value="heartRate">
+              {m.planner_intensity_heart_rate()}
+            </option>
+            <option value="heartRateZone">{m.planner_intensity_zone()}</option>
           </select>
         </label>
-        <NumberField name="intensityLow" label="Intensity low" value="300" />
-        <NumberField name="intensityHigh" label="Intensity high" value="330" />
+        {intensityKind === "pace" ? (
+          <>
+            <label className="mt-3 grid gap-1 text-xs text-stone-300">
+              {m.planner_form_intensity_low()}
+              <input
+                name="intensityLow"
+                type="text"
+                defaultValue="5:00"
+                className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
+              />
+            </label>
+            <label className="mt-3 grid gap-1 text-xs text-stone-300">
+              {m.planner_form_intensity_high()}
+              <input
+                name="intensityHigh"
+                type="text"
+                defaultValue="5:30"
+                className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <NumberField
+              name="intensityLow"
+              label={m.planner_form_intensity_low()}
+              value="300"
+            />
+            <NumberField
+              name="intensityHigh"
+              label={m.planner_form_intensity_high()}
+              value="330"
+            />
+          </>
+        )}
       </div>
     </details>
   );
@@ -916,7 +1032,7 @@ function JournalAndTemplates({
     <div className="grid gap-4 lg:grid-cols-2">
       <details className="rounded-3xl border border-white/10 bg-stone-900 p-5 lg:col-span-2">
         <summary className="cursor-pointer font-semibold text-yellow-200">
-          Planning context
+          {m.planner_context_heading()}
         </summary>
         {planningContext ? (
           <form
@@ -941,13 +1057,13 @@ function JournalAndTemplates({
                 )
                 .then((saved) => {
                   setPlanningContext(saved);
-                  setStatus("Planning context saved locally.");
+                  setStatus(m.planner_context_saved_status());
                 })
                 .catch((reason: unknown) => setError(String(reason)));
             }}
           >
             <label className="grid gap-1 text-xs text-stone-300">
-              Availability, one entry per line
+              {m.planner_context_availability()}
               <textarea
                 name="availability"
                 defaultValue={planningContext.availability.join("\n")}
@@ -955,7 +1071,7 @@ function JournalAndTemplates({
               />
             </label>
             <label className="grid gap-1 text-xs text-stone-300">
-              Key dates, one entry per line
+              {m.planner_context_key_dates()}
               <textarea
                 name="keyDates"
                 defaultValue={planningContext.keyDates.join("\n")}
@@ -963,7 +1079,7 @@ function JournalAndTemplates({
               />
             </label>
             <label className="grid gap-1 text-xs text-stone-300">
-              Preferences
+              {m.planner_context_preferences()}
               <textarea
                 name="preferences"
                 defaultValue={planningContext.preferences}
@@ -971,7 +1087,7 @@ function JournalAndTemplates({
               />
             </label>
             <label className="grid gap-1 text-xs text-stone-300">
-              Constraints
+              {m.planner_context_constraints()}
               <textarea
                 name="constraints"
                 defaultValue={planningContext.constraints}
@@ -979,19 +1095,19 @@ function JournalAndTemplates({
               />
             </label>
             <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold">
-              Save planning context
+              {m.planner_context_save()}
             </button>
           </form>
         ) : (
           <p role="status" className="mt-3 text-sm text-stone-400">
-            Loading planning context…
+            {m.planner_context_loading()}
           </p>
         )}
       </details>
 
       <details className="rounded-3xl border border-white/10 bg-stone-900 p-5">
         <summary className="cursor-pointer font-semibold text-yellow-200">
-          Log manual activity
+          {m.planner_manual_heading()}
         </summary>
         <form
           className="mt-5 grid gap-3"
@@ -1020,7 +1136,7 @@ function JournalAndTemplates({
             void api
               .createManualActivity(input, calendar.calendarRevision, key)
               .then(async () => {
-                setStatus("Manual activity saved.");
+                setStatus(m.planner_manual_saved_status());
                 setUndoKey(key);
                 await onChanged();
               })
@@ -1032,23 +1148,27 @@ function JournalAndTemplates({
             type="date"
             required
             defaultValue={localDateOffset(0)}
-            aria-label="Manual activity date"
+            aria-label={m.planner_manual_date_label()}
             className="min-h-11 rounded-xl bg-stone-950 px-3"
           />
           <select
             name="sport"
             defaultValue="running"
-            aria-label="Manual activity sport"
+            aria-label={m.planner_manual_sport_label()}
             className="min-h-11 rounded-xl bg-stone-950 px-3"
           >
-            <option value="running">Running</option>
-            <option value="walking">Walking</option>
-            <option value="cycling">Cycling</option>
-            <option value="other">Other</option>
+            <option value="running">{m.planner_sport_running()}</option>
+            <option value="walking">{m.planner_sport_walking()}</option>
+            <option value="cycling">{m.planner_sport_cycling()}</option>
+            <option value="other">{m.planner_sport_other()}</option>
           </select>
-          <NumberField name="minutes" label="Duration minutes" value="30" />
+          <NumberField
+            name="minutes"
+            label={m.planner_manual_duration_label()}
+            value="30"
+          />
           <label className="grid gap-1 text-xs text-stone-300">
-            Distance km (optional)
+            {m.planner_manual_distance_label()}
             <input
               name="distanceKm"
               type="number"
@@ -1059,25 +1179,25 @@ function JournalAndTemplates({
           </label>
           <NumberField
             name="rpe"
-            label="Session RPE (0–10)"
+            label={m.planner_manual_rpe_label()}
             value="3"
             min="0"
             max="10"
           />
           <label className="grid gap-1 text-xs text-stone-300">
-            Journal note
+            {m.planner_manual_note_label()}
             <textarea
               name="note"
               className="min-h-20 rounded-xl bg-stone-950 p-3"
             />
           </label>
           <label className="grid gap-1 text-xs text-stone-300">
-            Shoes
+            {m.planner_manual_shoes_label()}
             <select
               name="shoeId"
               className="min-h-11 rounded-xl bg-stone-950 px-3"
             >
-              <option value="">No shoes assigned</option>
+              <option value="">{m.planner_manual_no_shoes()}</option>
               {shoes.map((shoe) => (
                 <option key={shoe.id} value={shoe.id}>
                   {shoe.name}
@@ -1086,28 +1206,31 @@ function JournalAndTemplates({
             </select>
           </label>
           <label className="grid gap-1 text-xs text-stone-300">
-            Link to plan
+            {m.planner_manual_link_label()}
             <select
               name="planId"
               className="min-h-11 rounded-xl bg-stone-950 px-3"
             >
-              <option value="">No plan</option>
+              <option value="">{m.planner_manual_no_plan()}</option>
               {calendar.plans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
-                  {plan.localDate} · {planTitle(plan)}
+                  {m.planner_manual_link_option({
+                    date: formatLocalDate(plan.localDate),
+                    title: planTitle(plan),
+                  })}
                 </option>
               ))}
             </select>
           </label>
           <button className="min-h-11 rounded-xl bg-yellow-300 px-4 font-semibold text-stone-950">
-            Save manual activity
+            {m.planner_manual_save()}
           </button>
         </form>
       </details>
 
       <details className="rounded-3xl border border-white/10 bg-stone-900 p-5">
         <summary className="cursor-pointer font-semibold text-yellow-200">
-          Workout templates
+          {m.planner_templates_heading()}
         </summary>
         <form
           className="mt-5 grid gap-3"
@@ -1138,7 +1261,7 @@ function JournalAndTemplates({
                 key,
               )
               .then(async () => {
-                setStatus("Template saved.");
+                setStatus(m.planner_template_saved_status());
                 await onChanged();
               })
               .catch((reason: unknown) => setError(String(reason)));
@@ -1147,14 +1270,14 @@ function JournalAndTemplates({
           <input
             name="name"
             required
-            placeholder="Template name"
-            aria-label="Template name"
+            placeholder={m.planner_template_name()}
+            aria-label={m.planner_template_name()}
             className="min-h-11 rounded-xl bg-stone-950 px-3"
           />
           <input
             name="title"
-            placeholder="Session title"
-            aria-label="Template session title"
+            placeholder={m.planner_template_title_placeholder()}
+            aria-label={m.planner_template_title_label()}
             className="min-h-11 rounded-xl bg-stone-950 px-3"
           />
           <select
@@ -1162,20 +1285,24 @@ function JournalAndTemplates({
             defaultValue="running"
             className="min-h-11 rounded-xl bg-stone-950 px-3"
           >
-            <option value="running">Running</option>
-            <option value="walking">Walking</option>
-            <option value="cycling">Cycling</option>
+            <option value="running">{m.planner_sport_running()}</option>
+            <option value="walking">{m.planner_sport_walking()}</option>
+            <option value="cycling">{m.planner_sport_cycling()}</option>
           </select>
-          <NumberField name="minutes" label="Target minutes" value="45" />
+          <NumberField
+            name="minutes"
+            label={m.planner_form_target_minutes()}
+            value="45"
+          />
           <NumberField
             name="rpe"
-            label="Target RPE"
+            label={m.planner_form_target_rpe()}
             value="3"
             min="0"
             max="10"
           />
           <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold">
-            Save template
+            {m.planner_template_save()}
           </button>
         </form>
         <div className="mt-5 space-y-3">
@@ -1200,7 +1327,7 @@ function JournalAndTemplates({
                     key,
                   )
                   .then(async () => {
-                    setStatus("Template added to calendar.");
+                    setStatus(m.planner_template_used_status());
                     setUndoKey(key);
                     await onChanged();
                   })
@@ -1217,7 +1344,7 @@ function JournalAndTemplates({
                   className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3"
                 />
                 <button className="rounded-xl border border-white/15 px-3 font-semibold">
-                  Use
+                  {m.planner_template_use()}
                 </button>
               </div>
             </form>
@@ -1227,7 +1354,7 @@ function JournalAndTemplates({
 
       {calendar.manualActivities.length > 0 && (
         <section className="rounded-3xl border border-white/10 bg-stone-900 p-5 lg:col-span-2">
-          <h2 className="font-semibold">Manual journal entries</h2>
+          <h2 className="font-semibold">{m.planner_journal_heading()}</h2>
           <div className="mt-3 space-y-3">
             {calendar.manualActivities.map((activity) => (
               <article
@@ -1237,11 +1364,13 @@ function JournalAndTemplates({
                 <div>
                   <p className="font-semibold capitalize">{activity.sport}</p>
                   <p className="text-sm text-stone-400">
-                    {activity.localDate} ·{" "}
-                    {Math.round(activity.durationSeconds / 60)} min
+                    {formatLocalDate(activity.localDate)} ·{" "}
+                    {m.planner_duration_minutes({
+                      value: Math.round(activity.durationSeconds / 60),
+                    })}
                     {activity.distanceM
-                      ? ` · ${(activity.distanceM / 1_000).toFixed(2)} km`
-                      : " · distance unknown"}
+                      ? ` · ${m.common_distance_km({ value: (activity.distanceM / 1_000).toFixed(2) })}`
+                      : ` · ${m.planner_journal_distance_unknown()}`}
                   </p>
                 </div>
                 <button
@@ -1250,7 +1379,12 @@ function JournalAndTemplates({
                   onClick={() => {
                     void openDialog({
                       multiple: false,
-                      filters: [{ name: "FIT activity", extensions: ["fit"] }],
+                      filters: [
+                        {
+                          name: m.planner_manual_replace_filter(),
+                          extensions: ["fit"],
+                        },
+                      ],
                     })
                       .then((path) => {
                         if (typeof path !== "string") return;
@@ -1268,9 +1402,7 @@ function JournalAndTemplates({
                             key,
                           )
                           .then(async () => {
-                            setStatus(
-                              "Manual activity replaced with recorded FIT data.",
-                            );
+                            setStatus(m.planner_manual_replaced_status());
                             setUndoKey(key);
                             await onChanged();
                           });
@@ -1278,7 +1410,7 @@ function JournalAndTemplates({
                       .catch((reason: unknown) => setError(String(reason)));
                   }}
                 >
-                  Replace with FIT
+                  {m.planner_manual_replace_fit()}
                 </button>
               </article>
             ))}
@@ -1314,13 +1446,13 @@ function PlanCards({
   if (plans.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-white/15 p-5 text-sm text-stone-400">
-        No planned sessions in this range.
+        {m.planner_plans_empty()}
       </p>
     );
   }
   return (
     <div className="space-y-3">
-      <h2 className="text-xl font-semibold">Scheduled sessions</h2>
+      <h2 className="text-xl font-semibold">{m.planner_plans_heading()}</h2>
       {plans.map((plan) => (
         <article
           key={plan.id}
@@ -1330,21 +1462,25 @@ function PlanCards({
             <div>
               <p className="font-semibold">{planTitle(plan)}</p>
               <p className="mt-1 text-sm text-stone-400">
-                {plan.localDate} · {plan.localTime || "Any time"} ·{" "}
-                {plan.status}
+                {formatLocalDate(plan.localDate)} ·{" "}
+                {plan.localTime || m.planner_any_time()}
+                {plan.status !== "planned"
+                  ? ` · ${planStatusLabel(plan.status)}`
+                  : ""}
               </p>
             </div>
-            <span className="rounded-full bg-white/5 px-3 py-1 text-xs capitalize">
-              {plan.sport}
-            </span>
           </div>
           <p className="mt-3 text-sm text-stone-300">
             {plan.targetDurationSeconds
-              ? `${Math.round(plan.targetDurationSeconds / 60)} min`
+              ? m.planner_duration_minutes({
+                  value: Math.round(plan.targetDurationSeconds / 60),
+                })
               : ""}
             {plan.targetDurationSeconds && plan.targetDistanceM ? " · " : ""}
             {plan.targetDistanceM
-              ? `${(plan.targetDistanceM / 1000).toFixed(2)} km`
+              ? m.common_distance_km({
+                  value: (plan.targetDistanceM / 1000).toFixed(2),
+                })
               : ""}
           </p>
           {plan.actuals.length === 0 && (
@@ -1362,14 +1498,14 @@ function PlanCards({
                       }));
                       setStatus(
                         suggestions.length === 0
-                          ? "No unlinked same-sport activities found within one day."
-                          : "Closest actual activities shown below. Nothing was linked automatically.",
+                          ? m.planner_suggest_empty_status()
+                          : m.planner_suggest_found_status(),
                       );
                     })
                     .catch((reason: unknown) => setError(String(reason)))
                 }
               >
-                Suggest actuals
+                {m.planner_suggest_button()}
               </button>
               <form
                 className="mt-4 flex gap-2"
@@ -1390,7 +1526,7 @@ function PlanCards({
                       key,
                     )
                     .then(async () => {
-                      setStatus("Actual activity linked; plan completed.");
+                      setStatus(m.planner_linked_status());
                       setUndoKey(key);
                       await onChanged();
                     })
@@ -1408,13 +1544,19 @@ function PlanCards({
                           key={suggestion.activityId}
                           value={suggestion.activityId}
                         >
-                          {suggestion.localDate} · {suggestion.sport} ·{" "}
-                          {suggestion.origin}
+                          {m.planner_link_option_suggestion({
+                            date: formatLocalDate(suggestion.localDate),
+                            sport: suggestion.sport,
+                            origin: suggestion.origin,
+                          })}
                         </option>
                       ))
                     : activities.map((activity) => (
                         <option key={activity.id} value={activity.id}>
-                          {activity.localDate} · {activity.sport}
+                          {m.planner_link_option_activity({
+                            date: formatLocalDate(activity.localDate),
+                            sport: activity.sport,
+                          })}
                         </option>
                       ))}
                 </select>
@@ -1426,7 +1568,7 @@ function PlanCards({
                   }
                   className="rounded-xl border border-white/15 px-3 text-sm font-semibold disabled:opacity-40"
                 >
-                  Link actual
+                  {m.planner_link_button()}
                 </button>
               </form>
             </div>
@@ -1434,31 +1576,40 @@ function PlanCards({
           {plan.actuals.length > 0 && (
             <div className="mt-4 space-y-2 text-sm text-lime-200">
               <p>
-                {plan.actuals.length} actual{" "}
-                {plan.actuals.length === 1 ? "activity" : "activities"} linked
+                {m.planner_actuals_linked_count({
+                  count: plan.actuals.length,
+                })}
                 {plan.missingDistanceCount > 0
-                  ? ` · ${plan.missingDistanceCount} missing distance`
+                  ? ` · ${m.planner_actuals_missing_distance({ count: plan.missingDistanceCount })}`
                   : ""}
               </p>
               {(plan.durationDeltaSeconds !== undefined ||
                 plan.distanceDeltaM !== undefined) && (
                 <p className="text-stone-300">
-                  Actual minus target:{" "}
+                  {m.planner_delta_label()}{" "}
                   {plan.durationDeltaSeconds !== undefined
-                    ? `${Math.round(plan.durationDeltaSeconds / 60)} min`
-                    : "duration unavailable"}{" "}
+                    ? m.planner_duration_minutes({
+                        value: Math.round(plan.durationDeltaSeconds / 60),
+                      })
+                    : m.common_time_unavailable()}{" "}
                   ·{" "}
                   {plan.distanceDeltaM !== undefined
-                    ? `${(plan.distanceDeltaM / 1_000).toFixed(2)} km`
-                    : "distance unavailable"}
+                    ? m.common_distance_km({
+                        value: (plan.distanceDeltaM / 1_000).toFixed(2),
+                      })
+                    : m.common_distance_unavailable()}
                 </p>
               )}
               <details className="text-stone-400">
-                <summary>How comparison works</summary>
-                <p className="mt-2">{plan.comparisonDefinition}</p>
-                <code className="mt-1 block text-xs">
-                  {plan.comparisonMethodVersion}
-                </code>
+                <summary>{m.planner_comparison_summary()}</summary>
+                <p className="mt-2">{m.planner_comparison_body()}</p>
+                <details className="mt-2">
+                  <summary>{m.common_technical_details()}</summary>
+                  <p className="mt-2">{plan.comparisonDefinition}</p>
+                  <code className="mt-1 block text-xs">
+                    {plan.comparisonMethodVersion}
+                  </code>
+                </details>
               </details>
               {plan.actuals.map((actual) => (
                 <button
@@ -1476,21 +1627,21 @@ function PlanCards({
                         key,
                       )
                       .then(async () => {
-                        setStatus("Actual activity unlinked.");
+                        setStatus(m.planner_unlinked_status());
                         setUndoKey(key);
                         await onChanged();
                       })
                       .catch((reason: unknown) => setError(String(reason)));
                   }}
                 >
-                  Unlink {actual.localDate} actual
+                  {m.planner_unlink_button()}
                 </button>
               ))}
             </div>
           )}
           <details className="mt-4 border-t border-white/10 pt-4">
             <summary className="cursor-pointer text-sm font-semibold">
-              Plan actions
+              {m.planner_actions_summary()}
             </summary>
             <form
               className="mt-3 flex gap-2"
@@ -1574,7 +1725,7 @@ function PlanCards({
                     key,
                   )
                   .then(async () => {
-                    setStatus("Plan updated.");
+                    setStatus(m.planner_plan_updated_status());
                     setUndoKey(key);
                     await onChanged();
                   })
@@ -1585,13 +1736,15 @@ function PlanCards({
                 <input
                   name="title"
                   defaultValue={plan.title}
-                  aria-label={`Edit ${planTitle(plan)} title`}
+                  aria-label={m.planner_edit_title_label({
+                    title: planTitle(plan),
+                  })}
                   className="min-h-11 rounded-xl bg-stone-950 px-3"
                 />
                 <textarea
                   name="notes"
                   defaultValue={plan.notes}
-                  placeholder="Notes"
+                  placeholder={m.planner_edit_notes_placeholder()}
                   className="min-h-20 rounded-xl bg-stone-950 p-3"
                 />
                 <select
@@ -1599,23 +1752,27 @@ function PlanCards({
                   defaultValue="keep"
                   className="min-h-11 rounded-xl bg-stone-950 px-3"
                 >
-                  <option value="keep">Keep workout structure</option>
-                  <option value="duration">Replace with duration target</option>
-                  <option value="distance">Replace with distance target</option>
+                  <option value="keep">{m.planner_structure_keep()}</option>
+                  <option value="duration">
+                    {m.planner_structure_duration()}
+                  </option>
+                  <option value="distance">
+                    {m.planner_structure_distance()}
+                  </option>
                   <option value="intervals">
-                    Replace with interval structure
+                    {m.planner_structure_intervals()}
                   </option>
                 </select>
                 <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 p-3">
                   <NumberField
                     name="editMinutes"
-                    label="Duration min"
+                    label={m.planner_form_duration_min()}
                     value={String(
                       Math.round((plan.targetDurationSeconds ?? 2_700) / 60),
                     )}
                   />
                   <label className="mt-3 grid gap-1 text-xs text-stone-300">
-                    Distance km
+                    {m.planner_form_distance_km()}
                     <input
                       name="editDistanceKm"
                       type="number"
@@ -1629,23 +1786,27 @@ function PlanCards({
                   </label>
                   <NumberField
                     name="editWarmup"
-                    label="Warm-up min"
+                    label={m.planner_form_warmup()}
                     value="10"
                   />
-                  <NumberField name="editRepeats" label="Repeats" value="6" />
+                  <NumberField
+                    name="editRepeats"
+                    label={m.planner_form_repeats()}
+                    value="6"
+                  />
                   <NumberField
                     name="editWorkDistance"
-                    label="Work metres"
+                    label={m.planner_form_work_metres()}
                     value="400"
                   />
                   <NumberField
                     name="editRecoveryDistance"
-                    label="Recovery metres"
+                    label={m.planner_form_recovery_metres()}
                     value="200"
                   />
                   <NumberField
                     name="editCooldown"
-                    label="Cooldown min"
+                    label={m.planner_form_cooldown()}
                     value="10"
                   />
                 </div>
@@ -1654,13 +1815,17 @@ function PlanCards({
                   defaultValue={plan.status}
                   className="min-h-11 rounded-xl bg-stone-950 px-3"
                 >
-                  <option value="planned">Planned</option>
-                  <option value="completed">Completed</option>
-                  <option value="skipped">Skipped</option>
-                  <option value="cancelled">Cancelled</option>
+                  <option value="planned">{m.planner_status_planned()}</option>
+                  <option value="completed">
+                    {m.planner_status_completed()}
+                  </option>
+                  <option value="skipped">{m.planner_status_skipped()}</option>
+                  <option value="cancelled">
+                    {m.planner_status_cancelled()}
+                  </option>
                 </select>
                 <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold">
-                  Save edits
+                  {m.planner_edit_save()}
                 </button>
               </div>
             </form>
@@ -1682,7 +1847,7 @@ function PlanCards({
                     key,
                   )
                   .then(async () => {
-                    setStatus("Planned session moved.");
+                    setStatus(m.planner_moved_status());
                     setUndoKey(key);
                     await onChanged();
                   })
@@ -1694,11 +1859,13 @@ function PlanCards({
                 type="date"
                 required
                 defaultValue={plan.localDate}
-                aria-label={`Move ${planTitle(plan)} to date`}
+                aria-label={m.planner_move_date_label({
+                  title: planTitle(plan),
+                })}
                 className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3"
               />
               <button className="rounded-xl border border-white/15 px-3 font-semibold">
-                Move
+                {m.planner_move_button()}
               </button>
             </form>
             <form
@@ -1719,7 +1886,7 @@ function PlanCards({
                     key,
                   )
                   .then(async () => {
-                    setStatus("Plan copied to the new date.");
+                    setStatus(m.planner_copied_status());
                     setUndoKey(key);
                     await onChanged();
                   })
@@ -1730,11 +1897,13 @@ function PlanCards({
                 name="copyDate"
                 type="date"
                 required
-                aria-label={`Copy ${planTitle(plan)} to date`}
+                aria-label={m.planner_copy_date_label({
+                  title: planTitle(plan),
+                })}
                 className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3"
               />
               <button className="rounded-xl border border-white/15 px-3 font-semibold">
-                Copy
+                {m.planner_copy_button()}
               </button>
             </form>
             <div className="mt-3">
@@ -1751,14 +1920,14 @@ function PlanCards({
                       key,
                     )
                     .then(async () => {
-                      setStatus("Plan deleted.");
+                      setStatus(m.planner_deleted_status());
                       setUndoKey(key);
                       await onChanged();
                     })
                     .catch((reason: unknown) => setError(String(reason)));
                 }}
               >
-                Delete
+                {m.planner_delete_button()}
               </button>
             </div>
           </details>

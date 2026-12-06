@@ -41,6 +41,7 @@ import {
   type CoachMessage,
   type CoachProposal,
 } from "@/lib/coach";
+import { m } from "@/paraglide/messages.js";
 
 import { CoachPage } from "./CoachPage";
 import { CoachRunController } from "./run-controller";
@@ -167,28 +168,34 @@ describe("coach page", () => {
     await screen.findByText("How was my week?");
 
     const toggle = screen.getByRole("button", {
-      name: "Open conversations",
+      name: m.coach_conversations_open_label(),
     });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(
-      screen.getByRole("region", { name: "Current conversation" }),
+      screen.getByRole("region", { name: m.coach_conversation_region_label() }),
     ).toHaveClass("w-full");
-    expect(screen.queryByRole("dialog", { name: "Conversations" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: m.coach_conversations_title() }),
+    ).toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("dialog", { name: "Conversations" })).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Rename conversation" }),
+      screen.getByRole("dialog", { name: m.coach_conversations_title() }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Delete conversation" }),
+      screen.getByRole("button", { name: m.coach_conversation_rename_label() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: m.coach_conversation_delete_label() }),
     ).toBeVisible();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Close conversations" }),
+      screen.getByRole("button", { name: m.coach_conversations_close_label() }),
     );
-    expect(screen.queryByRole("dialog", { name: "Conversations" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: m.coach_conversations_title() }),
+    ).toBeNull();
   });
 
   it("starts a fresh conversation from the default coach screen", async () => {
@@ -205,16 +212,16 @@ describe("coach page", () => {
     renderPage(api, () => "request-1", undefined, "", onSelectConversation);
 
     expect(
-      await screen.findByText("Start with your local history"),
+      await screen.findByRole("button", { name: m.coach_suggested_prompt_1() }),
     ).toBeVisible();
     expect(
       screen.queryByText("Select a conversation or start a new one."),
     ).toBeNull();
     expect(
-      screen.getByRole("form", { name: "Message composer" }),
+      screen.getByRole("form", { name: m.coach_composer_label() }),
     ).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText("Ask about your training"), {
+    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
       target: { value: "Build my weekend" },
     });
     const action = screen.getByTestId("coach-primary-action");
@@ -246,9 +253,11 @@ describe("coach page", () => {
         }),
       }),
     );
-    expect(await screen.findByText(/Add your OpenCode Go key/)).toBeVisible();
+    expect(
+      await screen.findByText(m.coach_key_banner_prefix(), { exact: false }),
+    ).toBeVisible();
     expect(await screen.findByText("How was my week?")).toBeVisible();
-    expect(screen.getByLabelText("Send message")).toBeDisabled();
+    expect(screen.getByLabelText(m.coach_composer_send_label())).toBeDisabled();
   });
 
   it("renders persisted evidence after a completed response", async () => {
@@ -302,14 +311,14 @@ describe("coach page", () => {
 
     expect(await screen.findByText("Your week was steady.")).toBeVisible();
 
-    // Work performed and Data read stay collapsed and precede the response.
+    // Steps and Sources stay collapsed and precede the response.
     const article = screen
       .getByText("Your week was steady.")
       .closest("article");
     const sections = Array.from(article?.querySelectorAll("details") ?? []);
     expect(sections).toHaveLength(2);
-    expect(sections[0]).toHaveTextContent("Work performed");
-    expect(sections[1]).toHaveTextContent("Data read");
+    expect(sections[0]).toHaveTextContent(m.coach_steps_heading());
+    expect(sections[1]).toHaveTextContent(m.coach_sources_heading());
     expect(sections[0]).not.toHaveAttribute("open");
     expect(sections[1]).not.toHaveAttribute("open");
     const response = screen.getByText("Your week was steady.");
@@ -320,9 +329,13 @@ describe("coach page", () => {
       ).toBeTruthy();
     }
 
-    fireEvent.click(screen.getByText(/Work performed/));
+    fireEvent.click(
+      screen.getByText(m.coach_steps_heading(), { exact: false }),
+    );
     expect(screen.getByText(/2 activities/)).toBeVisible();
-    fireEvent.click(screen.getByText(/Data read/));
+    fireEvent.click(
+      screen.getByText(m.coach_sources_heading(), { exact: false }),
+    );
     expect(screen.getByText("7.50 km · 40:00")).toBeVisible();
   });
 
@@ -344,10 +357,10 @@ describe("coach page", () => {
     renderPage(api);
     await screen.findByText("How was my week?");
 
-    fireEvent.change(screen.getByLabelText("Ask about your training"), {
+    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
       target: { value: "Compare the last two weeks" },
     });
-    fireEvent.click(screen.getByLabelText("Send message"));
+    fireEvent.click(screen.getByLabelText(m.coach_composer_send_label()));
     await waitFor(() => expect(api.start).toHaveBeenCalled());
 
     act(() => {
@@ -398,9 +411,13 @@ describe("coach page", () => {
     });
 
     expect(await screen.findByText("Your week was steady.")).toBeVisible();
-    fireEvent.click(screen.getByText(/Work performed/));
+    fireEvent.click(
+      screen.getByText(m.coach_steps_heading(), { exact: false }),
+    );
     expect(screen.getByText(/2 activities/)).toBeVisible();
-    fireEvent.click(screen.getByText(/Data read/));
+    fireEvent.click(
+      screen.getByText(m.coach_sources_heading(), { exact: false }),
+    );
     expect(screen.getByText("7.50 km · 40:00")).toBeVisible();
 
     // Duplicate and post-terminal events are ignored.
@@ -428,7 +445,9 @@ describe("coach page", () => {
       expect(screen.queryByText("DUPLICATE")).not.toBeInTheDocument(),
     );
     expect(screen.queryByText("TOO LATE")).not.toBeInTheDocument();
-    expect(screen.getByText("120 in · 30 out tokens")).toBeVisible();
+    expect(
+      screen.getByText(m.coach_usage_tokens({ input: 120, output: 30 })),
+    ).toBeVisible();
   });
 
   it("surfaces terminal provider failures with retryability", async () => {
@@ -448,10 +467,10 @@ describe("coach page", () => {
     });
     renderPage(api);
     await screen.findByText("How was my week?");
-    fireEvent.change(screen.getByLabelText("Ask about your training"), {
+    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
       target: { value: "Hello" },
     });
-    fireEvent.click(screen.getByLabelText("Send message"));
+    fireEvent.click(screen.getByLabelText(m.coach_composer_send_label()));
     await waitFor(() => expect(api.start).toHaveBeenCalled());
 
     act(() => {
@@ -467,22 +486,29 @@ describe("coach page", () => {
       });
     });
     expect(
-      await screen.findByText("OpenCode Go rejected the stored key."),
+      await screen.findByText(m.coach_error_invalid_credential()),
     ).toBeVisible();
+    expect(
+      screen.queryByText("OpenCode Go rejected the stored key."),
+    ).not.toBeInTheDocument();
   });
 
   it("requires explicit note consent before sharing notes", async () => {
     renderPage(fakeApi());
     await screen.findByText("How was my week?");
     fireEvent.click(
-      screen.getByRole("button", { name: "Shared with OpenCode Go" }),
+      screen.getByRole("button", { name: m.coach_sharing_toggle() }),
     );
-    expect(screen.getByText("Activity facts")).toBeVisible();
-    expect(screen.getByText("Deterministic metrics")).toBeVisible();
-    expect(screen.queryByText("Notes")).not.toBeInTheDocument();
     expect(
-      screen.getByText("Route coordinates are never shared."),
+      screen.getByText(m.coach_consent_activity_facts_label()),
     ).toBeVisible();
+    expect(
+      screen.getByText(m.coach_consent_deterministic_metrics_label()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.coach_consent_notes_label()),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(m.coach_sharing_route_note())).toBeVisible();
   });
 
   it("renames a conversation from the chat header", async () => {
@@ -495,14 +521,18 @@ describe("coach page", () => {
     renderPage(api);
     await screen.findByText("How was my week?");
 
-    fireEvent.click(screen.getByRole("button", { name: "Open conversations" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Rename conversation" }),
+      screen.getByRole("button", { name: m.coach_conversations_open_label() }),
     );
-    fireEvent.change(screen.getByLabelText("Conversation title"), {
+    fireEvent.click(
+      screen.getByRole("button", { name: m.coach_conversation_rename_label() }),
+    );
+    fireEvent.change(screen.getByLabelText(m.coach_title_field_label()), {
       target: { value: "Race preparation" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save title" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.coach_title_save_label() }),
+    );
 
     await waitFor(() =>
       expect(api.renameConversation).toHaveBeenCalledWith(
@@ -521,12 +551,18 @@ describe("coach page", () => {
       }),
     });
     renderPage(api);
-    expect(await screen.findByText("Proposed plan changes")).toBeVisible();
+    expect(await screen.findByText(m.coach_proposal_heading())).toBeVisible();
     expect(
-      screen.getByText("Create 2026-09-21 · running · Recovery jog"),
+      screen.getByText(
+        m.coach_proposal_change_create({
+          target: "2026-09-21 · running · Recovery jog",
+        }),
+      ),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByLabelText("Accept proposal"));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.coach_proposal_accept() }),
+    );
     await waitFor(() =>
       expect(api.acceptProposal).toHaveBeenCalledWith("proposal-1", 4),
     );
@@ -546,7 +582,9 @@ describe("coach page", () => {
       }),
     });
     renderPage(api);
-    const undo = await screen.findByLabelText("Undo proposal");
+    const undo = await screen.findByRole("button", {
+      name: m.coach_proposal_undo(),
+    });
     fireEvent.click(undo);
     await waitFor(() =>
       expect(api.undoProposal).toHaveBeenCalledWith("proposal-1", 5),
@@ -578,7 +616,7 @@ describe("coach page", () => {
     renderPage(api);
 
     const response = await screen.findByText("Here is your plan proposal.");
-    const card = screen.getByText("Proposed plan changes");
+    const card = screen.getByText(m.coach_proposal_heading());
     const next = screen.getByText("Thanks, adjust Thursday.");
     expect(
       response.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -595,20 +633,24 @@ describe("coach page", () => {
     renderPage(api);
 
     const composer = await screen.findByRole("form", {
-      name: "Message composer",
+      name: m.coach_composer_label(),
     });
     expect(composer).toHaveClass("fixed");
     const action = within(composer).getByTestId("coach-primary-action");
-    expect(action).toHaveAccessibleName("Send message");
+    expect(action).toHaveAccessibleName(m.coach_composer_send_label());
     expect(action).toHaveClass("rounded-full");
 
-    fireEvent.change(screen.getByLabelText("Ask about your training"), {
+    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
       target: { value: "Build my weekend" },
     });
     fireEvent.click(action);
 
-    await waitFor(() => expect(action).toHaveAccessibleName("Stop response"));
-    expect(within(composer).queryByLabelText("Send message")).toBeNull();
+    await waitFor(() =>
+      expect(action).toHaveAccessibleName(m.coach_composer_stop_label()),
+    );
+    expect(
+      within(composer).queryByLabelText(m.coach_composer_send_label()),
+    ).toBeNull();
   });
 
   it("sends with Enter, preserves Shift+Enter, and renders optimistically", async () => {
@@ -625,7 +667,9 @@ describe("coach page", () => {
     fireEvent.keyDown(prompt, { key: "Enter" });
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Build my weekend")).toBeVisible();
-    expect(screen.getByText("Thinking…")).toBeVisible();
+    expect(screen.getByTestId("coach-thinking")).toHaveTextContent(
+      m.coach_thinking_waiting(),
+    );
   });
 
   it("restores a live response when its user message is already persisted", async () => {
@@ -647,7 +691,9 @@ describe("coach page", () => {
 
     renderPage(api, undefined, controller);
 
-    expect(await screen.findByText("Thinking…")).toBeVisible();
+    expect(await screen.findByTestId("coach-thinking")).toHaveTextContent(
+      m.coach_thinking_waiting(),
+    );
   });
 
   it("renders the thinking indicator at the end of the streaming card", async () => {
@@ -656,10 +702,10 @@ describe("coach page", () => {
     });
     renderPage(api);
     await screen.findByText("How was my week?");
-    fireEvent.change(screen.getByLabelText("Ask about your training"), {
+    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
       target: { value: "Plan my week" },
     });
-    fireEvent.click(screen.getByLabelText("Send message"));
+    fireEvent.click(screen.getByLabelText(m.coach_composer_send_label()));
 
     const indicator = await screen.findByTestId("coach-thinking");
     const article = indicator.closest("article");
@@ -703,12 +749,12 @@ describe("coach page", () => {
     });
     renderPage(api);
     await screen.findByText("How was my week?");
-    fireEvent.change(screen.getByLabelText("Ask about your training"), {
+    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
       target: { value: "Hello" },
     });
-    fireEvent.click(screen.getByLabelText("Send message"));
+    fireEvent.click(screen.getByLabelText(m.coach_composer_send_label()));
     await waitFor(() => expect(api.start).toHaveBeenCalled());
-    fireEvent.click(screen.getByLabelText("Stop response"));
+    fireEvent.click(screen.getByLabelText(m.coach_composer_stop_label()));
     await waitFor(() => expect(api.cancel).toHaveBeenCalledWith("request-1"));
   });
 });

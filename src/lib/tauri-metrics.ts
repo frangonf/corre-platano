@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import { m } from "@/paraglide/messages.js";
+
 export type MetricOrigin = "recorded" | "calculated" | "estimated";
 
 export type MetricProvenance = {
@@ -282,12 +284,12 @@ export const tauriMetrics: MetricsApi = {
 };
 
 export const LOAD_METHOD_LABELS: Record<LoadMethod, string> = {
-  "hr-reserve-trimp": "HR TRIMP",
-  "session-rpe": "Session RPE",
+  "hr-reserve-trimp": m.today_load_method_hr_reserve_trimp(),
+  "session-rpe": m.today_load_method_session_rpe(),
 };
 
 export const DAY_KIND_LABELS: Record<DayKind, string> = {
-  no_entry: "No entry",
-  known_partial: "Partial",
-  full: "Full",
+  no_entry: m.today_day_kind_no_entry(),
+  known_partial: m.today_day_kind_known_partial(),
+  full: m.today_day_kind_full(),
 };

@@ -1,6 +1,7 @@
 node_modules
 dist
 src/routeTree.gen.ts
+src/paraglide
 target
 ci/sdk
 src-tauri/gen

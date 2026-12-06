@@ -26,6 +26,7 @@ import {
 import { tauriCoach } from "@/lib/coach";
 import { useSoftwareKeyboard } from "@/lib/use-software-keyboard";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages.js";
 
 import { ConstrainedMarkdown } from "./markdown";
 import { ProposalCard } from "./ProposalCard";
@@ -47,18 +48,77 @@ export type CoachPageProps = {
   createRequestId?: (() => string) | undefined;
 };
 
-const TOOL_LABELS: Record<string, string> = {
-  query_activities: "Reading activities",
-  get_activity_detail: "Reading activity detail",
-  get_training_summary: "Summarizing training",
-  get_metric_series: "Reading metric series",
-  get_goals_and_schedule: "Reading goals and schedule",
-  search_notes: "Searching notes",
-  propose_plan_changes: "Preparing a plan proposal",
+const TOOL_LABELS: Record<string, () => string> = {
+  query_activities: m.coach_tool_query_activities,
+  get_activity_detail: m.coach_tool_get_activity_detail,
+  get_training_summary: m.coach_tool_get_training_summary,
+  get_metric_series: m.coach_tool_get_metric_series,
+  get_goals_and_schedule: m.coach_tool_get_goals_and_schedule,
+  search_notes: m.coach_tool_search_notes,
+  propose_plan_changes: m.coach_tool_propose_plan_changes,
 };
 
 function toolLabel(name: string): string {
-  return TOOL_LABELS[name] ?? name;
+  return TOOL_LABELS[name]?.() ?? name;
+}
+
+function rawErrorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function errorSummary(error: unknown): {
+  summary: string;
+  detail: string | undefined;
+} {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? error.code
+      : undefined;
+  switch (code) {
+    case "missingCredential":
+      return { summary: m.coach_error_missing_credential(), detail: undefined };
+    case "invalidCredential":
+      return { summary: m.coach_error_invalid_credential(), detail: undefined };
+    case "desktopOnly":
+      return { summary: m.coach_error_desktop_only(), detail: undefined };
+    default:
+      return { summary: m.common_error_generic(), detail: rawErrorText(error) };
+  }
+}
+
+function ErrorNotice({
+  error,
+  retryable,
+  className,
+}: {
+  error: unknown;
+  retryable?: boolean | undefined;
+  className?: string | undefined;
+}) {
+  const { summary, detail } = errorSummary(error);
+  return (
+    <div role="alert" className={className}>
+      <p>
+        {summary}
+        {retryable ? ` ${m.coach_error_retry_hint()}` : ""}
+      </p>
+      {detail ? (
+        <details>
+          <summary>{m.common_technical_details()}</summary>
+          <pre className="whitespace-pre-wrap">{detail}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
 }
 
 // Scroll to the true end of the log, not just the last element, so the
@@ -74,8 +134,7 @@ function scrollLogToLatest(log: HTMLDivElement | null) {
 }
 
 function messageTime(timestampSeconds: number): string {
-  return new Date(timestampSeconds * 1_000).toLocaleString(undefined, {
-    dateStyle: "medium",
+  return new Date(timestampSeconds * 1_000).toLocaleTimeString(undefined, {
     timeStyle: "short",
   });
 }
@@ -94,7 +153,7 @@ export function CoachPage({
   const runs = runController ?? localRunController;
   const run = useSyncExternalStore(runs.subscribe, runs.getSnapshot);
   const [draft, setDraft] = useState("");
-  const [actionError, setActionError] = useState<string>();
+  const [actionError, setActionError] = useState<unknown>();
   const [showConsent, setShowConsent] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -128,7 +187,7 @@ export function CoachPage({
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["planner"] });
     },
-    onError: (error: unknown) => setActionError(String(error)),
+    onError: (error: unknown) => setActionError(error),
   });
   const rejectMutation = useMutation({
     mutationFn: (proposal: CoachProposal) => api.rejectProposal(proposal.id),
@@ -136,7 +195,7 @@ export function CoachPage({
       setActionError(undefined);
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
     },
-    onError: (error: unknown) => setActionError(String(error)),
+    onError: (error: unknown) => setActionError(error),
   });
   const undoMutation = useMutation({
     mutationFn: (proposal: CoachProposal) =>
@@ -149,7 +208,7 @@ export function CoachPage({
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["planner"] });
     },
-    onError: (error: unknown) => setActionError(String(error)),
+    onError: (error: unknown) => setActionError(error),
   });
 
   function startRequest(conversationId: string, prompt: string) {
@@ -163,7 +222,7 @@ export function CoachPage({
       setFollowLatest(true);
       composerRef.current?.focus();
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -182,7 +241,7 @@ export function CoachPage({
         selectConversation(conversation.id);
         conversationId = conversation.id;
       } catch (error) {
-        setActionError(String(error));
+        setActionError(error);
         return;
       }
     }
@@ -193,7 +252,7 @@ export function CoachPage({
     try {
       await runs.stop();
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -208,7 +267,7 @@ export function CoachPage({
       setActionError(undefined);
       await queryClient.invalidateQueries({ queryKey: coachKeys.all });
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -220,7 +279,7 @@ export function CoachPage({
       });
       selectConversation(conversation.id);
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -311,14 +370,14 @@ export function CoachPage({
   const runAnnouncement =
     run?.status === "streaming"
       ? run.tools.some((tool) => !tool.summary)
-        ? "Coach is using local tools."
-        : "Coach is generating a response."
+        ? m.coach_announcement_tools()
+        : m.coach_announcement_generating()
       : run?.status === "finished"
-        ? "Coach response complete."
+        ? m.coach_announcement_complete()
         : run?.status === "cancelled"
-          ? "Coach request cancelled."
+          ? m.coach_announcement_cancelled()
           : run?.status === "failed"
-            ? "Coach request failed."
+            ? m.coach_announcement_failed()
             : "";
 
   const renderProposalCards = (items: CoachProposal[]) => {
@@ -334,7 +393,14 @@ export function CoachPage({
             key={proposal.id}
             proposal={proposal}
             busy={busy}
-            error={busy ? undefined : actionError}
+            error={
+              busy || !actionError ? undefined : (
+                <ErrorNotice
+                  error={actionError}
+                  className="text-xs text-red-300"
+                />
+              )
+            }
             onAccept={() => acceptMutation.mutate(proposal)}
             onReject={() => rejectMutation.mutate(proposal)}
             onUndo={() => undoMutation.mutate(proposal)}
@@ -360,7 +426,7 @@ export function CoachPage({
       <header className="flex items-center gap-3">
         <button
           type="button"
-          aria-label="Open conversations"
+          aria-label={m.coach_conversations_open_label()}
           aria-expanded={panelOpen}
           aria-controls="coach-conversations"
           className="grid size-11 shrink-0 place-items-center rounded-full border border-white/15 hover:bg-white/5"
@@ -369,12 +435,12 @@ export function CoachPage({
           <Menu className="size-5" aria-hidden="true" />
         </button>
         <div className="min-w-0">
-          <h1 className="text-2xl font-black">Coach</h1>
-          <p className="truncate text-sm text-stone-400">
-            {activeConversation
-              ? conversationTitle(activeConversation)
-              : "Grounded in your local training data"}
-          </p>
+          <h1 className="text-2xl font-black">{m.coach_page_title()}</h1>
+          {activeConversation ? (
+            <p className="truncate text-sm text-stone-400">
+              {conversationTitle(activeConversation)}
+            </p>
+          ) : null}
         </div>
       </header>
 
@@ -391,14 +457,16 @@ export function CoachPage({
             id="coach-conversations"
             role="dialog"
             aria-modal="true"
-            aria-label="Conversations"
+            aria-label={m.coach_conversations_title()}
             className="fixed inset-y-0 left-0 z-40 flex w-[min(22rem,88vw)] flex-col border-r border-white/10 bg-stone-950 p-4 shadow-2xl"
           >
             <header className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Conversations</h2>
+              <h2 className="text-lg font-bold">
+                {m.coach_conversations_title()}
+              </h2>
               <button
                 type="button"
-                aria-label="Close conversations"
+                aria-label={m.coach_conversations_close_label()}
                 className="grid size-11 place-items-center rounded-full hover:bg-white/10"
                 onClick={() => setPanelOpen(false)}
               >
@@ -409,15 +477,15 @@ export function CoachPage({
               className="mt-4 w-full"
               onClick={() => void newConversation()}
             >
-              New conversation
+              {m.coach_conversation_new_button()}
             </Button>
             <nav
-              aria-label="Conversation history"
+              aria-label={m.coach_conversations_nav_label()}
               className="mt-4 flex-1 space-y-2 overflow-y-auto"
             >
               {conversations.length === 0 ? (
                 <p className="p-3 text-sm text-stone-400">
-                  No conversations yet.
+                  {m.coach_conversations_empty()}
                 </p>
               ) : (
                 conversations.map((conversation) => (
@@ -441,7 +509,7 @@ export function CoachPage({
                     }}
                   >
                     <label className="sr-only" htmlFor="coach-title">
-                      Conversation title
+                      {m.coach_title_field_label()}
                     </label>
                     <input
                       id="coach-title"
@@ -452,15 +520,18 @@ export function CoachPage({
                       className="h-11 w-full rounded-xl border border-white/15 bg-stone-900 px-3 text-sm"
                     />
                     <div className="flex gap-2">
-                      <Button type="submit" aria-label="Save title">
-                        Save
+                      <Button
+                        type="submit"
+                        aria-label={m.coach_title_save_label()}
+                      >
+                        {m.coach_title_save_button()}
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         onClick={() => setEditingTitle(false)}
                       >
-                        Cancel
+                        {m.coach_title_cancel_button()}
                       </Button>
                     </div>
                   </form>
@@ -469,23 +540,21 @@ export function CoachPage({
                     <Button
                       className="flex-1"
                       variant="outline"
-                      aria-label="Rename conversation"
+                      aria-label={m.coach_conversation_rename_label()}
                       onClick={() => {
                         setTitleDraft(activeConversation.title ?? "");
                         setEditingTitle(true);
                       }}
                     >
-                      Rename
+                      {m.coach_title_rename_button()}
                     </Button>
                     <Button
                       className="flex-1"
                       variant="outline"
-                      aria-label="Delete conversation"
+                      aria-label={m.coach_conversation_delete_label()}
                       onClick={() => {
                         if (
-                          !window.confirm(
-                            "Delete this conversation? Accepted planner changes remain in your calendar.",
-                          )
+                          !window.confirm(m.coach_conversation_delete_confirm())
                         ) {
                           return;
                         }
@@ -497,12 +566,10 @@ export function CoachPage({
                             });
                             selectConversation(undefined);
                           })
-                          .catch((error: unknown) =>
-                            setActionError(String(error)),
-                          );
+                          .catch((error: unknown) => setActionError(error));
                       }}
                     >
-                      Delete
+                      {m.coach_title_delete_button()}
                     </Button>
                   </div>
                 )}
@@ -517,21 +584,21 @@ export function CoachPage({
           role="status"
           className="mt-4 rounded-2xl border border-yellow-300/30 bg-yellow-300/5 p-4 text-sm text-yellow-100"
         >
-          Add your OpenCode Go key in{" "}
+          {m.coach_key_banner_prefix()}{" "}
           <Link to="/settings" className="underline">
-            Settings
+            {m.settings_page_title()}
           </Link>{" "}
-          to use the coach. Local conversations stay readable without a key.
+          {m.coach_key_banner_suffix()}
         </div>
       ) : null}
 
       <section
-        aria-label="Current conversation"
+        aria-label={m.coach_conversation_region_label()}
         className="mt-4 flex w-full flex-1 flex-col"
       >
         {selectedId && detailQuery.isLoading ? (
           <p role="status" className="p-6 text-sm text-stone-400">
-            Loading conversation…
+            {m.coach_conversation_loading()}
           </p>
         ) : (
           <>
@@ -540,7 +607,7 @@ export function CoachPage({
                 ref={messageLogRef}
                 role="log"
                 aria-live="off"
-                aria-label="Coach conversation"
+                aria-label={m.coach_conversation_log_label()}
                 className="h-full space-y-4 overflow-y-auto p-2 pb-64 sm:p-5 sm:pb-64"
                 style={
                   keyboardVisible
@@ -600,23 +667,23 @@ export function CoachPage({
                   : null}
                 {visibleRun?.status === "cancelled" ? (
                   <p role="status" className="text-xs text-stone-400">
-                    Request cancelled. Partial output stays local and is never
-                    retried automatically.
+                    {m.coach_run_cancelled_notice()}
                   </p>
                 ) : null}
                 {visibleRun?.status === "failed" && visibleRun.error ? (
                   <div className="space-y-2">
-                    <p role="alert" className="text-xs text-red-300">
-                      {visibleRun.error.message}
-                      {visibleRun.error.retryable ? " You can retry." : ""}
-                    </p>
+                    <ErrorNotice
+                      error={visibleRun.error}
+                      retryable={visibleRun.error.retryable}
+                      className="text-xs text-red-300"
+                    />
                     {visibleRun.error.code === "missingCredential" ||
                     visibleRun.error.code === "invalidCredential" ? (
                       <Link
                         to="/settings"
                         className="inline-flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold"
                       >
-                        Update provider key
+                        {m.coach_error_update_key()}
                       </Link>
                     ) : visibleRun.error.retryable ? (
                       <Button
@@ -628,7 +695,7 @@ export function CoachPage({
                           )
                         }
                       >
-                        Retry request
+                        {m.coach_error_retry_button()}
                       </Button>
                     ) : null}
                   </div>
@@ -651,13 +718,13 @@ export function CoachPage({
                     scrollLogToLatest(messageLogRef.current);
                   }}
                 >
-                  Jump to latest
+                  {m.coach_jump_to_latest()}
                 </button>
               ) : null}
             </div>
 
             <form
-              aria-label="Message composer"
+              aria-label={m.coach_composer_label()}
               className="fixed inset-x-0 z-20 px-4"
               style={{
                 bottom: keyboardVisible
@@ -671,7 +738,7 @@ export function CoachPage({
             >
               <div className="mx-auto max-w-5xl rounded-3xl border border-white/15 bg-stone-950/95 p-2 shadow-2xl backdrop-blur">
                 <label className="sr-only" htmlFor="coach-prompt">
-                  Ask about your training
+                  {m.coach_prompt_label()}
                 </label>
                 <div className="relative">
                   <textarea
@@ -692,15 +759,15 @@ export function CoachPage({
                       }
                     }}
                     className="max-h-48 min-h-20 w-full resize-none rounded-2xl bg-stone-900 p-3 pr-16 pb-10 text-stone-50 ring-yellow-300 outline-none focus:ring-2"
-                    placeholder="Ask about your training…"
+                    placeholder={m.coach_prompt_placeholder()}
                   />
                   <button
                     type="button"
                     data-testid="coach-primary-action"
                     aria-label={
                       run?.status === "streaming"
-                        ? "Stop response"
-                        : "Send message"
+                        ? m.coach_composer_stop_label()
+                        : m.coach_composer_send_label()
                     }
                     disabled={
                       run?.status === "streaming"
@@ -729,42 +796,47 @@ export function CoachPage({
                 <div className="flex min-h-6 items-center gap-3 px-2 text-xs text-stone-500">
                   {visibleRun?.usage ? (
                     <span>
-                      {visibleRun.usage.inputTokens ?? "?"} in ·{" "}
-                      {visibleRun.usage.outputTokens ?? "?"} out tokens
+                      {m.coach_usage_tokens({
+                        input: visibleRun.usage.inputTokens ?? "?",
+                        output: visibleRun.usage.outputTokens ?? "?",
+                      })}
                     </span>
                   ) : null}
                   <span>
-                    {draft.length.toLocaleString()}/
-                    {COACH_MAX_USER_MESSAGE_CHARS.toLocaleString()}
+                    {m.coach_composer_counter({
+                      count: draft.length.toLocaleString(),
+                      max: COACH_MAX_USER_MESSAGE_CHARS.toLocaleString(),
+                    })}
                   </span>
                   <button
                     type="button"
                     className="ml-auto underline"
                     onClick={() => setShowConsent((current) => !current)}
                   >
-                    Shared with OpenCode Go
+                    {m.coach_sharing_toggle()}
                   </button>
                 </div>
                 {activeElsewhere ? (
                   <p role="status" className="px-2 text-xs text-yellow-200">
-                    A response is still running in another conversation.
+                    {m.coach_run_active_elsewhere()}
                   </p>
                 ) : null}
                 {showConsent ? (
                   <ul className="space-y-1 px-2 text-xs text-stone-400">
-                    <li>Current message and completed prior messages</li>
+                    <li>{m.coach_sharing_current_message()}</li>
                     {enabledCategories.map((category) => (
                       <li key={category}>
                         {CONSENT_CATEGORY_LABELS[category].label}
                       </li>
                     ))}
-                    <li>Route coordinates are never shared.</li>
+                    <li>{m.coach_sharing_route_note()}</li>
                   </ul>
                 ) : null}
                 {actionError ? (
-                  <p role="alert" className="px-2 text-xs text-red-300">
-                    {actionError}
-                  </p>
+                  <ErrorNotice
+                    error={actionError}
+                    className="px-2 text-xs text-red-300"
+                  />
                 ) : null}
                 <p className="sr-only" aria-live="polite" aria-atomic="true">
                   {runAnnouncement}
@@ -784,16 +856,12 @@ function SuggestedPrompts({
   onSelect: (prompt: string) => void;
 }) {
   const prompts = [
-    "Summarize my last two weeks of training.",
-    "What should I focus on in my next run?",
-    "Review my schedule and suggest a balanced week.",
+    m.coach_suggested_prompt_1(),
+    m.coach_suggested_prompt_2(),
+    m.coach_suggested_prompt_3(),
   ];
   return (
     <section className="rounded-2xl border border-dashed border-white/15 p-5">
-      <h3 className="text-sm font-semibold">Start with your local history</h3>
-      <p className="mt-1 text-xs leading-5 text-stone-400">
-        The coach retrieves only the categories enabled in Settings.
-      </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {prompts.map((prompt) => (
           <button
@@ -821,20 +889,15 @@ function LiveAssistantBubble({ run }: { run: CoachRunState }) {
       ? []
       : activeTool
         ? [toolLabel(activeTool.name)]
-        : ["Thinking…", "Reasoning…", "Composing…"];
+        : [m.coach_thinking_waiting()];
   return (
     <article className="max-w-[52rem] rounded-2xl border border-white/10 bg-stone-900 p-4">
-      <div className="mb-2">
-        <span className="text-xs font-semibold tracking-wide text-yellow-200 uppercase">
-          AI coach
-        </span>
-      </div>
       {run.tools.length > 0 ? (
         <CollapsibleSection
-          title="Work performed"
+          title={m.coach_steps_heading()}
           detail={
             run.maxToolCalls
-              ? `${run.tools.length} of up to ${run.maxToolCalls} tool calls`
+              ? m.coach_steps_count({ count: run.tools.length })
               : `${run.tools.length}`
           }
         >
@@ -849,7 +912,10 @@ function LiveAssistantBubble({ run }: { run: CoachRunState }) {
         </CollapsibleSection>
       ) : null}
       {evidence.length > 0 ? (
-        <CollapsibleSection title="Data read" detail={`${evidence.length}`}>
+        <CollapsibleSection
+          title={m.coach_sources_heading()}
+          detail={`${evidence.length}`}
+        >
           <EvidenceList evidence={evidence} />
         </CollapsibleSection>
       ) : null}
@@ -870,8 +936,8 @@ function LiveAssistantBubble({ run }: { run: CoachRunState }) {
       ) : (
         <p className="text-sm text-stone-400">
           {run.status === "cancelled"
-            ? "Stopped before any response text was generated."
-            : "No response text was generated."}
+            ? m.coach_run_cancelled_no_text()
+            : m.coach_run_no_text()}
         </p>
       )}
     </article>
@@ -903,7 +969,9 @@ function ConversationButton({
         {conversationTitle(conversation)}
       </span>
       <span className="mt-0.5 block text-xs text-stone-500">
-        {conversation.messageCount} messages
+        {m.coach_conversation_message_count({
+          count: conversation.messageCount,
+        })}
       </span>
     </button>
   );
@@ -924,10 +992,10 @@ function MessageBubble({
     message.status === "complete"
       ? undefined
       : message.status === "cancelled"
-        ? "Cancelled"
+        ? m.coach_message_status_cancelled()
         : message.status === "interrupted"
-          ? "Interrupted"
-          : "Failed";
+          ? m.coach_message_status_interrupted()
+          : m.coach_message_status_failed();
   return (
     <article
       className={cn(
@@ -939,9 +1007,6 @@ function MessageBubble({
       data-role={message.role}
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
-          {isUser ? "You" : "AI coach"}
-        </span>
         <div className="flex items-center gap-3">
           <time
             dateTime={new Date(message.createdAtUtc * 1_000).toISOString()}
@@ -964,7 +1029,7 @@ function MessageBubble({
                   .catch(() => undefined);
               }}
             >
-              {copied ? "Copied" : "Copy"}
+              {copied ? m.coach_message_copied() : m.coach_message_copy()}
             </button>
           ) : null}
         </div>
@@ -976,7 +1041,10 @@ function MessageBubble({
         <ToolReceiptList toolCalls={toolCalls} />
       ) : null}
       {!isUser && evidence.length > 0 ? (
-        <CollapsibleSection title="Data read" detail={`${evidence.length}`}>
+        <CollapsibleSection
+          title={m.coach_sources_heading()}
+          detail={`${evidence.length}`}
+        >
           <EvidenceList evidence={evidence} />
         </CollapsibleSection>
       ) : null}
@@ -1014,7 +1082,10 @@ function CollapsibleSection({
 
 function ToolReceiptList({ toolCalls }: { toolCalls: CoachToolCall[] }) {
   return (
-    <CollapsibleSection title="Work performed" detail={`${toolCalls.length}`}>
+    <CollapsibleSection
+      title={m.coach_steps_heading()}
+      detail={`${toolCalls.length}`}
+    >
       <ul className="space-y-2">
         {toolCalls.map((tool) => (
           <li key={tool.id} className="text-xs text-stone-400">
