@@ -4,9 +4,19 @@ import { createReadStream, statSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-const release =
-  "https://github.com/frangonf/corre-platano-maps/releases/download/galicia-v1";
-const packs = {
+export const GALICIA_MAP_RELEASE =
+  "https://github.com/frangonf/corre-platano/releases/download/maps-galicia-v1";
+
+export type GaliciaPackKind = "vector" | "terrain";
+
+export type GaliciaPack = {
+  name: string;
+  bytes: number;
+  sha256: string;
+  source?: string;
+};
+
+export const GALICIA_PACKS: Record<GaliciaPackKind, GaliciaPack> = {
   vector: {
     name: "galicia-s6.pmtiles",
     bytes: 120_246_929,
@@ -21,15 +31,10 @@ const packs = {
   },
 };
 
-const kind = process.argv[2];
-if (kind !== "vector" && kind !== "terrain") {
-  throw new Error("Usage: node scripts/prepare-galicia-map.ts vector|terrain");
-}
-const pack = packs[kind];
-const directory = ".cache/maps";
-const output = join(directory, pack.name);
-
-async function matchesPin(path: string) {
+export async function matchesGaliciaPin(
+  path: string,
+  pack: Pick<GaliciaPack, "bytes" | "sha256">,
+): Promise<boolean> {
   const file = statSync(path, { throwIfNoEntry: false });
   if (!file?.isFile() || file.size !== pack.bytes) return false;
   const hash = createHash("sha256");
@@ -38,9 +43,18 @@ async function matchesPin(path: string) {
   return hash.digest("hex") === pack.sha256;
 }
 
-if (await matchesPin(output)) {
-  console.log(`Already prepared ${output}`);
-} else {
+export async function prepareGaliciaPack(
+  pack: GaliciaPack,
+  options: { directory?: string; release?: string } = {},
+): Promise<{ output: string; reused: boolean }> {
+  const directory = options.directory ?? ".cache/maps";
+  const release = options.release ?? GALICIA_MAP_RELEASE;
+  const output = join(directory, pack.name);
+
+  if (await matchesGaliciaPin(output, pack)) {
+    return { output, reused: true };
+  }
+
   await mkdir(directory, { recursive: true });
   const staging = await mkdtemp(join(directory, ".preparing-"));
   try {
@@ -79,14 +93,25 @@ if (await matchesPin(output)) {
       if (download.status !== 0) throw new Error(`Could not download ${url}`);
     }
 
-    if (!(await matchesPin(candidate))) {
+    if (!(await matchesGaliciaPin(candidate, pack))) {
       throw new Error(
         `${pack.name} does not match the pinned size and SHA-256`,
       );
     }
     await rename(candidate, output);
-    console.log(`Prepared ${output}`);
+    return { output, reused: false };
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
+}
+
+if (import.meta.main) {
+  const kind = process.argv[2];
+  if (kind !== "vector" && kind !== "terrain") {
+    throw new Error(
+      "Usage: node scripts/prepare-galicia-map.ts vector|terrain",
+    );
+  }
+  const { output, reused } = await prepareGaliciaPack(GALICIA_PACKS[kind]);
+  console.log(`${reused ? "Already prepared" : "Prepared"} ${output}`);
 }
