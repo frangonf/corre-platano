@@ -100,7 +100,7 @@ Ignored local config files:
 
 ## Pinned Android and probe specifications
 
-- **SDK packages (`mise.toml`):** `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358`.
+- **SDK packages (`mise.toml`):** `platform-tools`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0`, `ndk;28.2.13676358`.
 - **Pixel 9 AVD:** name `CorrePlatano_Maestro_Pixel_9_API_36`, profile `pixel_9` (1080 × 2424 @ 420 dpi, 2 GB RAM, CPU rendering), image `system-images;android-36;google_apis_playstore;x86_64`.
 - **Physical acceptance target:** Motorola Moto G85 5G (`moto_g85_5G`, product `malmo_gen`, `arm64-v8a`), Android 15 (API 35).
 - **Production OpenCode Go coach:** endpoint `https://opencode.ai/zen/go/v1`, model `deepseek-v4-flash`, request header `x-opencode-session` = local conversation ID; limits: `8,000` prompt chars, `32` rounds, `2,000` tool calls, `32,768` output tokens, `20 s` connect / `900 s` request timeout.

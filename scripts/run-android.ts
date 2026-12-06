@@ -5,7 +5,7 @@ import { delimiter, join } from "node:path";
 
 import {
   configureGeneratedAndroidProject,
-  resolveRustlsPlatformVerifierAar,
+  resolveRustlsPlatformVerifierVersion,
 } from "./android-manifest.ts";
 import {
   resolveAndroidAvdHome,
@@ -68,11 +68,11 @@ if (metadataResult.error) throw metadataResult.error;
 if (metadataResult.status !== 0) {
   throw new Error(metadataResult.stderr.trim() || "cargo metadata failed.");
 }
-const rustlsPlatformVerifierAar = resolveRustlsPlatformVerifierAar(
+const rustlsPlatformVerifierVersion = resolveRustlsPlatformVerifierVersion(
   metadataResult.stdout,
 );
 
-configureGeneratedAndroidProject(process.cwd(), rustlsPlatformVerifierAar);
+configureGeneratedAndroidProject(process.cwd(), rustlsPlatformVerifierVersion);
 
 const result = spawnSync(command, args, {
   env: {
@@ -87,7 +87,7 @@ const result = spawnSync(command, args, {
 });
 
 // `tauri android init` creates the ignored native project during this command.
-configureGeneratedAndroidProject(process.cwd(), rustlsPlatformVerifierAar);
+configureGeneratedAndroidProject(process.cwd(), rustlsPlatformVerifierVersion);
 
 if (result.error) {
   throw result.error;
