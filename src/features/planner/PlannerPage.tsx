@@ -11,7 +11,11 @@ import "temporal-polyfill/global";
 import "@schedule-x/theme-default/dist/index.css";
 
 import type { ActivityListItem } from "@/lib/activity-library";
-import { localDateOffset } from "@/lib/date";
+import {
+  formatLocalDate,
+  formatLocalDateWithYear,
+  localDateOffset,
+} from "@/lib/date";
 import { formatDistance, formatDuration } from "@/features/activities/format";
 import { m } from "@/paraglide/messages.js";
 import type {
@@ -33,6 +37,11 @@ function mutationKey(prefix: string): string {
 function formString(data: FormData, name: string): string {
   const value = data.get(name);
   return typeof value === "string" ? value : "";
+}
+
+function paceToSeconds(value: string): number {
+  const match = /^(\d+):([0-5]?\d)$/.exec(value.trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN;
 }
 
 function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
@@ -67,19 +76,6 @@ function planStatusLabel(status: Plan["status"]): string {
       return m.planner_status_cancelled();
     default:
       return m.planner_status_planned();
-  }
-}
-
-function sportLabel(sport: string): string {
-  switch (sport) {
-    case "walking":
-      return m.planner_sport_walking();
-    case "cycling":
-      return m.planner_sport_cycling();
-    case "other":
-      return m.planner_sport_other();
-    default:
-      return m.planner_sport_running();
   }
 }
 
@@ -183,11 +179,11 @@ function ActualActivityCard({
           <p className="mt-1 text-xs text-stone-300">{actualSummary(actual)}</p>
         )}
       </div>
-      <span className="rounded-full bg-white/10 px-2 py-1 text-[0.65rem] text-stone-200">
-        {actual.linkedPlanId
-          ? m.planner_actual_badge_linked()
-          : m.planner_actual_badge_actual()}
-      </span>
+      {actual.linkedPlanId && (
+        <span className="rounded-full bg-white/10 px-2 py-1 text-[0.65rem] text-stone-200">
+          {m.planner_actual_badge_linked()}
+        </span>
+      )}
     </div>
   );
   return actual.origin === "fit" ? (
@@ -374,7 +370,9 @@ function WeekList({
                 type="button"
                 onClick={() => onSelectDate(localDate)}
                 className={`min-h-11 rounded-xl p-2 text-left ${isSelected ? "bg-yellow-300 text-stone-950" : ""}`}
-                aria-label={m.planner_day_select_label({ date: localDate })}
+                aria-label={m.planner_day_select_label({
+                  date: formatLocalDate(localDate),
+                })}
                 aria-current={isToday ? "date" : undefined}
               >
                 <span
@@ -410,9 +408,11 @@ function WeekList({
                                 : ""}
                             </p>
                           </div>
-                          <span className="rounded-full bg-white/5 px-2 py-1 text-[0.65rem] text-stone-300 capitalize">
-                            {planStatusLabel(plan.status)}
-                          </span>
+                          {plan.status !== "planned" && (
+                            <span className="rounded-full bg-white/5 px-2 py-1 text-[0.65rem] text-stone-300 capitalize">
+                              {planStatusLabel(plan.status)}
+                            </span>
+                          )}
                         </div>
                       </article>
                     ))}
@@ -496,14 +496,15 @@ function CalendarSurface({
       )}
       {view === "month" && (
         <section className="rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-stone-900 to-yellow-950/30 p-4 shadow-lg shadow-black/20">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold tracking-wide text-yellow-200 uppercase">
-              {m.planner_agenda_heading({ date: selectedDate })}
-            </p>
-            <span className="rounded-full bg-yellow-300/10 px-2.5 py-1 text-[0.65rem] font-semibold text-yellow-100 uppercase">
-              {m.planner_agenda_selected_day()}
-            </span>
-          </div>
+          <h2 className="text-lg font-semibold">
+            {m.planner_agenda_heading({
+              weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
+                "en-GB",
+                { weekday: "long" },
+              ),
+              date: formatLocalDateWithYear(selectedDate),
+            })}
+          </h2>
           {agendaPlans.length === 0 && agendaActuals.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-white/10 p-3 text-sm text-stone-400">
               {m.planner_agenda_empty()}
@@ -610,8 +611,14 @@ export function PlannerPage({
       const recoveryDistance = Number(data.get("recoveryDistance"));
       const cooldown = Number(data.get("cooldown"));
       const intensityKind = formString(data, "intensityKind");
-      const intensityLow = Number(data.get("intensityLow"));
-      const intensityHigh = Number(data.get("intensityHigh"));
+      const intensityLow =
+        intensityKind === "pace"
+          ? paceToSeconds(formString(data, "intensityLow"))
+          : Number(data.get("intensityLow"));
+      const intensityHigh =
+        intensityKind === "pace"
+          ? paceToSeconds(formString(data, "intensityHigh"))
+          : Number(data.get("intensityHigh"));
       const workStep: WorkoutStepInput = {
         role: "work",
         targetKind: "distance",
@@ -692,15 +699,9 @@ export function PlannerPage({
   return (
     <section className="mt-8 space-y-6">
       <div>
-        <p className="text-sm font-semibold tracking-[0.18em] text-yellow-300 uppercase">
-          {m.planner_page_eyebrow()}
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight">
           {m.planner_page_title()}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-stone-400">
-          {m.planner_page_tagline()}
-        </p>
       </div>
 
       <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-stone-900 p-1">
@@ -866,15 +867,26 @@ export function PlannerPage({
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-300">
-          {error}
-        </p>
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-red-300">
+            {m.common_error_generic()}
+          </p>
+          <details className="text-sm text-stone-400">
+            <summary className="cursor-pointer">
+              {m.common_technical_details()}
+            </summary>
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap">
+              {error}
+            </pre>
+          </details>
+        </div>
       )}
     </section>
   );
 }
 
 function StructuredFields() {
+  const [intensityKind, setIntensityKind] = useState("");
   return (
     <details className="rounded-2xl border border-white/10 p-4">
       <summary className="cursor-pointer text-sm font-semibold">
@@ -910,6 +922,8 @@ function StructuredFields() {
           {m.planner_form_intensity_label()}
           <select
             name="intensityKind"
+            value={intensityKind}
+            onChange={(event) => setIntensityKind(event.currentTarget.value)}
             className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
           >
             <option value="">{m.planner_intensity_none()}</option>
@@ -920,16 +934,41 @@ function StructuredFields() {
             <option value="heartRateZone">{m.planner_intensity_zone()}</option>
           </select>
         </label>
-        <NumberField
-          name="intensityLow"
-          label={m.planner_form_intensity_low()}
-          value="300"
-        />
-        <NumberField
-          name="intensityHigh"
-          label={m.planner_form_intensity_high()}
-          value="330"
-        />
+        {intensityKind === "pace" ? (
+          <>
+            <label className="mt-3 grid gap-1 text-xs text-stone-300">
+              {m.planner_form_intensity_low()}
+              <input
+                name="intensityLow"
+                type="text"
+                defaultValue="5:00"
+                className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
+              />
+            </label>
+            <label className="mt-3 grid gap-1 text-xs text-stone-300">
+              {m.planner_form_intensity_high()}
+              <input
+                name="intensityHigh"
+                type="text"
+                defaultValue="5:30"
+                className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <NumberField
+              name="intensityLow"
+              label={m.planner_form_intensity_low()}
+              value="300"
+            />
+            <NumberField
+              name="intensityHigh"
+              label={m.planner_form_intensity_high()}
+              value="330"
+            />
+          </>
+        )}
       </div>
     </details>
   );
@@ -1176,7 +1215,7 @@ function JournalAndTemplates({
               {calendar.plans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
                   {m.planner_manual_link_option({
-                    date: plan.localDate,
+                    date: formatLocalDate(plan.localDate),
                     title: planTitle(plan),
                   })}
                 </option>
@@ -1325,7 +1364,7 @@ function JournalAndTemplates({
                 <div>
                   <p className="font-semibold capitalize">{activity.sport}</p>
                   <p className="text-sm text-stone-400">
-                    {activity.localDate} ·{" "}
+                    {formatLocalDate(activity.localDate)} ·{" "}
                     {m.planner_duration_minutes({
                       value: Math.round(activity.durationSeconds / 60),
                     })}
@@ -1423,13 +1462,13 @@ function PlanCards({
             <div>
               <p className="font-semibold">{planTitle(plan)}</p>
               <p className="mt-1 text-sm text-stone-400">
-                {plan.localDate} · {plan.localTime || m.planner_any_time()} ·{" "}
-                {planStatusLabel(plan.status)}
+                {formatLocalDate(plan.localDate)} ·{" "}
+                {plan.localTime || m.planner_any_time()}
+                {plan.status !== "planned"
+                  ? ` · ${planStatusLabel(plan.status)}`
+                  : ""}
               </p>
             </div>
-            <span className="rounded-full bg-white/5 px-3 py-1 text-xs capitalize">
-              {sportLabel(plan.sport)}
-            </span>
           </div>
           <p className="mt-3 text-sm text-stone-300">
             {plan.targetDurationSeconds
@@ -1506,7 +1545,7 @@ function PlanCards({
                           value={suggestion.activityId}
                         >
                           {m.planner_link_option_suggestion({
-                            date: suggestion.localDate,
+                            date: formatLocalDate(suggestion.localDate),
                             sport: suggestion.sport,
                             origin: suggestion.origin,
                           })}
@@ -1515,7 +1554,7 @@ function PlanCards({
                     : activities.map((activity) => (
                         <option key={activity.id} value={activity.id}>
                           {m.planner_link_option_activity({
-                            date: activity.localDate,
+                            date: formatLocalDate(activity.localDate),
                             sport: activity.sport,
                           })}
                         </option>
@@ -1552,21 +1591,25 @@ function PlanCards({
                     ? m.planner_duration_minutes({
                         value: Math.round(plan.durationDeltaSeconds / 60),
                       })
-                    : m.planner_delta_duration_unavailable()}{" "}
+                    : m.common_time_unavailable()}{" "}
                   ·{" "}
                   {plan.distanceDeltaM !== undefined
                     ? m.common_distance_km({
                         value: (plan.distanceDeltaM / 1_000).toFixed(2),
                       })
-                    : m.planner_delta_distance_unavailable()}
+                    : m.common_distance_unavailable()}
                 </p>
               )}
               <details className="text-stone-400">
                 <summary>{m.planner_comparison_summary()}</summary>
-                <p className="mt-2">{plan.comparisonDefinition}</p>
-                <code className="mt-1 block text-xs">
-                  {plan.comparisonMethodVersion}
-                </code>
+                <p className="mt-2">{m.planner_comparison_body()}</p>
+                <details className="mt-2">
+                  <summary>{m.common_technical_details()}</summary>
+                  <p className="mt-2">{plan.comparisonDefinition}</p>
+                  <code className="mt-1 block text-xs">
+                    {plan.comparisonMethodVersion}
+                  </code>
+                </details>
               </details>
               {plan.actuals.map((actual) => (
                 <button
@@ -1591,7 +1634,7 @@ function PlanCards({
                       .catch((reason: unknown) => setError(String(reason)));
                   }}
                 >
-                  {m.planner_unlink_button({ date: actual.localDate })}
+                  {m.planner_unlink_button()}
                 </button>
               ))}
             </div>

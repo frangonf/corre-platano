@@ -39,11 +39,19 @@ export function PlannerScreen() {
   }
   if (calendar.isError || activities.isError || dashboard.isError) {
     return (
-      <p role="alert" className="py-16 text-red-300">
-        {m.planner_screen_error({
-          detail: String(calendar.error ?? activities.error ?? dashboard.error),
-        })}
-      </p>
+      <div className="py-16">
+        <p role="alert" className="text-red-300">
+          {m.common_error_generic()}
+        </p>
+        <details className="mt-2 text-sm text-stone-400">
+          <summary className="cursor-pointer">
+            {m.common_technical_details()}
+          </summary>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap">
+            {String(calendar.error ?? activities.error ?? dashboard.error)}
+          </pre>
+        </details>
+      </div>
     );
   }
 
