@@ -179,7 +179,7 @@ export function CoachProbe({
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-      <p className="text-xs font-semibold tracking-[0.14em] text-lime-200 uppercase">
+      <p className="text-xs font-semibold tracking-[0.14em] text-emerald-200 uppercase">
         S0 native provider check
       </p>
       <h2 className="mt-1 text-xl font-bold">Rig provider probe</h2>
@@ -281,7 +281,7 @@ export function CoachProbe({
           {round} of {maxRounds} model rounds
         </p>
         {toolEvidence ? (
-          <p className="mt-3 text-sm text-lime-200">{toolEvidence}</p>
+          <p className="mt-3 text-sm text-emerald-200">{toolEvidence}</p>
         ) : null}
         {output ? <p className="mt-3 whitespace-pre-wrap">{output}</p> : null}
       </div>

@@ -179,12 +179,9 @@ export function ActivitiesPage({
           </p>
         </section>
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-stone-800 rounded-3xl border border-white/10 bg-white/[0.035]">
           {visibleActivities.map((activity) => (
-            <li
-              key={activity.id}
-              className="rounded-3xl border border-white/10 bg-white/[0.035] p-5"
-            >
+            <li key={activity.id} className="p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm text-stone-400">{activity.localDate}</p>
@@ -306,7 +303,7 @@ function ImportJobStatus({
         {job.items
           .filter((item) => item.status === "failed")
           .map((item) => (
-            <li key={item.ordinal} className="text-sm text-rose-300">
+            <li key={item.ordinal} className="text-sm text-red-300">
               <strong>{item.sourceName}</strong>:{" "}
               <span>{item.errorMessage ?? m.activities_import_failed()}</span>
             </li>

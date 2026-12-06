@@ -16,7 +16,7 @@ export function ActivitySummary({ result }: { result: MetricResult }) {
   return (
     <section
       aria-label={m.activities_summary_label()}
-      className="rounded-3xl border border-lime-300/20 bg-lime-300/5 p-5"
+      className="rounded-3xl border border-white/10 bg-white/[0.035] p-5"
     >
       <h2 className="text-lg font-bold">{m.activities_summary_title()}</h2>
       <div className="mt-3 max-w-sm">

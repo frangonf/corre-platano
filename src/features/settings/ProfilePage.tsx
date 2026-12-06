@@ -131,7 +131,7 @@ export function ProfilePage({ api }: ProfilePageProps) {
 
 function ErrorNotice({ detail }: { detail: string }) {
   return (
-    <div role="alert" className="mt-6 text-sm text-rose-300">
+    <div role="alert" className="mt-6 text-sm text-red-300">
       <p>{m.common_error_generic()}</p>
       <details>
         <summary>{m.common_technical_details()}</summary>
@@ -311,7 +311,7 @@ function ProfileForm({
         </label>
       </div>
       {error ? (
-        <div role="alert" className="text-sm text-rose-300">
+        <div role="alert" className="text-sm text-red-300">
           <p>{m.common_error_generic()}</p>
           <details>
             <summary>{m.common_technical_details()}</summary>
@@ -417,7 +417,7 @@ function SeedEditor({
         </label>
       </div>
       {error ? (
-        <div role="alert" className="text-sm text-rose-300">
+        <div role="alert" className="text-sm text-red-300">
           <p>{m.common_error_generic()}</p>
           <details>
             <summary>{m.common_technical_details()}</summary>

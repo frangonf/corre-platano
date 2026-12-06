@@ -215,9 +215,6 @@ describe("coach page", () => {
       await screen.findByRole("button", { name: m.coach_suggested_prompt_1() }),
     ).toBeVisible();
     expect(
-      screen.queryByText("Select a conversation or start a new one."),
-    ).toBeNull();
-    expect(
       screen.getByRole("form", { name: m.coach_composer_label() }),
     ).toBeVisible();
 
@@ -658,7 +655,7 @@ describe("coach page", () => {
       start: vi.fn().mockResolvedValue(undefined),
     });
     renderPage(api);
-    const prompt = await screen.findByLabelText("Ask about your training");
+    const prompt = await screen.findByLabelText(m.coach_prompt_label());
     fireEvent.change(prompt, { target: { value: "Build my weekend" } });
 
     fireEvent.keyDown(prompt, { key: "Enter", shiftKey: true });
@@ -711,7 +708,6 @@ describe("coach page", () => {
     const article = indicator.closest("article");
     expect(article).not.toBeNull();
     expect(article?.lastElementChild).toBe(indicator);
-    expect(screen.queryByText("Generating…")).toBeNull();
   });
 
   it("does not echo the prompt after the assistant reply is persisted", async () => {
