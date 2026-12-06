@@ -903,7 +903,7 @@ function LiveAssistantBubble({ run }: { run: CoachRunState }) {
         >
           <ul className="space-y-2">
             {run.tools.map((tool) => (
-              <li key={tool.callId} className="text-xs text-lime-200">
+              <li key={tool.callId} className="text-xs text-emerald-200">
                 {tool.summary ? "✓" : "…"} {toolLabel(tool.name)}
                 {tool.summary ? ` · ${tool.summary}` : ""}
               </li>
@@ -1086,10 +1086,10 @@ function ToolReceiptList({ toolCalls }: { toolCalls: CoachToolCall[] }) {
       title={m.coach_steps_heading()}
       detail={`${toolCalls.length}`}
     >
-      <ul className="space-y-2">
+      <ul className="divide-y divide-stone-800">
         {toolCalls.map((tool) => (
-          <li key={tool.id} className="text-xs text-stone-400">
-            <span className="text-lime-200">
+          <li key={tool.id} className="py-1.5 text-xs text-stone-400">
+            <span className="text-emerald-200">
               {tool.status === "finished"
                 ? "✓"
                 : tool.status === "failed"
@@ -1108,7 +1108,7 @@ function ToolReceiptList({ toolCalls }: { toolCalls: CoachToolCall[] }) {
 function EvidenceList({ evidence }: { evidence: CoachEvidence[] }) {
   if (evidence.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul className="divide-y divide-stone-800">
       {evidence.map((item) => (
         <li key={item.reference} id={`coach-evidence-${item.reference}`}>
           <EvidenceCard evidence={item} />
@@ -1134,8 +1134,7 @@ function EvidenceCard({ evidence }: { evidence: CoachEvidence }) {
       ) : null}
     </>
   );
-  const className =
-    "block max-w-64 rounded-xl border border-lime-300/25 bg-lime-300/[0.05] px-3 py-2";
+  const className = "block px-1 py-2";
   if (evidence.kind === "activity" || evidence.kind === "lap") {
     const activityId =
       evidence.kind === "lap"
@@ -1145,7 +1144,7 @@ function EvidenceCard({ evidence }: { evidence: CoachEvidence }) {
       <Link
         to="/activities/$activityId"
         params={{ activityId }}
-        className={cn(className, "hover:bg-lime-300/10")}
+        className={cn(className, "hover:bg-white/[0.04]")}
       >
         {body}
       </Link>
@@ -1153,7 +1152,7 @@ function EvidenceCard({ evidence }: { evidence: CoachEvidence }) {
   }
   if (evidence.kind === "plan") {
     return (
-      <Link to="/plan" className={cn(className, "hover:bg-lime-300/10")}>
+      <Link to="/plan" className={cn(className, "hover:bg-white/[0.04]")}>
         {body}
       </Link>
     );

@@ -170,7 +170,7 @@ function ActualActivityCard({
   actual: CalendarActualActivity;
   onSelectActivity: (activityId: string) => void;
 }) {
-  const className = `w-full rounded-xl border p-3 text-left ${actual.origin === "fit" ? "border-lime-300/20 bg-lime-300/10" : "border-blue-300/20 bg-blue-300/10"}`;
+  const className = `w-full rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left`;
   const content = (
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
@@ -495,7 +495,7 @@ function CalendarSurface({
         />
       )}
       {view === "month" && (
-        <section className="rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-stone-900 to-yellow-950/30 p-4 shadow-lg shadow-black/20">
+        <section className="rounded-3xl border border-white/10 bg-stone-900 p-4">
           <h2 className="text-lg font-semibold">
             {m.planner_agenda_heading({
               weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
@@ -510,12 +510,9 @@ function CalendarSurface({
               {m.planner_agenda_empty()}
             </p>
           ) : (
-            <div className="mt-3 space-y-2 text-sm">
+            <div className="mt-3 divide-y divide-stone-800 text-sm">
               {agendaPlans.map((plan) => (
-                <div
-                  key={plan.id}
-                  className="rounded-xl border border-white/10 bg-stone-950/60 p-3"
-                >
+                <div key={plan.id} className="p-3">
                   <strong>{plan.localTime || m.planner_any_time()}</strong> ·{" "}
                   {planTitle(plan)}
                 </div>
@@ -525,31 +522,26 @@ function CalendarSurface({
                   <button
                     key={`actual:${actual.activityId}`}
                     type="button"
-                    className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-lime-300/30 bg-lime-300/10 p-3 text-left shadow-sm transition hover:border-lime-200/50 hover:bg-lime-300/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 active:scale-[0.99]"
+                    className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 p-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 active:scale-[0.99]"
                     onClick={() => onSelectActivity(actual.activityId)}
                     aria-label={m.planner_actual_open_label({
                       title: actualTitle(actual),
                     })}
                   >
                     <span className="min-w-0">
-                      <strong className="block text-lime-100">
-                        {actualTitle(actual)}
-                      </strong>
+                      <strong className="block">{actualTitle(actual)}</strong>
                       {actualSummary(actual) && (
                         <span className="mt-1 block text-xs text-stone-300">
                           {actualSummary(actual)}
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 text-xs font-semibold text-lime-200">
+                    <span className="shrink-0 text-xs font-semibold text-stone-400">
                       {m.planner_actual_view_link()}
                     </span>
                   </button>
                 ) : (
-                  <div
-                    key={`actual:${actual.activityId}`}
-                    className="rounded-xl border border-blue-300/20 bg-blue-300/10 p-3"
-                  >
+                  <div key={`actual:${actual.activityId}`} className="p-3">
                     <strong>
                       {actual.localTime || m.planner_actual_manual_time()}
                     </strong>{" "}
@@ -842,13 +834,13 @@ export function PlannerPage({
       {status && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-2xl bg-lime-300/10 p-4 text-sm text-lime-200"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-emerald-300/10 p-4 text-sm text-emerald-200"
         >
           <span>{status}</span>
           {undoKey && (
             <button
               type="button"
-              className="min-h-11 rounded-xl border border-lime-200/30 px-4 font-semibold"
+              className="min-h-11 rounded-xl border border-emerald-200/30 px-4 font-semibold"
               onClick={() => {
                 const undoMutationKey = mutationKey("undo");
                 void api
@@ -1574,7 +1566,7 @@ function PlanCards({
             </div>
           )}
           {plan.actuals.length > 0 && (
-            <div className="mt-4 space-y-2 text-sm text-lime-200">
+            <div className="mt-4 space-y-2 text-sm text-emerald-200">
               <p>
                 {m.planner_actuals_linked_count({
                   count: plan.actuals.length,

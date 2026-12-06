@@ -147,7 +147,7 @@ export function MapProbe({
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-      <p className="text-xs font-semibold tracking-[0.14em] text-lime-200 uppercase">
+      <p className="text-xs font-semibold tracking-[0.14em] text-emerald-200 uppercase">
         S0 offline check
       </p>
       <h2 className="mt-1 text-xl font-bold">Lugo PMTiles probe</h2>

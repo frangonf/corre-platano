@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { m } from "@/paraglide/messages.js";
 import type { ActivityChartData } from "@/lib/tauri-metrics";
 
 import { ChartProbe, type ChartFactory } from "./ChartProbe";
@@ -57,10 +58,12 @@ describe("production chart probe", () => {
     };
 
     render(<ChartProbe data={data} chartFactory={chartFactory} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reset chart zoom" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.chart_reset_button() }),
+    );
 
     expect(
-      screen.getByRole("heading", { name: "Activity chart" }),
+      screen.getByRole("heading", { name: m.chart_activity_title() }),
     ).toBeVisible();
     expect(receivedPoints).toBe(2);
     expect(resetCount).toBe(1);

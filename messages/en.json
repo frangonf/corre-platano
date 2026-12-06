@@ -211,8 +211,162 @@
   "activities_zones_title": "Heart-rate zones",
   "activities_zones_total_time": "Total elapsed time · {duration}",
   "chart_activity_title": "Activity chart",
+  "chart_analyze_button": "Analyze selected segment",
+  "chart_analyze_running": "Analyzing segment…",
+  "chart_area_chart_label": "{name} area chart",
+  "chart_channel_cadence": "Cadence",
+  "chart_channel_chart_title": "{name} chart",
+  "chart_channel_elevation": "Elevation",
+  "chart_channel_heart_rate": "Heart rate",
+  "chart_channel_pace": "Pace",
+  "chart_channel_stride_length": "Stride length",
+  "chart_channels_label": "Chart channels",
+  "chart_clear_button": "Clear selection",
+  "chart_distributions_title": "Running dynamics distributions",
+  "chart_drag_hint": "Drag across the chart to select a segment. Pinch with two fingers to zoom.",
+  "chart_empty_message": "No samples are available to chart.",
+  "chart_gap_sensor": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 sensor gap shown as blank data.",
+        "countPlural=other": "{count} sensor gaps shown as blank data."
+      }
+    }
+  ],
+  "chart_gap_timer_pause": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 timer pause shown on the elapsed axis.",
+        "countPlural=other": "{count} timer pauses shown on the elapsed axis."
+      }
+    }
+  ],
+  "chart_histogram_bin_tooltip": "{lower}–{upper} {unit}: {duration}",
+  "chart_histogram_definition": "Full-source accepted active time; missing values and pauses are excluded.",
+  "chart_histogram_title": "{name} histogram",
+  "chart_histogram_total_time": "Total time {duration}",
+  "chart_interactive_label": "Interactive {channels} chart",
+  "chart_metrics_definition": "Each retained channel is shown independently on the elapsed timeline.",
+  "chart_metrics_title": "Metric charts",
+  "chart_point_cadence": "{value} {unit}",
+  "chart_point_elevation": "{value} m elevation",
+  "chart_point_heart_rate": "{value} bpm",
+  "chart_point_heart_rate_unavailable": "HR unavailable",
+  "chart_point_pace": "{value}/km pace",
+  "chart_point_pace_unavailable": "pace unavailable",
+  "chart_point_stride_length": "{value} cm stride length",
+  "chart_reset_button": "Reset view",
+  "chart_samples_all": "Showing all {count} source samples",
+  "chart_samples_display": "Display-only view: {display} of {total} samples",
+  "chart_scale_cadence": "Cadence · {unit}",
+  "chart_scale_elevation": "Elevation · m",
+  "chart_scale_heart_rate": "Heart rate · bpm",
+  "chart_scale_pace": "Pace · min/km",
+  "chart_scale_stride_length": "Stride length · cm",
+  "chart_scales_label": "Chart scales",
+  "chart_scatter_definition": "Display-only relationship from paired retained chart points.",
+  "chart_scatter_label": "Cadence and stride length relationship",
+  "chart_scatter_title": "Cadence and stride length",
+  "chart_scrub_summary": "At {elapsed}: {values}",
+  "chart_selection_range": "Selected segment: {start}–{end}",
+  "chart_summary_fastest_pace": "Fastest pace",
+  "chart_summary_max": "Max",
+  "chart_summary_mean": "Mean",
+  "chart_summary_mean_pace": "Mean pace",
+  "chart_summary_min": "Min",
+  "chart_technical_definition": "Time stays on the elapsed axis. Recorded speed-derived pace keeps sensor gaps visible instead of filling them.",
+  "chart_technical_pace_basis": "Pace basis: {value}",
+  "chart_technical_projection": "Projection: {method} v{version}",
+  "chart_unit_bpm": "bpm",
+  "chart_unit_cm": "cm",
+  "chart_unit_m": "m",
+  "chart_unit_source_units": "source units",
 
   "map_activity_title": "Activity map",
+  "map_attribution_label": "Map data attribution",
+  "map_attribution_osm": "© OpenStreetMap · ODbL",
+  "map_attribution_source_link": "scne.es",
+  "map_camera_follow": "Follow",
+  "map_camera_follow_label": "Follow camera",
+  "map_camera_overview": "Overview",
+  "map_camera_overview_label": "Overview camera",
+  "map_camera_recenter": "Re-center",
+  "map_camera_recenter_label": "Re-center replay camera",
+  "map_color_pace_button": "Color route by recorded pace",
+  "map_color_solid_button": "Use solid route color",
+  "map_coverage_full": "The route, labels, and geographic context are loaded from local device storage.",
+  "map_coverage_no_pack": "Route only — no offline Galicia map is installed. Add a Galicia map pack in Settings for labels and geographic context.",
+  "map_coverage_outside": "This route is outside the Galicia map pack.",
+  "map_coverage_partial": "Part of this route is outside the Galicia map pack.",
+  "map_diagnostic_note": "Diagnostic only",
+  "map_elevation_comparison_label": "Recorded point elevation comparison",
+  "map_elevation_difference": "FIT − terrain",
+  "map_elevation_fit_altitude": "FIT altitude",
+  "map_elevation_terrain": "CNIG terrain",
+  "map_empty_message": "No GPS route was recorded for this activity.",
+  "map_fit_route_button": "Fit route to view",
+  "map_flyover_button": "Flyover",
+  "map_flyover_close_button": "Close",
+  "map_flyover_close_label": "Close full-screen flyover",
+  "map_flyover_dialog_label": "Activity flyover",
+  "map_flyover_elapsed": "Elapsed time",
+  "map_flyover_open_label": "Open full-screen flyover",
+  "map_flyover_pace": "Recorded pace",
+  "map_flyover_progress_label": "Flyover progress",
+  "map_gap_count": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 recorded route gap",
+        "countPlural=other": "{count} recorded route gaps"
+      }
+    }
+  ],
+  "map_legend_label": "Recorded pace colors",
+  "map_legend_pace_431_530": "4:31–5:30 /km",
+  "map_legend_pace_531_630": "5:31–6:30 /km",
+  "map_legend_pace_over_630": "> 6:30 /km",
+  "map_legend_pace_unavailable": "Pace unavailable",
+  "map_legend_pace_under_430": "≤ 4:30 /km",
+  "map_markers_note": "Markers identify the first and last recorded GPS positions; they may not be the exact session boundaries. Recorded FIT lap markers appear as you zoom in.",
+  "map_position_count": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 recorded GPS position",
+        "countPlural=other": "{count} recorded GPS positions"
+      }
+    }
+  ],
+  "map_positions_display": "Display-only route: {display} of {total} populated positions",
+  "map_replay_camera_label": "Replay camera",
+  "map_replay_control_label_complete": "Replay route replay",
+  "map_replay_control_label_idle": "Play route replay",
+  "map_replay_control_label_paused": "Resume route replay",
+  "map_replay_control_label_playing": "Pause route replay",
+  "map_replay_control_text_complete": "Replay",
+  "map_replay_control_text_idle": "Play",
+  "map_replay_control_text_paused": "Resume",
+  "map_replay_control_text_playing": "Pause",
+  "map_replay_speed_label": "Replay speed",
+  "map_replay_speed_value": "{speed}×",
+  "map_route_label": "Recorded activity route map",
+  "map_status_opening": "Opening offline route map…",
+  "map_status_pack_ready": "Offline map ready",
+  "map_status_route_only": "Route-only map ready",
+  "map_status_unavailable": "Map unavailable.",
+  "map_technical_fallback_outside": "Recorded geometry remains available as a route-only fallback.",
+  "map_technical_fallback_partial": "Recorded geometry remains visible without basemap context there.",
+  "map_technical_method": "{method} ({version})",
+  "map_terrain_ready": "Offline 3D terrain ready",
+  "map_terrain_technical_definition": "Terrain elevation is independent from recorded FIT altitude.",
+  "map_value_unavailable": "Unavailable",
 
   "coach_page_title": "Coach",
   "coach_announcement_cancelled": "Coach request cancelled.",
@@ -450,6 +604,159 @@
   "planner_week_previous_label": "Previous week",
 
   "tracking_page_title": "Progress",
+  "tracking_achievement_kicker": "🍌 Nice work · {sport}",
+  "tracking_achievements_empty": "No personal bests yet.",
+  "tracking_achievements_title": "Achievements",
+  "tracking_activity_chooser_legend": "Activities for {purpose}",
+  "tracking_activity_remove_button": "Remove",
+  "tracking_activity_remove_label": "Remove {sport} on {date}",
+  "tracking_activity_restore_button": "Restore",
+  "tracking_activity_restore_label": "Restore {sport} on {date}",
+  "tracking_activity_select_label": "Select {sport} on {date} for {purpose}",
+  "tracking_activity_shoes_hint": "Assignments can be changed without modifying imported FIT data.",
+  "tracking_activity_shoes_title": "Activity shoes",
+  "tracking_activity_summary": "{sport} · {date}",
+  "tracking_activity_summary_distance": "{sport} · {date} · {distance}",
+  "tracking_add_pending": "Adding…",
+  "tracking_collection_activity_count": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 activity",
+        "countPlural=other": "{count} activities"
+      }
+    }
+  ],
+  "tracking_comparison_delta_row": "Δ distance {distance} · time {time} · pace {pace}",
+  "tracking_comparison_distance_value": "Distance {value}",
+  "tracking_comparison_form_hint": "Choose two to four activities. Missing values stay explicit.",
+  "tracking_comparison_form_title": "Save an activity comparison",
+  "tracking_comparison_name_label": "Comparison name",
+  "tracking_comparison_note": "Compared with the first selected activity",
+  "tracking_comparison_pace_unavailable": "Pace unavailable",
+  "tracking_comparison_pace_value": "Pace {value}",
+  "tracking_comparison_role_compared": "Compared",
+  "tracking_comparison_role_reference": "Reference activity",
+  "tracking_comparison_save_button": "Save comparison",
+  "tracking_comparison_time_value": "Time {value}",
+  "tracking_comparison_value_unavailable": "unavailable",
+  "tracking_comparisons_empty": "No saved activity comparisons yet.",
+  "tracking_comparisons_title": "Saved comparisons",
+  "tracking_dashboard_load_error": "Could not load tracking",
+  "tracking_dashboard_loading": "Loading progress…",
+  "tracking_goal_add_button": "Add goal",
+  "tracking_goal_archive_button": "Archive",
+  "tracking_goal_archive_label": "Archive {description} goal",
+  "tracking_goal_coverage_complete": "All imported {sport} activities in this period have recorded {measure}.",
+  "tracking_goal_coverage_partial": [
+    {
+      "declarations": [
+        "input count",
+        "input sport",
+        "input measure",
+        "local countPlural = count :plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Partial imported data — 1 {sport} activity lacks recorded {measure}.",
+        "countPlural=other": "Partial imported data — {count} {sport} activities lack recorded {measure}."
+      }
+    }
+  ],
+  "tracking_goal_description": [
+    {
+      "declarations": ["input sport", "input repeats", "input measure"],
+      "selectors": ["repeats"],
+      "match": {
+        "repeats=weekly": "{sport} weekly {measure}",
+        "repeats=monthly": "{sport} monthly {measure}",
+        "repeats=annual": "{sport} yearly {measure}",
+        "repeats=*": "{sport} {measure}"
+      }
+    }
+  ],
+  "tracking_goal_form_title": "Add a goal",
+  "tracking_goal_history_row": "{value} / {target}",
+  "tracking_goal_history_summary": "Period history",
+  "tracking_goal_lifecycle_hint": "A revision starts on its effective date; earlier period targets remain unchanged.",
+  "tracking_goal_lifecycle_title": "Goal lifecycle",
+  "tracking_goal_measure_label": "Goal measure",
+  "tracking_goal_period_range": "{start} – {end}",
+  "tracking_goal_progress_ring_label": "{percentage}% goal progress",
+  "tracking_goal_progress_value": "{value} of {target}",
+  "tracking_goal_repeats_label": "Repeats",
+  "tracking_goal_revise_button": "Revise",
+  "tracking_goal_revise_label": "Revise {description} goal",
+  "tracking_goal_revised_target_label": "Revised target for {description}",
+  "tracking_goal_revision_date_label": "Revision date",
+  "tracking_goal_sport_label": "Goal sport",
+  "tracking_goal_summary_label": [
+    {
+      "declarations": ["input sport", "input repeats"],
+      "selectors": ["repeats"],
+      "match": {
+        "repeats=weekly": "{sport} · Weekly",
+        "repeats=monthly": "{sport} · Monthly",
+        "repeats=annual": "{sport} · Yearly",
+        "repeats=*": "{sport}"
+      }
+    }
+  ],
+  "tracking_goal_target_label": "Goal target",
+  "tracking_goals_empty": "No goals yet. Add one below to start tracking a calendar period.",
+  "tracking_goals_title": "Goals",
+  "tracking_import_coverage_note": "Imported activities may not represent complete training history.",
+  "tracking_manager_summary": "Manage tracking",
+  "tracking_measure_option_distance": "Distance (km)",
+  "tracking_measure_option_duration": "Duration (minutes)",
+  "tracking_purpose_comparison": "comparison",
+  "tracking_purpose_route_group": "route group",
+  "tracking_removed_activities_note": "Removed activities do not count toward goals, records or shoes.",
+  "tracking_removed_activities_title": "Removed activities",
+  "tracking_repeats_option_annual": "Yearly",
+  "tracking_repeats_option_monthly": "Monthly",
+  "tracking_repeats_option_weekly": "Weekly",
+  "tracking_route_group_form_hint": "Choose any activities yourself. GPS geometry is not used for matching.",
+  "tracking_route_group_form_title": "Create a manual route group",
+  "tracking_route_group_name_label": "Route group name",
+  "tracking_route_group_save_button": "Save route group",
+  "tracking_route_groups_empty": "No manual route groups yet.",
+  "tracking_route_groups_title": "Manual route groups",
+  "tracking_shoe_add_button": "Add shoe",
+  "tracking_shoe_archive_button": "Archive",
+  "tracking_shoe_assign_label": "Shoe for {sport} on {date}",
+  "tracking_shoe_brand_label": "Brand (optional)",
+  "tracking_shoe_clear_default_button": "Clear {name} as default",
+  "tracking_shoe_default_current": "Current import default",
+  "tracking_shoe_default_tag": "Default for new imports",
+  "tracking_shoe_form_hint": "Usage starts at 0 km and only assigned recorded activity distance is added.",
+  "tracking_shoe_form_title": "Add a shoe",
+  "tracking_shoe_model_label": "Model (optional)",
+  "tracking_shoe_name_label": "Shoe name",
+  "tracking_shoe_none_option": "No shoe",
+  "tracking_shoe_not_default": "Not the import default",
+  "tracking_shoe_profile_title": "Shoe profile",
+  "tracking_shoe_reminder_label": "Usage reminder (km)",
+  "tracking_shoe_reminder_reached": "{distance} on these shoes — the reminder you set.",
+  "tracking_shoe_set_default_button": "Use {name} by default",
+  "tracking_shoe_usage_summary": [
+    {
+      "declarations": [
+        "input distance",
+        "input count",
+        "local countPlural = count :plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{distance} · 1 activity",
+        "countPlural=other": "{distance} · {count} activities"
+      }
+    }
+  ],
+  "tracking_shoes_empty": "No shoes yet. Add one below and optionally make it the default for new imports.",
+  "tracking_shoes_subtitle": "Recorded kilometres assigned to each shoe",
+  "tracking_shoes_title": "Shoes",
 
   "settings_page_title": "Settings",
   "settings_athlete_heading": "Athlete",

@@ -125,22 +125,24 @@ export function SettingsPage({
         </div>
       </div>
 
-      <div className="mt-8 space-y-3">
-        <h2 className="text-sm font-semibold text-stone-400">
-          {m.settings_probes_heading()}
-        </h2>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" asChild>
-            <Link to="/probes/chart">{m.settings_probe_chart_link()}</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to="/probes/map">{m.settings_probe_map_link()}</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link to="/probes/coach">{m.settings_probe_coach_link()}</Link>
-          </Button>
+      {import.meta.env.DEV ? (
+        <div className="mt-8 space-y-3">
+          <h2 className="text-sm font-semibold text-stone-400">
+            {m.settings_probes_heading()}
+          </h2>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="outline" asChild>
+              <Link to="/probes/chart">{m.settings_probe_chart_link()}</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/probes/map">{m.settings_probe_map_link()}</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/probes/coach">{m.settings_probe_coach_link()}</Link>
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </section>
   );
 }

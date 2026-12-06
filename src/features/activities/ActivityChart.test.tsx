@@ -7,6 +7,8 @@ import type {
   ActivityChartFactoryOptions,
 } from "@/lib/tauri-metrics";
 
+import { m } from "@/paraglide/messages.js";
+
 import { ActivityChart } from "./ActivityChart";
 
 function chartData(): ActivityChartData {
@@ -77,6 +79,13 @@ function handle() {
   };
 }
 
+function scrubReadout(values: string[]): string {
+  return m.chart_scrub_summary({
+    elapsed: "15:00",
+    values: values.join(" · "),
+  });
+}
+
 describe("activity chart", () => {
   it("explains an empty source instead of mounting a misleading chart", () => {
     const factory: ActivityChartFactory = vi.fn().mockReturnValue(handle());
@@ -87,9 +96,7 @@ describe("activity chart", () => {
       />,
     );
 
-    expect(
-      screen.getByText("No retained samples are available for charting."),
-    ).toBeVisible();
+    expect(screen.getByText(m.chart_empty_message())).toBeVisible();
     expect(factory).not.toHaveBeenCalled();
   });
 
@@ -97,11 +104,15 @@ describe("activity chart", () => {
     const factory: ActivityChartFactory = vi.fn().mockReturnValue(handle());
     render(<ActivityChart data={chartData()} chartFactory={factory} />);
 
-    const chart = screen.getByRole("region", { name: "Activity chart" });
+    const chart = screen.getByRole("region", {
+      name: m.chart_activity_title(),
+    });
     expect(chart).toHaveClass("-mx-6", "p-3");
-    expect(screen.getByRole("list", { name: "Chart scales" })).toBeVisible();
-    expect(screen.getByText("Pace · min/km")).toBeVisible();
-    expect(screen.getByText("Heart rate · bpm")).toBeVisible();
+    expect(
+      screen.getByRole("list", { name: m.chart_scales_label() }),
+    ).toBeVisible();
+    expect(screen.getByText(m.chart_scale_pace())).toBeVisible();
+    expect(screen.getByText(m.chart_scale_heart_rate())).toBeVisible();
   });
 
   it("resets the uPlot data-scale view", () => {
@@ -109,7 +120,9 @@ describe("activity chart", () => {
     const factory: ActivityChartFactory = vi.fn().mockReturnValue(chartHandle);
     render(<ActivityChart data={chartData()} chartFactory={factory} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset chart zoom" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.chart_reset_button() }),
+    );
 
     expect(chartHandle.reset).toHaveBeenCalledOnce();
   });
@@ -134,7 +147,16 @@ describe("activity chart", () => {
     );
 
     expect(chartHandle.setCursorElapsed).toHaveBeenLastCalledWith(900);
-    expect(screen.getByText(/At 15:00/)).toBeVisible();
+    expect(
+      screen.getByText(
+        scrubReadout([
+          m.chart_point_pace({ value: "5:20" }),
+          m.chart_point_heart_rate({ value: "150" }),
+          m.chart_point_elevation({ value: "110" }),
+          m.chart_point_cadence({ value: "168", unit: "steps/min" }),
+        ]),
+      ),
+    ).toBeVisible();
   });
 
   it("names stride length when it is the active interactive channel", () => {
@@ -154,7 +176,11 @@ describe("activity chart", () => {
     );
 
     expect(
-      screen.getByRole("img", { name: "Interactive Stride length chart" }),
+      screen.getByRole("img", {
+        name: m.chart_interactive_label({
+          channels: m.chart_channel_stride_length(),
+        }),
+      }),
     ).toBeVisible();
   });
 
@@ -163,24 +189,28 @@ describe("activity chart", () => {
     render(<ActivityChart data={chartData()} chartFactory={factory} />);
 
     expect(
-      await screen.findByRole("region", { name: "Activity chart" }),
+      await screen.findByRole("region", { name: m.chart_activity_title() }),
     ).toBeVisible();
-    expect(screen.getByText("Pace · min/km")).toBeVisible();
-    expect(screen.getByText("Heart rate · bpm")).toBeVisible();
+    expect(screen.getByText(m.chart_scale_pace())).toBeVisible();
+    expect(screen.getByText(m.chart_scale_heart_rate())).toBeVisible();
+    const elevationToggle = screen.getByRole("button", {
+      name: m.chart_channel_elevation(),
+    });
+    expect(elevationToggle).toBeVisible();
+    expect(elevationToggle).toHaveAttribute("aria-pressed", "false");
     expect(
-      screen.getByRole("button", { name: "Show elevation" }),
-    ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Show cadence" })).toBeVisible();
-    expect(screen.getByText(/1 sensor gap shown/)).toBeVisible();
+      screen.getByRole("button", { name: m.chart_channel_cadence() }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(m.chart_gap_sensor({ count: 1 }))).toBeVisible();
     expect(
-      screen.getByText(/Display-only view: 3 of 7,201 samples/),
+      screen.getByText(
+        m.chart_samples_display({ display: "3", total: "7,201" }),
+      ),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show elevation" }));
+    fireEvent.click(elevationToggle);
 
-    expect(
-      screen.getByRole("button", { name: "Hide elevation" }),
-    ).toBeVisible();
+    expect(elevationToggle).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
   });
 
@@ -200,7 +230,9 @@ describe("activity chart", () => {
       />,
     );
 
-    const elevation = screen.getByRole("button", { name: "Hide elevation" });
+    const elevation = screen.getByRole("button", {
+      name: m.chart_channel_elevation(),
+    });
     expect(elevation).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(elevation);
 
@@ -225,8 +257,16 @@ describe("activity chart", () => {
     );
     render(<ActivityChart data={chartData()} chartFactory={factory} />);
 
-    expect(await screen.findByText(/At 15:00/)).toBeVisible();
-    expect(screen.getByText(/5:20\/km pace/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        scrubReadout([
+          m.chart_point_pace({ value: "5:20" }),
+          m.chart_point_heart_rate({ value: "150" }),
+          m.chart_point_elevation({ value: "110" }),
+          m.chart_point_cadence({ value: "168", unit: "steps/min" }),
+        ]),
+      ),
+    ).toBeVisible();
   });
 
   it("offers an explicit analysis action for a selected chart range", async () => {
@@ -250,10 +290,12 @@ describe("activity chart", () => {
     );
 
     expect(
-      await screen.findByText("Selected segment: 1:40–23:20"),
+      await screen.findByText(
+        m.chart_selection_range({ start: "1:40", end: "23:20" }),
+      ),
     ).toBeVisible();
     fireEvent.click(
-      screen.getByRole("button", { name: "Analyze selected segment" }),
+      screen.getByRole("button", { name: m.chart_analyze_button() }),
     );
     expect(onAnalyzeSegment).toHaveBeenCalledWith({
       startElapsedSeconds: 100,

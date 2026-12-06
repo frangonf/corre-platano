@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ActivityChartData } from "@/lib/tauri-metrics";
 
+import { m } from "@/paraglide/messages.js";
+
 import { ActivityMetricCharts } from "./ActivityMetricCharts";
 
 const chartData: ActivityChartData = {
@@ -107,9 +109,9 @@ describe("activity metric charts", () => {
       />,
     );
 
-    expect(screen.getByText("Mean pace")).toBeVisible();
+    expect(screen.getByText(m.chart_summary_mean_pace())).toBeVisible();
     expect(screen.getByText("5:30 /km")).toBeVisible();
-    expect(screen.getByText("Fastest pace")).toBeVisible();
+    expect(screen.getByText(m.chart_summary_fastest_pace())).toBeVisible();
     expect(screen.getByText("5:20 /km")).toBeVisible();
   });
 
@@ -139,12 +141,20 @@ describe("activity metric charts", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Stride length chart" }),
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({
+          name: m.chart_channel_stride_length(),
+        }),
+      }),
     ).toBeVisible();
     expect(screen.getByText("110 cm")).toBeVisible();
     expect(screen.getByText("148 cm")).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Stride length area chart" }),
+      screen.getByRole("img", {
+        name: m.chart_area_chart_label({
+          name: m.chart_channel_stride_length(),
+        }),
+      }),
     ).toBeVisible();
   });
 
@@ -157,10 +167,16 @@ describe("activity metric charts", () => {
     );
 
     const heartRateCard = screen
-      .getByRole("heading", { name: "Heart rate chart" })
+      .getByRole("heading", {
+        name: m.chart_channel_chart_title({
+          name: m.chart_channel_heart_rate(),
+        }),
+      })
       .closest("article");
     expect(heartRateCard).not.toBeNull();
-    expect(within(heartRateCard as HTMLElement).getByText("Min")).toBeVisible();
+    expect(
+      within(heartRateCard as HTMLElement).getByText(m.chart_summary_min()),
+    ).toBeVisible();
     expect(
       within(heartRateCard as HTMLElement).getByText("140 bpm"),
     ).toBeVisible();
@@ -183,7 +199,7 @@ describe("activity metric charts", () => {
 
     expect(
       screen.getByRole("img", {
-        name: "Cadence and stride length relationship",
+        name: m.chart_scatter_label(),
       }),
     ).toBeVisible();
   });
@@ -197,16 +213,26 @@ describe("activity metric charts", () => {
     );
 
     expect(
-      screen.getByRole("region", { name: "Running dynamics distributions" }),
+      screen.getByRole("region", { name: m.chart_distributions_title() }),
     ).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Cadence histogram" }),
+      screen.getByRole("img", {
+        name: m.chart_histogram_title({ name: m.chart_channel_cadence() }),
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Stride length histogram" }),
+      screen.getByRole("img", {
+        name: m.chart_histogram_title({
+          name: m.chart_channel_stride_length(),
+        }),
+      }),
     ).toBeVisible();
-    expect(screen.getByText("Accepted time 1:30")).toBeVisible();
-    expect(screen.getByText("Accepted time 1:20")).toBeVisible();
+    expect(
+      screen.getByText(m.chart_histogram_total_time({ duration: "1:30" })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.chart_histogram_total_time({ duration: "1:20" })),
+    ).toBeVisible();
   });
 
   it("mounts one independent area chart for each retained channel", () => {
@@ -216,9 +242,15 @@ describe("activity metric charts", () => {
     );
 
     expect(chartFactory).toHaveBeenCalledTimes(4);
-    expect(screen.getByRole("img", { name: "Pace area chart" })).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Heart rate area chart" }),
+      screen.getByRole("img", {
+        name: m.chart_area_chart_label({ name: m.chart_channel_pace() }),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("img", {
+        name: m.chart_area_chart_label({ name: m.chart_channel_heart_rate() }),
+      }),
     ).toBeVisible();
   });
 });

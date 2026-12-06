@@ -49,9 +49,6 @@ export function WorkspaceLayout() {
               {m.layout_app_name()}
             </span>
           </div>
-          <span className="rounded-full border border-lime-300/30 bg-lime-300/10 px-3 py-1 text-xs font-medium text-lime-200">
-            {m.layout_badge_local_first()}
-          </span>
         </header>
         <SharedImportBanner />
         <Outlet />
@@ -89,6 +86,7 @@ function BottomNav() {
             <li key={to} className="flex-1">
               <Link
                 to={to}
+                id={to === "/activities" ? "nav-activities" : undefined}
                 activeOptions={{ exact: to === "/" }}
                 title={m.layout_nav_open_tooltip({ page: label })}
                 aria-label={
@@ -103,7 +101,7 @@ function BottomNav() {
                   <Icon className="size-5" aria-hidden="true" />
                   {to === "/coach" && coachRun?.status === "streaming" ? (
                     <span
-                      className="absolute -top-1 -right-1 size-2 animate-pulse rounded-full bg-lime-300 motion-reduce:animate-none"
+                      className="absolute -top-1 -right-1 size-2 animate-pulse rounded-full bg-emerald-300 motion-reduce:animate-none"
                       aria-hidden="true"
                     />
                   ) : null}

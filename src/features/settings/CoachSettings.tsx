@@ -145,13 +145,13 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
       <h3 className="mt-6 text-sm font-semibold text-stone-400">
         {m.settings_coach_categories_heading()}
       </h3>
-      <ul className="mt-2 space-y-2">
+      <ul className="mt-2 divide-y divide-stone-800">
         {TOGGLEABLE.map((category) => {
           const enabled = config?.enabledCategories.includes(category) ?? false;
           const details = CONSENT_CATEGORY_LABELS[category];
           return (
             <li key={category}>
-              <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-stone-900/60 p-3">
+              <label className="flex items-start gap-3 p-3">
                 <input
                   type="checkbox"
                   className="mt-1"

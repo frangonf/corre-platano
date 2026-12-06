@@ -189,7 +189,9 @@ describe("PlannerPage", () => {
     ).toBeInTheDocument();
     fireEvent.click(
       within(dayAgenda!).getByRole("button", {
-        name: new RegExp(m.planner_actual_title_recorded({ sport: "running" })),
+        name: m.planner_actual_open_label({
+          title: m.planner_actual_title_recorded({ sport: "running" }),
+        }),
       }),
     );
     expect(onSelectActivity).toHaveBeenLastCalledWith("fit:fictional:0");
@@ -207,7 +209,9 @@ describe("PlannerPage", () => {
       within(
         screen.getByRole("list", { name: m.planner_week_list_label() }),
       ).getByRole("button", {
-        name: new RegExp(m.planner_actual_title_recorded({ sport: "running" })),
+        name: m.planner_actual_open_label({
+          title: m.planner_actual_title_recorded({ sport: "running" }),
+        }),
       }),
     );
     expect(onSelectActivity).toHaveBeenCalledTimes(2);

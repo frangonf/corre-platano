@@ -238,9 +238,6 @@ describe("activity detail", () => {
       ),
     ).toBeVisible();
     expect(
-      screen.queryByText("GPS positions · 2,300 / 2,401"),
-    ).not.toBeInTheDocument();
-    expect(
       screen.getByText(m.activities_value_unavailable(), { selector: "span" }),
     ).toBeVisible();
   });
@@ -296,7 +293,11 @@ describe("activity detail", () => {
     const comparison = await screen.findByRole("img", {
       name: m.activities_lap_comparison_label(),
     });
-    expect(within(comparison).queryByText(/Lap 8/)).not.toBeInTheDocument();
+    expect(
+      within(comparison).queryByText(
+        new RegExp(m.activities_lap_number({ number: 8 })),
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it("loads the production chart projection alongside the activity detail", async () => {
@@ -341,17 +342,31 @@ describe("activity detail", () => {
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
     expect(
-      await screen.findByRole("heading", { name: "Metric charts" }),
-    ).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Pace chart" })).toBeVisible();
-    expect(
-      screen.getByRole("heading", { name: "Heart rate chart" }),
+      await screen.findByRole("heading", { name: m.chart_metrics_title() }),
     ).toBeVisible();
     expect(
-      screen.getByRole("heading", { name: "Elevation chart" }),
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({ name: m.chart_channel_pace() }),
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("heading", { name: "Cadence chart" }),
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({
+          name: m.chart_channel_heart_rate(),
+        }),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({
+          name: m.chart_channel_elevation(),
+        }),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({ name: m.chart_channel_cadence() }),
+      }),
     ).toBeVisible();
   });
 
@@ -469,11 +484,11 @@ describe("activity detail", () => {
     );
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
-    await screen.findByRole("button", { name: "Analyze selected segment" });
+    await screen.findByRole("button", { name: m.chart_analyze_button() });
     expect(metricsApi.activitySegmentMetrics).not.toHaveBeenCalled();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Analyze selected segment" }),
+      await screen.findByRole("button", { name: m.chart_analyze_button() }),
     );
 
     await waitFor(() => {
