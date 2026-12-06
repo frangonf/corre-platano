@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { MapPackManifest, MapsApi, TerrainPackManifest } from "@/lib/maps";
+import { m } from "@/paraglide/messages.js";
 
 import { MapPackManager } from "./MapPackManager";
 
@@ -86,26 +87,44 @@ describe("map pack manager", () => {
   it("presents bundled Galicia as the clean-install default without a removal action", async () => {
     renderManager(api(bundledManifest));
 
-    expect(await screen.findByText("Bundled Galicia map")).toBeVisible();
-    expect(screen.getByText(/included with this app/i)).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Replace Galicia map pack" }),
+      await screen.findByText(m.settings_map_bundled_title()),
     ).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: "Remove offline map" }),
+      screen.getByText(m.settings_map_bundled_description()),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: m.settings_map_install_replace_button(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: m.settings_map_remove_button() }),
     ).not.toBeInTheDocument();
   });
 
   it("presents the independent bundled CNIG terrain manifest", async () => {
     renderManager(api(bundledManifest, terrainManifest));
 
-    expect(await screen.findByText("Bundled Galicia 3D terrain")).toBeVisible();
+    expect(
+      await screen.findByText(m.settings_map_terrain_title()),
+    ).toBeVisible();
     expect(screen.getByText("112.9 MiB")).toBeVisible();
-    expect(screen.getByText("Zoom 0–12")).toBeVisible();
-    expect(screen.getByText(/PNG · terrarium/)).toBeVisible();
+    expect(
+      screen.getByText(m.settings_map_zoom_value({ min: 0, max: 12 })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.settings_map_terrain_format_value({
+          spec: 3,
+          type: "PNG",
+          encoding: "terrarium",
+        }),
+      ),
+    ).toBeVisible();
     expect(screen.getByText(/CNIG MDT25 WCS snapshot/)).toBeVisible();
 
-    fireEvent.click(screen.getByText("Map credits"));
+    fireEvent.click(screen.getByText(m.settings_map_credits_title()));
     expect(
       screen.getByRole("link", { name: bundledManifest.attribution }),
     ).toHaveAttribute("href", bundledManifest.rightsUrl);
@@ -114,19 +133,21 @@ describe("map pack manager", () => {
     ).toHaveAttribute("href", terrainManifest.rightsUrl);
   });
 
-  it("explains the curated local-transfer workflow when no pack is installed", async () => {
+  it("explains how to choose a map pack when none is installed", async () => {
     renderManager(api(null));
 
-    expect(await screen.findByText("No offline map installed")).toBeVisible();
     expect(
-      screen.getByText(/prepare the pinned Galicia pack on a workstation/i),
+      await screen.findByText(m.settings_map_missing_title()),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Add Galicia map pack" }),
+      screen.getByText(m.settings_map_missing_description()),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: m.settings_map_install_add_button() }),
     ).toBeVisible();
   });
 
-  it("selects and installs a validated pack then shows its complete manifest", async () => {
+  it("selects and installs a pack then shows its complete manifest", async () => {
     const maps = api(null);
     const pickPack = vi
       .fn()
@@ -134,7 +155,9 @@ describe("map pack manager", () => {
     renderManager(maps, pickPack);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Add Galicia map pack" }),
+      await screen.findByRole("button", {
+        name: m.settings_map_install_add_button(),
+      }),
     );
 
     await waitFor(() => {
@@ -144,12 +167,37 @@ describe("map pack manager", () => {
     });
     expect(await screen.findByText("Galicia offline map")).toBeVisible();
     expect(screen.getByText("114.7 MiB")).toBeVisible();
-    expect(screen.getByText("Zoom 0–14")).toBeVisible();
-    expect(screen.getByText(/−9.31, 41.80 to −6.73, 43.80/)).toBeVisible();
-    expect(screen.getByText("Data 20260811")).toBeVisible();
-    expect(screen.getByText("Style protomaps-light-es/v1")).toBeVisible();
-    expect(screen.getByText("Glyphs bundled-noto/v1")).toBeVisible();
-    expect(screen.getByText("Sprites text-only-no-sprites/v1")).toBeVisible();
+    expect(
+      screen.getByText(m.settings_map_zoom_value({ min: 0, max: 14 })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.settings_map_coverage_value({
+          west: "−9.31",
+          south: "41.80",
+          east: "−6.73",
+          north: "43.80",
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.settings_map_data_value({ version: "20260811" })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.settings_map_style_value({ version: "protomaps-light-es/v1" }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.settings_map_glyphs_value({ version: "bundled-noto/v1" }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.settings_map_sprites_value({ version: "text-only-no-sprites/v1" }),
+      ),
+    ).toBeVisible();
   });
 
   it("keeps the existing pack visible after a failed replacement", async () => {
@@ -163,12 +211,15 @@ describe("map pack manager", () => {
     renderManager(maps, pickPack);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Replace Galicia map pack" }),
+      await screen.findByRole("button", {
+        name: m.settings_map_install_replace_button(),
+      }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "checksum mismatch",
+      m.common_error_generic(),
     );
+    expect(screen.getByText(/checksum mismatch/)).toBeInTheDocument();
     expect(screen.getByText("Galicia offline map")).toBeVisible();
   });
 
@@ -181,14 +232,18 @@ describe("map pack manager", () => {
     renderManager(maps);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remove offline map" }),
+      await screen.findByRole("button", {
+        name: m.settings_map_remove_button(),
+      }),
     );
     expect(maps.removePack).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("button", { name: "Confirm remove offline map" }),
+      screen.getByRole("button", { name: m.settings_map_remove_confirm() }),
     );
 
     await waitFor(() => expect(maps.removePack).toHaveBeenCalledOnce());
-    expect(await screen.findByText("Bundled Galicia map")).toBeVisible();
+    expect(
+      await screen.findByText(m.settings_map_bundled_title()),
+    ).toBeVisible();
   });
 });

@@ -3,10 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { tauriCoach } from "@/lib/coach";
+import { m } from "@/paraglide/messages.js";
 
 import { CoachSettings } from "./CoachSettings";
 
-it("explains how older conversations and plans are shared after the privacy upgrade", () => {
+it("shows the shared data categories and the configured key status", async () => {
   const api = {
     ...tauriCoach,
     config: vi.fn().mockResolvedValue({
@@ -22,17 +23,14 @@ it("explains how older conversations and plans are shared after the privacy upgr
     </QueryClientProvider>,
   );
 
+  expect(await screen.findByText(m.settings_coach_model_note())).toBeVisible();
   expect(
-    screen.getByText(
-      /Older assistant messages remain visible.*omitted from new provider context/i,
-    ),
+    screen.getByText(m.coach_consent_activity_facts_description()),
   ).toBeVisible();
   expect(
-    screen.getByText(/Your own messages may still be shared/i),
+    screen.getByLabelText(m.coach_consent_activity_facts_label()),
   ).toBeVisible();
-  expect(
-    screen.getByText(
-      /Older plans with unknown origins stay in your calendar and are not shared/i,
-    ),
-  ).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    m.settings_coach_key_missing(),
+  );
 });

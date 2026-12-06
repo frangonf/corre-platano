@@ -8,6 +8,7 @@ import type {
   MapsApi,
   TerrainPackManifest,
 } from "@/lib/maps";
+import { m } from "@/paraglide/messages.js";
 
 const mapPackKey = ["map-pack"] as const;
 
@@ -59,44 +60,55 @@ export function MapPackManager({ api, pickPack }: MapPackManagerProps) {
         await install.mutateAsync(path);
       }
     } catch (error) {
-      setPickerError(error instanceof Error ? error.message : String(error));
+      setPickerError(String(error));
     } finally {
       setPicking(false);
     }
   }
 
   if (status.isPending) {
-    return <p role="status">Checking offline map…</p>;
+    return <p role="status">{m.settings_map_status_loading()}</p>;
   }
   if (status.isError) {
     return (
-      <p role="alert" className="text-sm text-amber-200">
-        Could not inspect the offline map: {String(status.error)}
-      </p>
+      <div role="alert" className="text-sm text-amber-200">
+        <p>{m.common_error_generic()}</p>
+        <details>
+          <summary>{m.common_technical_details()}</summary>
+          <pre className="whitespace-pre-wrap">{String(status.error)}</pre>
+        </details>
+      </div>
     );
   }
 
   const { pack, terrainPack } = status.data;
   const bundled = pack?.origin === "bundled";
   const credits = [pack, terrainPack].filter((entry) => entry !== null);
+  const failureDetail = pickerError
+    ? pickerError
+    : install.isError
+      ? String(install.error)
+      : remove.isError
+        ? String(remove.error)
+        : undefined;
   return (
     <section
-      aria-label="Offline map pack"
+      aria-label={m.settings_map_label()}
       className="rounded-3xl border border-white/10 bg-white/[0.035] p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold">
             {bundled
-              ? "Bundled Galicia map"
-              : (pack?.name ?? "No offline map installed")}
+              ? m.settings_map_bundled_title()
+              : (pack?.name ?? m.settings_map_missing_title())}
           </h3>
           <p className="mt-1 max-w-xl text-sm leading-6 text-stone-400">
             {bundled
-              ? "This validated Galicia map is included with this app and works without a network connection."
+              ? m.settings_map_bundled_description()
               : pack
-                ? "One validated regional override supplies labels and geographic context without a network connection."
-                : "Prepare the pinned Galicia pack on a workstation, transfer it to this device, then select it through the system document picker."}
+                ? m.settings_map_installed_description()
+                : m.settings_map_missing_description()}
           </p>
         </div>
         <Button
@@ -105,10 +117,10 @@ export function MapPackManager({ api, pickPack }: MapPackManagerProps) {
           onClick={() => void choosePack()}
         >
           {picking || install.isPending
-            ? "Validating map…"
+            ? m.settings_map_install_progress()
             : pack
-              ? "Replace Galicia map pack"
-              : "Add Galicia map pack"}
+              ? m.settings_map_install_replace_button()
+              : m.settings_map_install_add_button()}
         </Button>
       </div>
 
@@ -117,7 +129,7 @@ export function MapPackManager({ api, pickPack }: MapPackManagerProps) {
       {credits.length ? (
         <details className="mt-4 border-t border-white/10 pt-3 text-sm text-stone-300">
           <summary className="cursor-pointer font-semibold">
-            Map credits
+            {m.settings_map_credits_title()}
           </summary>
           <ul className="mt-2 space-y-2">
             {credits.map(({ id, rightsUrl, attribution }) => (
@@ -145,14 +157,16 @@ export function MapPackManager({ api, pickPack }: MapPackManagerProps) {
                 disabled={remove.isPending}
                 onClick={() => remove.mutate()}
               >
-                {remove.isPending ? "Removing…" : "Confirm remove offline map"}
+                {remove.isPending
+                  ? m.settings_map_remove_progress()
+                  : m.settings_map_remove_confirm()}
               </Button>
               <Button
                 variant="outline"
                 disabled={remove.isPending}
                 onClick={() => setConfirmingRemoval(false)}
               >
-                Keep map
+                {m.settings_map_remove_cancel()}
               </Button>
             </>
           ) : (
@@ -160,17 +174,20 @@ export function MapPackManager({ api, pickPack }: MapPackManagerProps) {
               variant="outline"
               onClick={() => setConfirmingRemoval(true)}
             >
-              Remove offline map
+              {m.settings_map_remove_button()}
             </Button>
           )}
         </div>
       ) : null}
 
-      {pickerError || install.isError || remove.isError ? (
-        <p role="alert" className="mt-3 text-sm text-amber-200">
-          Map pack unchanged:{" "}
-          {pickerError ?? String(install.error ?? remove.error)}
-        </p>
+      {failureDetail ? (
+        <div role="alert" className="mt-3 text-sm text-amber-200">
+          <p>{m.common_error_generic()}</p>
+          <details>
+            <summary>{m.common_technical_details()}</summary>
+            <pre className="whitespace-pre-wrap">{failureDetail}</pre>
+          </details>
+        </div>
       ) : null}
     </section>
   );
@@ -180,22 +197,43 @@ function PackManifest({ pack }: { pack: MapPackManifest }) {
   return (
     <div className="mt-4">
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <PackFact label="Storage">{formatBytes(pack.bytes)}</PackFact>
-        <PackFact label="Zoom">
-          Zoom {pack.minimumZoom}–{pack.maximumZoom}
+        <PackFact label={m.settings_map_fact_storage()}>
+          {m.settings_map_size_value({
+            value: (pack.bytes / (1024 * 1024)).toFixed(1),
+          })}
         </PackFact>
-        <PackFact label="Coverage">
-          {formatCoordinate(pack.bounds[0])}, {formatCoordinate(pack.bounds[1])}{" "}
-          to {formatCoordinate(pack.bounds[2])},{" "}
-          {formatCoordinate(pack.bounds[3])}
+        <PackFact label={m.settings_map_fact_zoom()}>
+          {m.settings_map_zoom_value({
+            min: pack.minimumZoom,
+            max: pack.maximumZoom,
+          })}
         </PackFact>
-        <PackFact label="Archive">
-          PMTiles {pack.pmtilesSpecVersion} · {pack.tileType.toUpperCase()}
+        <PackFact label={m.settings_map_fact_coverage()}>
+          {m.settings_map_coverage_value({
+            west: formatCoordinate(pack.bounds[0]),
+            south: formatCoordinate(pack.bounds[1]),
+            east: formatCoordinate(pack.bounds[2]),
+            north: formatCoordinate(pack.bounds[3]),
+          })}
         </PackFact>
-        <PackFact label="Data">Data {pack.sourceVersion}</PackFact>
-        <PackFact label="Style">Style {pack.styleVersion}</PackFact>
-        <PackFact label="Glyphs">Glyphs {pack.glyphsVersion}</PackFact>
-        <PackFact label="Sprites">Sprites {pack.spritesVersion}</PackFact>
+        <PackFact label={m.settings_map_fact_format()}>
+          {m.settings_map_format_value({
+            spec: pack.pmtilesSpecVersion,
+            type: pack.tileType.toUpperCase(),
+          })}
+        </PackFact>
+        <PackFact label={m.settings_map_fact_data()}>
+          {m.settings_map_data_value({ version: pack.sourceVersion })}
+        </PackFact>
+        <PackFact label={m.settings_map_fact_style()}>
+          {m.settings_map_style_value({ version: pack.styleVersion })}
+        </PackFact>
+        <PackFact label={m.settings_map_fact_glyphs()}>
+          {m.settings_map_glyphs_value({ version: pack.glyphsVersion })}
+        </PackFact>
+        <PackFact label={m.settings_map_fact_sprites()}>
+          {m.settings_map_sprites_value({ version: pack.spritesVersion })}
+        </PackFact>
       </dl>
     </div>
   );
@@ -204,21 +242,29 @@ function PackManifest({ pack }: { pack: MapPackManifest }) {
 function TerrainManifest({ terrain }: { terrain: TerrainPackManifest }) {
   return (
     <div className="mt-5 border-t border-white/10 pt-4">
-      <h4 className="font-semibold">Bundled Galicia 3D terrain</h4>
-      <p className="mt-1 text-sm leading-6 text-stone-400">
-        Official terrain is stored separately from the basemap and from recorded
-        FIT altitude.
-      </p>
+      <h4 className="font-semibold">{m.settings_map_terrain_title()}</h4>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-        <PackFact label="Storage">{formatBytes(terrain.bytes)}</PackFact>
-        <PackFact label="Zoom">
-          Zoom {terrain.minimumZoom}–{terrain.maximumZoom}
+        <PackFact label={m.settings_map_fact_storage()}>
+          {m.settings_map_size_value({
+            value: (terrain.bytes / (1024 * 1024)).toFixed(1),
+          })}
         </PackFact>
-        <PackFact label="Archive">
-          PMTiles {terrain.pmtilesSpecVersion} ·{" "}
-          {terrain.tileType.toUpperCase()} · {terrain.encoding}
+        <PackFact label={m.settings_map_fact_zoom()}>
+          {m.settings_map_zoom_value({
+            min: terrain.minimumZoom,
+            max: terrain.maximumZoom,
+          })}
         </PackFact>
-        <PackFact label="Source">{terrain.sourceVersion}</PackFact>
+        <PackFact label={m.settings_map_fact_format()}>
+          {m.settings_map_terrain_format_value({
+            spec: terrain.pmtilesSpecVersion,
+            type: terrain.tileType.toUpperCase(),
+            encoding: terrain.encoding,
+          })}
+        </PackFact>
+        <PackFact label={m.settings_map_fact_source()}>
+          {terrain.sourceVersion}
+        </PackFact>
       </dl>
     </div>
   );
@@ -237,10 +283,6 @@ function PackFact({
       <dd className="break-words text-stone-200">{children}</dd>
     </div>
   );
-}
-
-function formatBytes(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
 function formatCoordinate(value: number): string {
