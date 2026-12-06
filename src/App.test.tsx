@@ -15,6 +15,7 @@ import type { MetricsApi } from "@/lib/tauri-metrics";
 import type { TrackingApi } from "@/lib/tracking";
 
 import { m } from "@/paraglide/messages.js";
+import { formatLocalDateWithYear } from "@/lib/date";
 
 import App from "./App";
 
@@ -319,7 +320,9 @@ describe("application shell", () => {
     fireEvent.click(
       await screen.findByRole("link", { name: m.layout_nav_activities() }),
     );
-    expect(await screen.findByText("2024-04-12")).toBeVisible();
+    expect(
+      await screen.findByText(formatLocalDateWithYear("2024-04-12")),
+    ).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Walking" }));
 
     await waitFor(() => {
@@ -328,7 +331,9 @@ describe("application shell", () => {
     expect(
       await screen.findByText(m.activities_empty_filtered_title()),
     ).toBeVisible();
-    expect(screen.queryByText("2024-04-12")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(formatLocalDateWithYear("2024-04-12")),
+    ).not.toBeInTheDocument();
   });
 
   it("opens an activity detail as a typed deep link and returns to the library", async () => {
