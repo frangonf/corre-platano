@@ -18,6 +18,7 @@ import {
   chartRangeFromSearch,
 } from "@/features/activities/activity-view";
 import { WorkspaceBackLink } from "@/features/layout/WorkspaceLayout";
+import { m } from "@/paraglide/messages.js";
 
 export function ActivityDetailScreen() {
   const { library, maps, metrics } = useRouteContext({
@@ -94,7 +95,9 @@ export function ActivityDetailScreen() {
 
   return (
     <section className="flex flex-1 flex-col justify-center py-16 sm:py-24">
-      <WorkspaceBackLink to="/activities">Back to activities</WorkspaceBackLink>
+      <WorkspaceBackLink to="/activities">
+        {m.activities_back_link()}
+      </WorkspaceBackLink>
       <div className="mt-6">
         <ActivityDetailPage
           api={library}
