@@ -11,8 +11,73 @@
   "common_time_unavailable": "Time unavailable",
 
   "layout_app_name": "CorrePlatano",
+  "layout_badge_local_first": "Local-first",
+  "layout_error_home_link": "Back to home",
+  "layout_import_started": "Shared FIT import started.",
+  "layout_nav_activities": "Activities",
+  "layout_nav_coach": "Coach",
+  "layout_nav_coach_streaming": "Coach, response in progress",
+  "layout_nav_open_tooltip": "Open {page}",
+  "layout_nav_plan": "Plan",
+  "layout_nav_region_label": "Primary",
+  "layout_nav_settings": "Settings",
+  "layout_nav_today": "Today",
 
+  "today_daily_load_chart_label": "Daily load over the last {count} days",
+  "today_day_kind_current": "Today: {kind}",
+  "today_day_kind_full": "Full",
+  "today_day_kind_known_partial": "Partial",
+  "today_day_kind_no_entry": "No entry",
+  "today_days_tracked": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 day tracked",
+        "countPlural=other": "{count} days tracked"
+      }
+    }
+  ],
+  "today_empty_activities_link": "Open activities",
+  "today_empty_hint": "Import a FIT file and set your heart-rate profile to see your fitness trend.",
+  "today_empty_profile_link": "Set up your profile",
+  "today_empty_title": "No load history yet",
+  "today_load_definition": "Discrete 1/N recurrence (CTL 42 d, ATL 7 d). Empty days decay the recorded-load model without asserting rest.",
+  "today_load_error": "Could not load your trends",
+  "today_load_method_group_label": "Load method",
+  "today_load_method_hr_reserve_trimp": "HR-based load (TRIMP)",
+  "today_load_method_session_rpe": "Session RPE",
+  "today_page_loading": "Loading today…",
   "today_page_title": "Today",
+  "today_partial_history": "Partial history",
+  "today_plan_any_time": "Any time",
+  "today_plan_duration_min": "{minutes} min",
+  "today_profile_link": "Athlete profile and starting fitness",
+  "today_recent_activity_count": [
+    {
+      "declarations": ["input count", "local countPlural = count :plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 activity",
+        "countPlural=other": "{count} activities"
+      }
+    }
+  ],
+  "today_recent_empty": "No recorded activities in this period.",
+  "today_recent_error": "Recent activity stats unavailable",
+  "today_recent_period": "{start}–{end}, including today",
+  "today_recent_title": "Last 7 days",
+  "today_sport_distance": "Distance",
+  "today_sport_duration": "Duration",
+  "today_sport_missing_distance": "{count} missing distance",
+  "today_sport_missing_duration": "{count} missing duration",
+  "today_trend_atl": "ATL · Fatigue",
+  "today_trend_ctl": "CTL · Fitness",
+  "today_trend_tsb": "TSB · Form",
+  "today_trend_unavailable": "Not enough days for a trend yet.",
+  "today_training_load_title": "Training load · Last 7 days",
+  "today_unit_au": "AU",
+  "today_upcoming_title": "Coming up",
 
   "activities_page_title": "Activities",
   "activities_back_link": "Back to activities",
