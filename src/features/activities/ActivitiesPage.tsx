@@ -104,7 +104,11 @@ export function ActivitiesPage({
       <section>
         <h1>{m.activities_page_title()}</h1>
         <h2>{m.activities_list_load_error()}</h2>
-        <p>{String(activities.error)}</p>
+        <p>{m.common_error_generic()}</p>
+        <details>
+          <summary>{m.common_technical_details()}</summary>
+          <pre>{String(activities.error)}</pre>
+        </details>
         <Button onClick={() => void activities.refetch()}>
           {m.common_retry()}
         </Button>
@@ -235,9 +239,6 @@ function DuplicateReview({
       <h3 className="font-bold text-amber-200">
         {m.activities_duplicate_title()}
       </h3>
-      <p className="mt-1 text-sm text-stone-300">
-        {m.activities_duplicate_hint()}
-      </p>
       {pending.map((candidate) => (
         <div key={candidate.id} className="mt-3 flex flex-wrap gap-2">
           <Button

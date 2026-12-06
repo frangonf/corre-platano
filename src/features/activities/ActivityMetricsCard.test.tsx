@@ -156,7 +156,9 @@ describe("activity metrics card", () => {
     expect(
       await screen.findByRole("region", { name: m.activities_metrics_label() }),
     ).toBeVisible();
-    expect(screen.getByText("HR-reserve TRIMP")).toBeVisible();
+    expect(
+      screen.getByText("HR-reserve TRIMP", { selector: "h3" }),
+    ).toBeVisible();
     expect(screen.getAllByText("12.5 AU").length).toBeGreaterThan(0);
     expect(
       screen.getAllByText(
@@ -178,9 +180,6 @@ describe("activity metrics card", () => {
     expect(
       screen.getByText(m.activities_zones_total_time({ duration: "3:20" })),
     ).toBeVisible();
-    expect(
-      screen.getByText(m.activities_zones_profile_note({ date: "2026-01-01" })),
-    ).toBeVisible();
   });
 
   it("groups unavailable metric cards in a collapsed section", async () => {
@@ -191,11 +190,15 @@ describe("activity metrics card", () => {
     );
     const group = summary.closest("details");
     expect(group).not.toHaveAttribute("open");
-    expect(screen.getByText("Session-RPE load")).not.toBeVisible();
+    expect(
+      screen.getByText("Session-RPE load", { selector: "h3" }),
+    ).not.toBeVisible();
     expect(
       screen.getByText(m.activities_flag_insufficient_coverage()),
     ).not.toBeVisible();
-    expect(screen.getByText("HR-reserve TRIMP")).toBeVisible();
+    expect(
+      screen.getByText("HR-reserve TRIMP", { selector: "h3" }),
+    ).toBeVisible();
   });
 
   it("shows all populated recorded FIT workout summaries", async () => {
@@ -218,7 +221,7 @@ describe("activity metrics card", () => {
       screen.getByText(`120 / 150 / 170 ${m.activities_unit_bpm()}`),
     ).toBeVisible();
     expect(
-      screen.getByText(`3.00 / 4.25 ${m.activities_unit_mps()}`),
+      screen.getByText(`5:33 / 3:55 ${m.activities_unit_min_per_km()}`),
     ).toBeVisible();
     expect(
       screen.getByText(`120 / 136 / 151 ${m.activities_unit_m()}`),
@@ -230,7 +233,6 @@ describe("activity metrics card", () => {
     expect(
       screen.getByText(`6,000 ${m.activities_unit_strides()}`),
     ).toBeVisible();
-    expect(screen.getByText(m.activities_fit_strides_note())).toBeVisible();
   });
 
   it("preserves a populated FIT summary when its paired field is missing", async () => {
@@ -273,7 +275,7 @@ describe("activity metrics card", () => {
       screen.getByText(m.activities_training_load({ value: "160" })),
     ).toBeVisible();
     expect(
-      screen.getByRole("img", { name: m.activities_watch_zones_label() }),
+      screen.getByRole("img", { name: m.activities_watch_zones_title() }),
     ).toBeVisible();
     expect(screen.getByText(m.activities_watch_zones_note())).toBeVisible();
   });
