@@ -1,5 +1,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 
+import { m } from "@/paraglide/messages.js";
+
 export type CoachProviderId = "opencode-go";
 
 /** Must match `COACH_MAX_USER_MESSAGE_CHARS` in the Rust coach contract. */
@@ -17,29 +19,24 @@ export const CONSENT_CATEGORY_LABELS: Record<
   { label: string; description: string }
 > = {
   activityFacts: {
-    label: "Activity facts",
-    description:
-      "Stable activity IDs, dates, sports, recorded summaries, laps, and source identity.",
+    label: m.coach_consent_activity_facts_label(),
+    description: m.coach_consent_activity_facts_description(),
   },
   deterministicMetrics: {
-    label: "Deterministic metrics",
-    description:
-      "Locally calculated values, units, quality, coverage, and method versions.",
+    label: m.coach_consent_deterministic_metrics_label(),
+    description: m.coach_consent_deterministic_metrics_description(),
   },
   goalsAndSchedule: {
-    label: "Goals and schedule",
-    description:
-      "Goal definitions and progress plus structured plan fields, statuses, and links.",
+    label: m.coach_consent_goals_and_schedule_label(),
+    description: m.coach_consent_goals_and_schedule_description(),
   },
   planningContext: {
-    label: "Planning context",
-    description:
-      "Your availability, key dates, preferences, and constraints for reviewed proposals.",
+    label: m.coach_consent_planning_context_label(),
+    description: m.coach_consent_planning_context_description(),
   },
   notes: {
-    label: "Notes",
-    description:
-      "Activity, journal, and plan note text. Off by default; enabling it shares note content.",
+    label: m.coach_consent_notes_label(),
+    description: m.coach_consent_notes_description(),
   },
 };
 
@@ -292,9 +289,7 @@ export type CoachApi = {
 };
 
 function installedOnly<T>(): Promise<T> {
-  return Promise.reject(
-    new Error("The coach is available in the installed application."),
-  );
+  return Promise.reject(new Error(m.coach_error_desktop_only()));
 }
 
 const noop = () => installedOnly<never>();
@@ -358,6 +353,7 @@ export function createRequestId(): string {
 
 export function conversationTitle(conversation: CoachConversation): string {
   return (
-    conversation.title?.trim() || `Conversation ${conversation.id.slice(0, 6)}`
+    conversation.title?.trim() ||
+    m.coach_conversation_title_default({ id: conversation.id.slice(0, 6) })
   );
 }
