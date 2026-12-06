@@ -98,17 +98,6 @@ object BundledMap {
 }
 `;
 
-export const ANDROID_KEYRING_BRIDGE = `package io.crates.keyring
-
-import android.content.Context
-
-class Keyring {
-  companion object {
-    external fun initializeNdkContext(context: Context)
-  }
-}
-`;
-
 export const ANDROID_BACKUP_RULES = `<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
@@ -214,17 +203,30 @@ export function addAndroidBackEventBridge(activity: string): string {
 
 export function addAndroidNativeInitialization(activity: string): string {
   const beforeTauri = "BundledMap.prepare(applicationContext)";
-  const afterTauri = [
-    "io.crates.keyring.Keyring.initializeNdkContext(applicationContext)",
-    "NativePlatform.initialize(applicationContext)",
-  ];
+  const afterTauri = ["NativePlatform.initialize(applicationContext)"];
   const initialization = [beforeTauri, ...afterTauri];
-  if (initialization.every((line) => activity.includes(line))) return activity;
+  // Since tao 0.38, `super.onCreate(...)` (TauriActivity -> WryActivity -> tao
+  // `ndk_glue::onCreate`) already calls `ndk_context::initialize_android_context`
+  // with the application context, and `ndk-context` 0.1.1 asserts
+  // `previous.is_none()` on a second initialization. The keyring store reads the
+  // context through `ndk_context::android_context()` when it is used, so the
+  // `io.crates.keyring.Keyring.initializeNdkContext` bridge must not be called.
+  // Strip it from activities configured before that change.
+  const superseded = [
+    "io.crates.keyring.Keyring.initializeNdkContext(applicationContext)",
+  ];
+  const withoutLines = (source: string, lines: string[]) =>
+    source
+      .split("\n")
+      .filter((line) => !lines.includes(line.trim()))
+      .join("\n");
 
-  const unconfigured = activity
-    .split("\n")
-    .filter((line) => !initialization.includes(line.trim()))
-    .join("\n");
+  const migrated = superseded.some((line) => activity.includes(line))
+    ? withoutLines(activity, superseded)
+    : activity;
+  if (initialization.every((line) => migrated.includes(line))) return migrated;
+
+  const unconfigured = withoutLines(migrated, initialization);
   const superCall = /^(\s*)super\.onCreate\(savedInstanceState\)$/m;
   if (!superCall.test(unconfigured)) {
     throw new Error(
@@ -515,17 +517,13 @@ export function configureGeneratedAndroidProject(
     writeFileSync(nativePlatformPath, ANDROID_NATIVE_PLATFORM_BRIDGE);
   }
 
-  const bridgePath = resolve(
-    projectRoot,
-    "src-tauri/gen/android/app/src/main/java/io/crates/keyring/Keyring.kt",
+  rmSync(
+    resolve(
+      projectRoot,
+      "src-tauri/gen/android/app/src/main/java/io/crates/keyring/Keyring.kt",
+    ),
+    { force: true },
   );
-  mkdirSync(dirname(bridgePath), { recursive: true });
-  if (
-    !existsSync(bridgePath) ||
-    readFileSync(bridgePath, "utf8") !== ANDROID_KEYRING_BRIDGE
-  ) {
-    writeFileSync(bridgePath, ANDROID_KEYRING_BRIDGE);
-  }
 
   if (!rustlsPlatformVerifierVersion) {
     throw new Error(

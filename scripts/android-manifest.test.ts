@@ -14,7 +14,6 @@ import test from "node:test";
 import {
   ANDROID_BACKUP_RULES,
   ANDROID_BUNDLED_MAP_BRIDGE,
-  ANDROID_KEYRING_BRIDGE,
   ANDROID_MODERN_SPLASH_THEME,
   ANDROID_NATIVE_PLATFORM_BRIDGE,
   ANDROID_SPLASH_COLOR,
@@ -77,7 +76,7 @@ await test("normalizes an existing activity soft input mode instead of duplicati
   assert.equal(hardenAndroidManifest(configured), configured);
 });
 
-await test("extracts the bundled map before Tauri and initializes native contexts after it", () => {
+await test("extracts the bundled map before Tauri and initializes the native platform after it", () => {
   const activity = `class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -89,8 +88,12 @@ await test("extracts the bundled map before Tauri and initializes native context
 
   assert.match(
     initialized,
-    /BundledMap\.prepare\(applicationContext\)\n {4}super\.onCreate\(savedInstanceState\)\n {4}io\.crates\.keyring\.Keyring\.initializeNdkContext\(applicationContext\)\n {4}NativePlatform\.initialize\(applicationContext\)/,
+    /BundledMap\.prepare\(applicationContext\)\n {4}super\.onCreate\(savedInstanceState\)\n {4}NativePlatform\.initialize\(applicationContext\)/,
   );
+  // tao >= 0.38 initializes `ndk_context` inside `super.onCreate(...)`; a second
+  // `initialize_android_context` asserts in `ndk-context` 0.1.1.
+  assert.doesNotMatch(initialized, /initializeNdkContext|io\.crates\.keyring/);
+  assert.equal(addAndroidNativeInitialization(initialized), initialized);
 });
 
 await test("offers Android back to the SPA before leaving the app", () => {
@@ -140,15 +143,38 @@ await test("sizes the WebView above the Android software keyboard", () => {
   assert.equal(configured.match(/override fun onWebViewCreate/g)?.length, 1);
 });
 
-await test("completes partially configured Android native initialization without duplicates", () => {
+await test("completes partially configured Android native initialization and drops the obsolete keyring ndk-context call", () => {
   const activity = `super.onCreate(savedInstanceState)
     io.crates.keyring.Keyring.initializeNdkContext(applicationContext)
 `;
 
   const initialized = addAndroidNativeInitialization(activity);
 
-  assert.equal(initialized.match(/Keyring\.initializeNdkContext/g)?.length, 1);
+  assert.doesNotMatch(initialized, /initializeNdkContext/);
   assert.equal(initialized.match(/NativePlatform\.initialize/g)?.length, 1);
+  assert.equal(initialized.match(/super\.onCreate/g)?.length, 1);
+});
+
+await test("removes the obsolete keyring ndk-context call without moving the other native initialization", () => {
+  const configured = [
+    "    BundledMap.prepare(applicationContext)",
+    "    super.onCreate(savedInstanceState)",
+    "    // corre-platano:soft-input",
+    "    window.setSoftInputMode(0)",
+    "    io.crates.keyring.Keyring.initializeNdkContext(applicationContext)",
+    "    NativePlatform.initialize(applicationContext)",
+  ].join("\n");
+
+  const migrated = addAndroidNativeInitialization(configured);
+
+  assert.equal(
+    migrated,
+    configured.replace(
+      /^.*io\.crates\.keyring\.Keyring\.initializeNdkContext.*\n/m,
+      "",
+    ),
+  );
+  assert.equal(addAndroidNativeInitialization(migrated), migrated);
 });
 
 await test("declares an atomic checksum-validated bundled map extraction", () => {
@@ -172,14 +198,6 @@ await test("declares an atomic checksum-validated bundled map extraction", () =>
     /170abb2cc7428673f3645698e7876e69160dd3548079dea974e1aff491b67fc6/,
   );
   assert.match(ANDROID_BUNDLED_MAP_BRIDGE, /bundled-terrain\.pmtiles/);
-});
-
-await test("declares the keyring JNI bridge expected by the Android credential store", () => {
-  assert.match(ANDROID_KEYRING_BRIDGE, /package io\.crates\.keyring/);
-  assert.match(
-    ANDROID_KEYRING_BRIDGE,
-    /external fun initializeNdkContext\(context: Context\)/,
-  );
 });
 
 await test("declares the app JNI bridge for Android TLS initialization", () => {
@@ -283,6 +301,10 @@ await test("configures the generated Android project with native bridges", (cont
     root,
     "src-tauri/gen/android/app/libs/rustls-platform-verifier.aar",
   );
+  const legacyKeyringBridgePath = join(
+    sourceRoot,
+    "java/io/crates/keyring/Keyring.kt",
+  );
   const activityPath = join(
     sourceRoot,
     "java/com/frangonf/correplatano/MainActivity.kt",
@@ -294,6 +316,7 @@ await test("configures the generated Android project with native bridges", (cont
   mkdirSync(dirname(activityPath), { recursive: true });
   mkdirSync(dirname(iconPath), { recursive: true });
   mkdirSync(dirname(legacyVerifierAarPath), { recursive: true });
+  mkdirSync(dirname(legacyKeyringBridgePath), { recursive: true });
   writeFileSync(
     manifestPath,
     "<manifest><application></application></manifest>",
@@ -308,6 +331,7 @@ await test("configures the generated Android project with native bridges", (cont
   );
   writeFileSync(proguardPath, "# base proguard\n");
   writeFileSync(legacyVerifierAarPath, "stale legacy verifier component");
+  writeFileSync(legacyKeyringBridgePath, "stale keyring ndk-context bridge");
   writeFileSync(
     activityPath,
     `class MainActivity : TauriActivity() {
@@ -321,22 +345,18 @@ await test("configures the generated Android project with native bridges", (cont
 
   assert.equal(configureGeneratedAndroidProject(root, "0.2.0"), true);
 
-  assert.match(
-    readFileSync(activityPath, "utf8"),
-    /Keyring\.initializeNdkContext\(applicationContext\)/,
+  const configuredActivity = readFileSync(activityPath, "utf8");
+  assert.doesNotMatch(configuredActivity, /initializeNdkContext/);
+  // The keyboard handling sits between `super.onCreate` and the native init.
+  assert.ok(
+    configuredActivity.indexOf("super.onCreate(savedInstanceState)") <
+      configuredActivity.indexOf(
+        "NativePlatform.initialize(applicationContext)",
+      ),
   );
-  assert.match(
-    readFileSync(activityPath, "utf8"),
-    /corre-platano:android-back/,
-  );
-  assert.match(
-    readFileSync(activityPath, "utf8"),
-    /corre-platano:keyboard-insets/,
-  );
-  assert.equal(
-    readFileSync(join(sourceRoot, "java/io/crates/keyring/Keyring.kt"), "utf8"),
-    ANDROID_KEYRING_BRIDGE,
-  );
+  assert.match(configuredActivity, /corre-platano:android-back/);
+  assert.match(configuredActivity, /corre-platano:keyboard-insets/);
+  assert.equal(existsSync(legacyKeyringBridgePath), false);
   assert.equal(
     readFileSync(
       join(sourceRoot, "java/com/frangonf/correplatano/NativePlatform.kt"),
