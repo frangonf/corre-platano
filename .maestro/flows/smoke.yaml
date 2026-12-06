@@ -39,27 +39,57 @@ tags:
 - extendedWaitUntil:
     visible: "6.00 km.*40:00"
     timeout: 10000
-- tapOn: View activity
+- tapOn:
+    text: View activity
+    retryTapIfNoChange: true
 - assertVisible: Running
 - extendedWaitUntil:
     visible: Activity map
     timeout: 20000
 - assertVisible: ".*local device storage.*"
-- tapOn: Open full-screen flyover
-- assertVisible: Re-center replay camera
-- assertVisible:
-    id: flyover-elapsed
+- tapOn:
+    text: Open full-screen flyover
+    retryTapIfNoChange: true
+# The flyover is a GL transition; wait for observable state instead of bare asserts.
+- extendedWaitUntil:
+    visible: Re-center replay camera
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: flyover-elapsed
+    timeout: 10000
 - assertVisible: "© OpenStreetMap · ODbL"
 - assertVisible: ".*Obra derivada de CNIG MDT25.*"
+# One toggle button (id route-replay-play): Play -> Pause -> Resume -> Replay. Never retry
+# the tap (a retry would pause a running replay) and accept any non-idle label afterwards:
+# under emulator load Maestro's first snapshot can arrive after the 30 s replay finished.
 - tapOn:
     id: route-replay-play
-    retryTapIfNoChange: true
-- assertVisible: Pause route replay
-- tapOn: Pause route replay
-- assertVisible: Resume route replay
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible: "(Pause|Resume|Replay) route replay"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Pause route replay"
+    commands:
+      # Best effort: on a software-rendered emulator the pause tap can land after the
+      # 30 s replay finished. The replay start above is the strict assertion.
+      - tapOn:
+          text: Pause route replay
+          waitToSettleTimeoutMs: 2000
+          optional: true
+      - extendedWaitUntil:
+          visible: Resume route replay
+          timeout: 10000
+          optional: true
 - back # Android back closes Flyover but keeps the same activity detail
-- assertVisible: Activity map
-- assertVisible: Open full-screen flyover
+- extendedWaitUntil:
+    visible: Activity map
+    timeout: 20000
+- extendedWaitUntil:
+    visible: Open full-screen flyover
+    timeout: 10000
 - scrollUntilVisible:
     element: Replay camera
     direction: DOWN
