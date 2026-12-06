@@ -4,9 +4,15 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+
+export const RUSTLS_PLATFORM_VERIFIER_MAVEN_URL =
+  "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/";
+export const RUSTLS_PLATFORM_VERIFIER_PROGUARD_RULE =
+  "-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }";
 
 export const ANDROID_NATIVE_PLATFORM_BRIDGE = `package com.frangonf.correplatano
 
@@ -332,36 +338,58 @@ export function addAndroidKeyboardHandling(activity: string): string {
   return configured;
 }
 
-export function resolveRustlsPlatformVerifierAar(metadataJson: string): string {
+export function resolveRustlsPlatformVerifierVersion(
+  metadataJson: string,
+): string {
   const metadata = JSON.parse(metadataJson) as {
     packages?: Array<{
       name?: string;
       version?: string;
-      manifest_path?: string;
     }>;
   };
   const androidPackage = metadata.packages?.find(
     ({ name }) => name === "rustls-platform-verifier-android",
   );
-  if (!androidPackage?.version || !androidPackage.manifest_path) {
+  if (!androidPackage?.version) {
     throw new Error(
       "Cargo metadata has no rustls-platform-verifier-android package.",
     );
   }
 
-  const version = androidPackage.version;
-  return join(
-    dirname(androidPackage.manifest_path),
-    "maven/rustls/rustls-platform-verifier",
-    version,
-    `rustls-platform-verifier-${version}.aar`,
-  );
+  return androidPackage.version;
 }
 
-export function addRustlsPlatformVerifierDependency(build: string): string {
-  const dependency =
-    'implementation(files("libs/rustls-platform-verifier.aar"))';
+export function addRustlsPlatformVerifierRepository(build: string): string {
+  if (build.includes(RUSTLS_PLATFORM_VERIFIER_MAVEN_URL)) return build;
+  const allProjectsRepositories =
+    /(^allprojects\s*\{\s*\n\s*repositories\s*\{)/m;
+  if (!allProjectsRepositories.test(build)) {
+    throw new Error(
+      "Generated Android root build has no allprojects repositories block.",
+    );
+  }
+  const repository = [
+    "        maven {",
+    `            url = uri("${RUSTLS_PLATFORM_VERIFIER_MAVEN_URL}")`,
+    "            content {",
+    '                includeGroup("org.rustls")',
+    "            }",
+    "        }",
+  ].join("\n");
+  return build.replace(allProjectsRepositories, `$1\n${repository}`);
+}
+
+export function addRustlsPlatformVerifierDependency(
+  build: string,
+  version: string,
+): string {
+  const dependency = `implementation("org.rustls:rustls-platform-verifier:${version}")`;
   if (build.includes(dependency)) return build;
+  const existing =
+    /^\s*implementation\((?:files\("libs\/rustls-platform-verifier\.aar"\)|"org\.rustls:rustls-platform-verifier:[^"]+")\)\s*$/m;
+  if (existing.test(build)) {
+    return build.replace(existing, `    ${dependency}`);
+  }
   if (!/^dependencies \{$/m.test(build)) {
     throw new Error("Generated Android app build has no dependencies block.");
   }
@@ -369,6 +397,17 @@ export function addRustlsPlatformVerifierDependency(build: string): string {
     /^dependencies \{$/m,
     `dependencies {\n    ${dependency}`,
   );
+}
+
+export function addRustlsPlatformVerifierProguardRule(
+  proguard: string,
+): string {
+  if (proguard.includes(RUSTLS_PLATFORM_VERIFIER_PROGUARD_RULE)) {
+    return proguard;
+  }
+  const separator =
+    proguard.length === 0 || proguard.endsWith("\n") ? "" : "\n";
+  return `${proguard}${separator}${RUSTLS_PLATFORM_VERIFIER_PROGUARD_RULE}\n`;
 }
 
 export function addPmtilesNoCompress(build: string): string {
@@ -425,7 +464,7 @@ export function hardenAndroidManifest(manifest: string): string {
 
 export function configureGeneratedAndroidProject(
   projectRoot = process.cwd(),
-  rustlsPlatformVerifierAar?: string,
+  rustlsPlatformVerifierVersion?: string,
 ): boolean {
   const manifestPath = resolve(
     projectRoot,
@@ -488,11 +527,27 @@ export function configureGeneratedAndroidProject(
     writeFileSync(bridgePath, ANDROID_KEYRING_BRIDGE);
   }
 
-  if (!rustlsPlatformVerifierAar || !existsSync(rustlsPlatformVerifierAar)) {
+  if (!rustlsPlatformVerifierVersion) {
     throw new Error(
-      "The rustls platform verifier Android component could not be resolved.",
+      "The rustls platform verifier Android version could not be resolved.",
     );
   }
+  const rootBuildPath = resolve(
+    projectRoot,
+    "src-tauri/gen/android/build.gradle.kts",
+  );
+  if (!existsSync(rootBuildPath)) {
+    throw new Error(
+      `Generated Android root build is missing at ${rootBuildPath}.`,
+    );
+  }
+  const originalRootBuild = readFileSync(rootBuildPath, "utf8");
+  const configuredRootBuild =
+    addRustlsPlatformVerifierRepository(originalRootBuild);
+  if (configuredRootBuild !== originalRootBuild) {
+    writeFileSync(rootBuildPath, configuredRootBuild);
+  }
+
   const buildPath = resolve(
     projectRoot,
     "src-tauri/gen/android/app/build.gradle.kts",
@@ -502,23 +557,31 @@ export function configureGeneratedAndroidProject(
   }
   const originalBuild = readFileSync(buildPath, "utf8");
   const configuredBuild = addPmtilesNoCompress(
-    addRustlsPlatformVerifierDependency(originalBuild),
+    addRustlsPlatformVerifierDependency(
+      originalBuild,
+      rustlsPlatformVerifierVersion,
+    ),
   );
   if (configuredBuild !== originalBuild)
     writeFileSync(buildPath, configuredBuild);
 
-  const verifierDestination = resolve(
+  const legacyVerifierDestination = resolve(
     projectRoot,
     "src-tauri/gen/android/app/libs/rustls-platform-verifier.aar",
   );
-  mkdirSync(dirname(verifierDestination), { recursive: true });
-  if (
-    !existsSync(verifierDestination) ||
-    !readFileSync(verifierDestination).equals(
-      readFileSync(rustlsPlatformVerifierAar),
-    )
-  ) {
-    copyFileSync(rustlsPlatformVerifierAar, verifierDestination);
+  rmSync(legacyVerifierDestination, { force: true });
+
+  const proguardPath = resolve(
+    projectRoot,
+    "src-tauri/gen/android/app/proguard-rules.pro",
+  );
+  const originalProguard = existsSync(proguardPath)
+    ? readFileSync(proguardPath, "utf8")
+    : "";
+  const configuredProguard =
+    addRustlsPlatformVerifierProguardRule(originalProguard);
+  if (!existsSync(proguardPath) || configuredProguard !== originalProguard) {
+    writeFileSync(proguardPath, configuredProguard);
   }
 
   const rulesPath = resolve(

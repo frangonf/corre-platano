@@ -6,7 +6,7 @@ This document explains how CorrePlatano manages Android tooling, why virtual and
 
 Android Studio is not required on Linux or macOS. `mise` installs Google's Android command-line tools (`android-sdk`) into its managed data directory and `scripts/run-android.ts` exports `ANDROID_HOME`/`ANDROID_SDK_ROOT` and NDK paths for every task. Running Android commands through `mise` prevents shell dotfiles from drifting onto an unpinned SDK.
 
-The generated `src-tauri/gen/android` directory stays untracked in Git and is regenerated from Tauri configuration via `mise run android:init`. Every repository Android command reapplies the tracked project configurator (`scripts/android-manifest.ts` and tooling helpers) to keep backup hardening, `android-native-keyring-store`, and `rustls-platform-verifier` (copied from the exact Cargo-locked package) consistent.
+The generated `src-tauri/gen/android` directory stays untracked in Git and is regenerated from Tauri configuration via `mise run android:init`. Every repository Android command reapplies the tracked project configurator (`scripts/android-manifest.ts` and tooling helpers) to keep backup hardening, `android-native-keyring-store`, and `rustls-platform-verifier` (pinned to the exact Cargo-locked version via the scoped `org.rustls` Maven repository) consistent.
 
 Standalone Android builds default to `aarch64` (ARM64) so day-to-day physical-phone checks do not compile four Rust target graphs; multi-ABI builds wait until distribution work requires them.
 
