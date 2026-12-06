@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Button } from "@/components/ui/button";
 import type { CoachProposal, CoachProposalChange } from "@/lib/coach";
 import { m } from "@/paraglide/messages.js";
@@ -5,7 +7,7 @@ import { m } from "@/paraglide/messages.js";
 type ProposalCardProps = {
   proposal: CoachProposal;
   busy?: boolean | undefined;
-  error?: string | undefined;
+  error?: ReactNode | undefined;
   onAccept?: (() => void) | undefined;
   onReject?: (() => void) | undefined;
   onUndo?: (() => void) | undefined;
@@ -60,8 +62,10 @@ function changeSummary(change: CoachProposalChange): string {
   }
 }
 
-const STATUS_LABELS: Record<CoachProposal["status"], () => string> = {
-  pending: m.coach_proposal_status_pending,
+const STATUS_LABELS: Record<
+  Exclude<CoachProposal["status"], "pending">,
+  () => string
+> = {
   accepted: m.coach_proposal_status_accepted,
   rejected: m.coach_proposal_status_rejected,
   abandoned: m.coach_proposal_status_abandoned,
@@ -87,12 +91,14 @@ export function ProposalCard({
         <h3 className="text-sm font-semibold text-yellow-100">
           {m.coach_proposal_heading()}
         </h3>
-        <span
-          className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-stone-300"
-          data-status={proposal.status}
-        >
-          {STATUS_LABELS[proposal.status]()}
-        </span>
+        {proposal.status !== "pending" ? (
+          <span
+            className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-stone-300"
+            data-status={proposal.status}
+          >
+            {STATUS_LABELS[proposal.status]()}
+          </span>
+        ) : null}
       </header>
       <p className="mt-2 text-sm leading-6 text-stone-200">
         {proposal.rationale}
@@ -113,42 +119,22 @@ export function ProposalCard({
         ))}
       </ul>
       <p className="mt-3 text-xs text-stone-500">
-        {m.coach_proposal_preview_note({
-          revision: proposal.baseCalendarRevision,
-        })}
+        {m.coach_proposal_preview_note()}
       </p>
-      {error ? (
-        <p role="alert" className="mt-2 text-xs text-red-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <div className="mt-2">{error}</div> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {pending ? (
           <>
-            <Button
-              disabled={busy}
-              onClick={onAccept}
-              aria-label={m.coach_proposal_accept_label()}
-            >
+            <Button disabled={busy} onClick={onAccept}>
               {m.coach_proposal_accept()}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={onReject}
-              aria-label={m.coach_proposal_reject_label()}
-            >
+            <Button variant="outline" disabled={busy} onClick={onReject}>
               {m.coach_proposal_reject()}
             </Button>
           </>
         ) : null}
         {accepted ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={onUndo}
-            aria-label={m.coach_proposal_undo_label()}
-          >
+          <Button variant="outline" disabled={busy} onClick={onUndo}>
             {m.coach_proposal_undo()}
           </Button>
         ) : null}

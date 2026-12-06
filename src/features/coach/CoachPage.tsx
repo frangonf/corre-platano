@@ -62,6 +62,65 @@ function toolLabel(name: string): string {
   return TOOL_LABELS[name]?.() ?? name;
 }
 
+function rawErrorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function errorSummary(error: unknown): {
+  summary: string;
+  detail: string | undefined;
+} {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? error.code
+      : undefined;
+  switch (code) {
+    case "missingCredential":
+      return { summary: m.coach_error_missing_credential(), detail: undefined };
+    case "invalidCredential":
+      return { summary: m.coach_error_invalid_credential(), detail: undefined };
+    case "desktopOnly":
+      return { summary: m.coach_error_desktop_only(), detail: undefined };
+    default:
+      return { summary: m.common_error_generic(), detail: rawErrorText(error) };
+  }
+}
+
+function ErrorNotice({
+  error,
+  retryable,
+  className,
+}: {
+  error: unknown;
+  retryable?: boolean | undefined;
+  className?: string | undefined;
+}) {
+  const { summary, detail } = errorSummary(error);
+  return (
+    <div role="alert" className={className}>
+      <p>
+        {summary}
+        {retryable ? ` ${m.coach_error_retry_hint()}` : ""}
+      </p>
+      {detail ? (
+        <details>
+          <summary>{m.common_technical_details()}</summary>
+          <pre className="whitespace-pre-wrap">{detail}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 // Scroll to the true end of the log, not just the last element, so the
 // composer-clearing bottom padding keeps the stream cursor in view above the
 // fixed composer. Depending on the layout the message log itself scrolls or
@@ -75,8 +134,7 @@ function scrollLogToLatest(log: HTMLDivElement | null) {
 }
 
 function messageTime(timestampSeconds: number): string {
-  return new Date(timestampSeconds * 1_000).toLocaleString(undefined, {
-    dateStyle: "medium",
+  return new Date(timestampSeconds * 1_000).toLocaleTimeString(undefined, {
     timeStyle: "short",
   });
 }
@@ -95,7 +153,7 @@ export function CoachPage({
   const runs = runController ?? localRunController;
   const run = useSyncExternalStore(runs.subscribe, runs.getSnapshot);
   const [draft, setDraft] = useState("");
-  const [actionError, setActionError] = useState<string>();
+  const [actionError, setActionError] = useState<unknown>();
   const [showConsent, setShowConsent] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -129,7 +187,7 @@ export function CoachPage({
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["planner"] });
     },
-    onError: (error: unknown) => setActionError(String(error)),
+    onError: (error: unknown) => setActionError(error),
   });
   const rejectMutation = useMutation({
     mutationFn: (proposal: CoachProposal) => api.rejectProposal(proposal.id),
@@ -137,7 +195,7 @@ export function CoachPage({
       setActionError(undefined);
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
     },
-    onError: (error: unknown) => setActionError(String(error)),
+    onError: (error: unknown) => setActionError(error),
   });
   const undoMutation = useMutation({
     mutationFn: (proposal: CoachProposal) =>
@@ -150,7 +208,7 @@ export function CoachPage({
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["planner"] });
     },
-    onError: (error: unknown) => setActionError(String(error)),
+    onError: (error: unknown) => setActionError(error),
   });
 
   function startRequest(conversationId: string, prompt: string) {
@@ -164,7 +222,7 @@ export function CoachPage({
       setFollowLatest(true);
       composerRef.current?.focus();
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -183,7 +241,7 @@ export function CoachPage({
         selectConversation(conversation.id);
         conversationId = conversation.id;
       } catch (error) {
-        setActionError(String(error));
+        setActionError(error);
         return;
       }
     }
@@ -194,7 +252,7 @@ export function CoachPage({
     try {
       await runs.stop();
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -209,7 +267,7 @@ export function CoachPage({
       setActionError(undefined);
       await queryClient.invalidateQueries({ queryKey: coachKeys.all });
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -221,7 +279,7 @@ export function CoachPage({
       });
       selectConversation(conversation.id);
     } catch (error) {
-      setActionError(String(error));
+      setActionError(error);
     }
   }
 
@@ -335,7 +393,14 @@ export function CoachPage({
             key={proposal.id}
             proposal={proposal}
             busy={busy}
-            error={busy ? undefined : actionError}
+            error={
+              busy || !actionError ? undefined : (
+                <ErrorNotice
+                  error={actionError}
+                  className="text-xs text-red-300"
+                />
+              )
+            }
             onAccept={() => acceptMutation.mutate(proposal)}
             onReject={() => rejectMutation.mutate(proposal)}
             onUndo={() => undoMutation.mutate(proposal)}
@@ -371,11 +436,11 @@ export function CoachPage({
         </button>
         <div className="min-w-0">
           <h1 className="text-2xl font-black">{m.coach_page_title()}</h1>
-          <p className="truncate text-sm text-stone-400">
-            {activeConversation
-              ? conversationTitle(activeConversation)
-              : m.coach_page_subtitle()}
-          </p>
+          {activeConversation ? (
+            <p className="truncate text-sm text-stone-400">
+              {conversationTitle(activeConversation)}
+            </p>
+          ) : null}
         </div>
       </header>
 
@@ -501,9 +566,7 @@ export function CoachPage({
                             });
                             selectConversation(undefined);
                           })
-                          .catch((error: unknown) =>
-                            setActionError(String(error)),
-                          );
+                          .catch((error: unknown) => setActionError(error));
                       }}
                     >
                       {m.coach_title_delete_button()}
@@ -609,12 +672,11 @@ export function CoachPage({
                 ) : null}
                 {visibleRun?.status === "failed" && visibleRun.error ? (
                   <div className="space-y-2">
-                    <p role="alert" className="text-xs text-red-300">
-                      {visibleRun.error.message}
-                      {visibleRun.error.retryable
-                        ? ` ${m.coach_error_retry_hint()}`
-                        : ""}
-                    </p>
+                    <ErrorNotice
+                      error={visibleRun.error}
+                      retryable={visibleRun.error.retryable}
+                      className="text-xs text-red-300"
+                    />
                     {visibleRun.error.code === "missingCredential" ||
                     visibleRun.error.code === "invalidCredential" ? (
                       <Link
@@ -771,9 +833,10 @@ export function CoachPage({
                   </ul>
                 ) : null}
                 {actionError ? (
-                  <p role="alert" className="px-2 text-xs text-red-300">
-                    {actionError}
-                  </p>
+                  <ErrorNotice
+                    error={actionError}
+                    className="px-2 text-xs text-red-300"
+                  />
                 ) : null}
                 <p className="sr-only" aria-live="polite" aria-atomic="true">
                   {runAnnouncement}
@@ -799,10 +862,6 @@ function SuggestedPrompts({
   ];
   return (
     <section className="rounded-2xl border border-dashed border-white/15 p-5">
-      <h3 className="text-sm font-semibold">{m.coach_prompts_heading()}</h3>
-      <p className="mt-1 text-xs leading-5 text-stone-400">
-        {m.coach_prompts_description()}
-      </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {prompts.map((prompt) => (
           <button
@@ -830,27 +889,15 @@ function LiveAssistantBubble({ run }: { run: CoachRunState }) {
       ? []
       : activeTool
         ? [toolLabel(activeTool.name)]
-        : [
-            m.coach_thinking_state_1(),
-            m.coach_thinking_state_2(),
-            m.coach_thinking_state_3(),
-          ];
+        : [m.coach_thinking_waiting()];
   return (
     <article className="max-w-[52rem] rounded-2xl border border-white/10 bg-stone-900 p-4">
-      <div className="mb-2">
-        <span className="text-xs font-semibold tracking-wide text-yellow-200 uppercase">
-          {m.coach_role_assistant()}
-        </span>
-      </div>
       {run.tools.length > 0 ? (
         <CollapsibleSection
           title={m.coach_steps_heading()}
           detail={
             run.maxToolCalls
-              ? m.coach_steps_count({
-                  count: run.tools.length,
-                  max: run.maxToolCalls,
-                })
+              ? m.coach_steps_count({ count: run.tools.length })
               : `${run.tools.length}`
           }
         >
@@ -960,9 +1007,6 @@ function MessageBubble({
       data-role={message.role}
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
-          {isUser ? m.coach_role_user() : m.coach_role_assistant()}
-        </span>
         <div className="flex items-center gap-3">
           <time
             dateTime={new Date(message.createdAtUtc * 1_000).toISOString()}
