@@ -8,7 +8,8 @@ tags:
 - extendedWaitUntil:
     visible: "CorrePlatano.*"
     timeout: 20000
-- tapOn: Activities
+- tapOn:
+    id: nav-activities
 - extendedWaitUntil:
     visible: No activities yet
     timeout: 10000
@@ -33,7 +34,7 @@ tags:
 - assertVisible: ".*included with this app.*"
 - assertNotVisible: Remove offline map
 - tapOn:
-    text: Activities
+    id: nav-activities
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "6.00 km.*40:00"
@@ -46,11 +47,12 @@ tags:
 - assertVisible: ".*local device storage.*"
 - tapOn: Open full-screen flyover
 - assertVisible: Re-center replay camera
-- assertVisible: "elapsed time"
+- assertVisible:
+    id: flyover-elapsed
 - assertVisible: "© OpenStreetMap · ODbL"
 - assertVisible: ".*Obra derivada de CNIG MDT25.*"
 - tapOn:
-    text: Play route replay
+    id: route-replay-play
     retryTapIfNoChange: true
 - assertVisible: Pause route replay
 - tapOn: Pause route replay
@@ -76,7 +78,8 @@ tags:
 - stopApp
 - launchApp
 - assertVisible: "CorrePlatano.*"
-- tapOn: Activities
+- tapOn:
+    id: nav-activities
 - extendedWaitUntil:
     visible: "6.00 km.*40:00"
     timeout: 10000
@@ -91,7 +94,7 @@ tags:
 - assertVisible: "6.00 km.*40:00"
 - tapOn: Plan
 - extendedWaitUntil:
-    visible: Planner and journal
+    visible: Month
     timeout: 10000
 - assertVisible: Month
 - assertVisible: "Recorded running.*6.00 km"

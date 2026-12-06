@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { ChartProbeScreen } from "@/features/probes/ChartProbeScreen";
 
 export const Route = createFileRoute("/probes/chart")({
-  component: ChartProbeScreen,
+  component: () =>
+    import.meta.env.DEV ? <ChartProbeScreen /> : <Navigate to="/" />,
 });

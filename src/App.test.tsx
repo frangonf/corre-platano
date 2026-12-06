@@ -14,6 +14,8 @@ import type { PlannerApi } from "@/lib/planner";
 import type { MetricsApi } from "@/lib/tauri-metrics";
 import type { TrackingApi } from "@/lib/tracking";
 
+import { m } from "@/paraglide/messages.js";
+
 import App from "./App";
 
 function emptyLibraryApi(): ActivityLibraryApi {
@@ -208,7 +210,9 @@ describe("application shell", () => {
     try {
       renderApp();
       expect(
-        await screen.findByRole("navigation", { name: "Primary" }),
+        await screen.findByRole("navigation", {
+          name: m.layout_nav_region_label(),
+        }),
       ).toBeVisible();
 
       act(() => {
@@ -218,7 +222,9 @@ describe("application shell", () => {
 
       await waitFor(() =>
         expect(
-          screen.queryByRole("navigation", { name: "Primary" }),
+          screen.queryByRole("navigation", {
+            name: m.layout_nav_region_label(),
+          }),
         ).toBeNull(),
       );
     } finally {
@@ -234,49 +240,73 @@ describe("application shell", () => {
     renderApp();
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Today" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.today_page_title(),
+      }),
     ).toBeVisible();
-    expect(screen.getByText("Local-first")).toBeVisible();
-    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const nav = screen.getByRole("navigation", {
+      name: m.layout_nav_region_label(),
+    });
     expect(nav).toBeVisible();
     await waitFor(() => {
-      expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      expect(
+        screen.getByRole("link", { name: m.layout_nav_today() }),
+      ).toHaveAttribute("aria-current", "page");
     });
-    expect(screen.getByRole("link", { name: "Activities" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Plan" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: "Import FIT" }),
+      screen.getByRole("link", { name: m.layout_nav_activities() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.layout_nav_plan() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.layout_nav_settings() }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: m.activities_import_button() }),
     ).not.toBeInTheDocument();
   });
 
   it("opens the activity library through the bottom navigation", async () => {
     renderApp();
 
-    fireEvent.click(await screen.findByRole("link", { name: "Activities" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.layout_nav_activities() }),
+    );
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Activities" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.activities_page_title(),
+      }),
     ).toBeVisible();
-    expect(await screen.findByText("No activities yet")).toBeVisible();
+    expect(await screen.findByText(m.activities_empty_title())).toBeVisible();
   });
 
   it("opens the planner and its Progress tab through the bottom navigation", async () => {
     renderApp();
 
-    fireEvent.click(await screen.findByRole("link", { name: "Plan" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.layout_nav_plan() }),
+    );
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Plan" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.planner_page_title(),
+      }),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Progress" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.planner_tab_progress() }),
+    );
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Progress" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.tracking_page_title(),
+      }),
     ).toBeVisible();
-    expect(screen.getByText(/No goals yet/)).toBeVisible();
+    expect(screen.getByText(m.tracking_goals_empty())).toBeVisible();
   });
 
   it("keeps the activity sport filter as shareable URL state", async () => {
@@ -286,7 +316,9 @@ describe("application shell", () => {
     };
     renderApp(api);
 
-    fireEvent.click(await screen.findByRole("link", { name: "Activities" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.layout_nav_activities() }),
+    );
     expect(await screen.findByText("2024-04-12")).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Walking" }));
 
@@ -294,7 +326,7 @@ describe("application shell", () => {
       expect(window.location.hash).toBe("#/activities?sport=walking");
     });
     expect(
-      await screen.findByText("No activities for this sport"),
+      await screen.findByText(m.activities_empty_filtered_title()),
     ).toBeVisible();
     expect(screen.queryByText("2024-04-12")).not.toBeInTheDocument();
   });
@@ -307,9 +339,11 @@ describe("application shell", () => {
     };
     renderApp(library);
 
-    fireEvent.click(await screen.findByRole("link", { name: "Activities" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "View activity" }),
+      await screen.findByRole("link", { name: m.layout_nav_activities() }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: m.activities_view_button() }),
     );
 
     expect(
@@ -317,13 +351,18 @@ describe("application shell", () => {
     ).toBeVisible();
     expect(window.location.hash).toBe("#/activities/fit%3Afictional%3A0");
     expect(
-      screen.getByRole("link", { name: "Back to activities" }),
+      screen.getByRole("link", { name: m.activities_back_link() }),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByRole("link", { name: "Back to activities" }));
+    fireEvent.click(
+      screen.getByRole("link", { name: m.activities_back_link() }),
+    );
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Activities" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.activities_page_title(),
+      }),
     ).toBeVisible();
   });
 
@@ -346,7 +385,11 @@ describe("application shell", () => {
     };
     renderApp(emptyLibraryApi(), metrics);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Session RPE" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: m.today_load_method_session_rpe(),
+      }),
+    );
 
     await waitFor(() => {
       expect(window.location.hash).toBe("#/?method=session-rpe");
@@ -357,62 +400,99 @@ describe("application shell", () => {
   it("opens settings with workspace tools and the profile entry point", async () => {
     renderApp();
 
-    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.layout_nav_settings() }),
+    );
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.settings_page_title(),
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: /Athlete profile/i }),
+      screen.getByRole("link", {
+        name: new RegExp(m.settings_athlete_profile_link()),
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Back up library" }),
+      screen.getByRole("button", {
+        name: m.settings_workspace_backup_button(),
+      }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Restore library" }),
+      screen.getByRole("button", {
+        name: m.settings_workspace_restore_button(),
+      }),
     ).toBeEnabled();
-    expect(screen.getByRole("link", { name: "Chart probe" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Map probe" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Coach probe" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.settings_probe_chart_link() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.settings_probe_map_link() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.settings_probe_coach_link() }),
+    ).toBeVisible();
   });
 
   it("edits an effective-dated profile and optional CTL seed", async () => {
     const metrics = emptyMetricsApi();
     renderApp(emptyLibraryApi(), metrics);
 
-    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
     fireEvent.click(
-      await screen.findByRole("link", { name: /Athlete profile/i }),
+      await screen.findByRole("link", { name: m.layout_nav_settings() }),
+    );
+    fireEvent.click(
+      await screen.findByRole("link", {
+        name: new RegExp(m.settings_athlete_profile_link()),
+      }),
     );
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Athlete profile" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.settings_profile_title(),
+      }),
     ).toBeVisible();
 
     const profileForm = screen.getByRole("form", {
-      name: "Add or update a profile entry",
+      name: m.settings_profile_form_label(),
     });
-    fireEvent.change(within(profileForm).getByLabelText("Effective date"), {
-      target: { value: "2026-01-01" },
-    });
-    fireEvent.change(within(profileForm).getByLabelText("Resting HR (bpm)"), {
-      target: { value: "50" },
-    });
-    fireEvent.change(within(profileForm).getByLabelText("Max HR (bpm)"), {
-      target: { value: "190" },
-    });
-    const zoneFields: Array<[string, string]> = [
-      ["Zone 1 up to (bpm)", "100"],
-      ["Zone 2 up to (bpm)", "120"],
-      ["Zone 3 up to (bpm)", "140"],
-      ["Zone 4 up to (bpm)", "160"],
+    fireEvent.change(
+      within(profileForm).getByLabelText(
+        m.settings_profile_field_effective_date(),
+      ),
+      {
+        target: { value: "2026-01-01" },
+      },
+    );
+    fireEvent.change(
+      within(profileForm).getByLabelText(m.settings_profile_field_resting_hr()),
+      {
+        target: { value: "50" },
+      },
+    );
+    fireEvent.change(
+      within(profileForm).getByLabelText(m.settings_profile_field_max_hr()),
+      {
+        target: { value: "190" },
+      },
+    );
+    const zoneFields: Array<[() => string, string]> = [
+      [m.settings_profile_field_zone1, "100"],
+      [m.settings_profile_field_zone2, "120"],
+      [m.settings_profile_field_zone3, "140"],
+      [m.settings_profile_field_zone4, "160"],
     ];
     for (const [label, value] of zoneFields) {
-      fireEvent.change(within(profileForm).getByLabelText(label), {
+      fireEvent.change(within(profileForm).getByLabelText(label()), {
         target: { value },
       });
     }
     fireEvent.click(
-      within(profileForm).getByRole("button", { name: "Save profile entry" }),
+      within(profileForm).getByRole("button", {
+        name: m.settings_profile_save_button(),
+      }),
     );
 
     await waitFor(() => {
@@ -431,18 +511,33 @@ describe("application shell", () => {
       },
     );
 
-    const seedForm = screen.getByRole("form", { name: "CTL seed" });
-    fireEvent.change(within(seedForm).getByLabelText("Effective date"), {
-      target: { value: "2026-01-01" },
+    const seedForm = screen.getByRole("form", {
+      name: m.settings_profile_seed_form_label(),
     });
-    fireEvent.change(within(seedForm).getByLabelText("Seed CTL"), {
-      target: { value: "40" },
-    });
-    fireEvent.change(within(seedForm).getByLabelText("Seed ATL"), {
-      target: { value: "15" },
-    });
+    fireEvent.change(
+      within(seedForm).getByLabelText(
+        m.settings_profile_field_effective_date(),
+      ),
+      {
+        target: { value: "2026-01-01" },
+      },
+    );
+    fireEvent.change(
+      within(seedForm).getByLabelText(m.settings_profile_seed_ctl_label()),
+      {
+        target: { value: "40" },
+      },
+    );
+    fireEvent.change(
+      within(seedForm).getByLabelText(m.settings_profile_seed_atl_label()),
+      {
+        target: { value: "15" },
+      },
+    );
     fireEvent.click(
-      within(seedForm).getByRole("button", { name: "Save seed" }),
+      within(seedForm).getByRole("button", {
+        name: m.settings_profile_seed_save_button(),
+      }),
     );
 
     await waitFor(() => {
@@ -465,19 +560,29 @@ describe("application shell", () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "Back up library" }),
+      await screen.findByRole("link", { name: m.layout_nav_settings() }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: m.settings_workspace_backup_button(),
+      }),
     );
 
-    expect(await screen.findByText("Portable snapshot created.")).toBeVisible();
+    expect(
+      await screen.findByText(m.settings_workspace_backup_created()),
+    ).toBeVisible();
   });
 
   it("opens a probe as its own screen and maps back navigation to closing it", async () => {
     renderApp();
 
-    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
-    fireEvent.click(await screen.findByRole("link", { name: "Coach probe" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.layout_nav_settings() }),
+    );
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.settings_probe_coach_link() }),
+    );
 
     expect(
       await screen.findByRole("link", { name: "Close coach probe" }),
@@ -486,9 +591,14 @@ describe("application shell", () => {
     window.history.back();
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.settings_page_title(),
+      }),
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: "Chart probe" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.settings_probe_chart_link() }),
+    ).toBeVisible();
   });
 
   it("opens the import status for a FIT delivered through the Android share sheet", async () => {
@@ -518,11 +628,18 @@ describe("application shell", () => {
       receiveSharedJob?.(sharedJob);
     });
 
-    expect(screen.getByText("Shared FIT import started.")).toBeVisible();
+    expect(screen.getByText(m.layout_import_started())).toBeVisible();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Activities" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: m.activities_page_title(),
+      }),
     ).toBeVisible();
-    expect(await screen.findByText("Importing 0 of 1 files")).toBeVisible();
+    expect(
+      await screen.findByText(
+        m.activities_import_progress_count({ done: 0, total: 1 }),
+      ),
+    ).toBeVisible();
     expect(window.location.hash).toContain("importJob=4");
   });
 });

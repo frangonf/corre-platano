@@ -363,7 +363,7 @@ function LapList({
                 onClick={() => onSelectLap(lap.ordinal)}
                 className={`grid min-h-14 w-full grid-cols-2 gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none sm:flex sm:items-center sm:justify-between ${
                   selected
-                    ? "border-lime-300/60 bg-lime-300/10 text-lime-50"
+                    ? "border-yellow-300/60 bg-yellow-300/10 text-yellow-50"
                     : "border-white/10 hover:bg-white/5"
                 }`}
               >
@@ -427,7 +427,7 @@ function LapComparison({ laps }: { laps: ActivityLap[] }) {
             </p>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/5">
               <span
-                className="block h-full rounded-full bg-lime-300"
+                className="block h-full rounded-full bg-stone-400"
                 style={{ width: `${(speed / maximumSpeed) * 100}%` }}
               />
             </div>
