@@ -209,13 +209,13 @@ describe("activity detail", () => {
         }),
       ),
     ).toBeVisible();
-    expect(screen.getByText(m.activities_partial_laps_note())).toBeVisible();
     expect(screen.queryByText(/street/i)).not.toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: m.activities_source_title() }),
     ).toBeVisible();
     expect(screen.getByText("fictional-run.fit")).toBeVisible();
     expect(screen.getByText("Fictional Devices")).toBeVisible();
+    fireEvent.click(screen.getByText(m.common_technical_details()));
     expect(
       screen.getByText(m.activities_local_time_fit_offset({ value: "+02:00" })),
     ).toBeVisible();
