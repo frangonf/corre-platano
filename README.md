@@ -27,8 +27,8 @@ Launch the desktop app or run the full local verification suite:
 
 ```bash
 mise run dev        # Tauri desktop shell (use dev:web for browser UI only)
-mise run verify     # Format, lint, typecheck, tests, and desktop build
-mise run ci:dagger  # Containerized CI pipeline used by GitHub Actions
+mise run verify     # Local format, lint, typecheck, tests, and desktop build
+mise run ci:dagger  # Containerized CI checks used by the GitHub Actions project job (includes pnpm audit -r)
 ```
 
 ## Documentation
@@ -44,7 +44,7 @@ Engineering specs, phase contracts, acceptance records, and the active S8 checkl
 
 ## Contributing
 
-Follow [AGENTS.md](./AGENTS.md), keep changes focused, and include verification results in your pull request. Fran González maintains the project; use the repository **Issues** tab for questions and bug reports.
+Follow [AGENTS.md](./AGENTS.md), keep changes focused, and include verification results in your pull request. Fran González maintains the project; use the repository **Issues** tab for questions and bug reports, and GitHub Security Advisories (Private Vulnerability Reporting) for security issues.
 
 ## License
 

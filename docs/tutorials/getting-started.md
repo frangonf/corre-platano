@@ -6,7 +6,7 @@ This tutorial takes you from a clean checkout to running CorrePlatano locally, i
 
 Install these two tools before starting:
 
-- [mise](https://mise.jdx.dev/) (manages Node, pnpm, Rust, `uv`, Java, Android tools, `hk`, `actionlint`, `zizmor`, and `go-pmtiles`).
+- [mise](https://mise.jdx.dev/) (manages Node, pnpm, Rust, `uv`, Java, Android tools, `dagger`, `maestro`, `hk`, `shellcheck`, `actionlint`, `zizmor`, and `go-pmtiles`).
 - Python 3.9 or later (`python3`) for synthetic FIT fixture generation and tests.
 
 On Apple Silicon macOS and Debian/Ubuntu Linux, the pinned toolchain installs directly. On Intel macOS, some pinned tools are unavailable.
@@ -55,7 +55,7 @@ Stop the dev shell (`Ctrl+C`) and run the complete local check suite:
 mise run verify
 ```
 
-This runs formatting checks, Oxlint, Clippy, actionlint, zizmor, TypeScript type-checking, frontend/tooling/fixture/Rust test suites, and the desktop production build.
+This runs formatting checks, Oxlint, Clippy, actionlint, zizmor, TypeScript type-checking, frontend/tooling/fixture/Rust test suites, and the desktop production build (`mise run ci:dagger` runs the containerized `project` checks including `pnpm audit -r`).
 
 ## Next steps
 

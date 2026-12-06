@@ -2,7 +2,7 @@
 
 Updated: 2026-09-15
 
-S2 is implemented on `feat/s2-deterministic-intelligence` with the pure Rust
+S2 was implemented in the pre-snapshot `feat/s2-deterministic-intelligence` phase with the pure Rust
 `metrics/` domain, the rebuildable SQLite daily-series cache, typed Tauri
 commands, and the Today/activity/profile views.
 

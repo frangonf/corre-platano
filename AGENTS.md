@@ -10,7 +10,7 @@ mise run install
 mise run hooks:install
 ```
 
-The application is one React/Vite frontend in `src/` and one Tauri/Rust crate in `src-tauri/`. The Dagger module in `ci/` runs the same quality gates in containers.
+The application is one React/Vite frontend in `src/` and one Tauri/Rust crate in `src-tauri/`. The Dagger module in `ci/` runs the containerized `project` checks (including `pnpm audit -r`, which `mise run verify` does not run), while GitHub Actions runs `actions:lint` and `actions:audit` separately in `workflow-policy` on `ubuntu-26.04`.
 
 ## Common commands
 
@@ -25,8 +25,10 @@ The application is one React/Vite frontend in `src/` and one Tauri/Rust crate in
 - `mise run android:device` — reuse a device or start and wait for an emulator.
 - `mise run dev:android` — run the Tauri Android development build on a connected device.
 - `mise run dev:android:probe` — run the live Android dev loop on a connected physical phone with the local OpenCode Go probe key.
+- `mise run build:android` — build a debug APK for the target ABI (`aarch64` by default).
 - `mise run build:android:probe` — build a debug APK with the ignored local OpenCode Go probe key.
 - `mise run distribute:android` — build a separate ARM64 debug APK without probe credentials and upload it to invited Firebase testers.
+- `mise run install:android` — install the latest debug APK on one ready device.
 - `mise run deploy:android` — build, install, cold-launch and verify the secret-free app on the Moto G85 5G.
 - `mise run deploy:android:probe` — run that Moto G85 5G deployment with the ignored local probe key.
 - `mise run clean:android` — remove generated Android build artifacts.
@@ -37,13 +39,20 @@ The application is one React/Vite frontend in `src/` and one Tauri/Rust crate in
 - `mise run test:android:rerun` — rerun that smoke against an explicitly selected installed app.
 - `mise run test:android:avd:rerun` — rerun the smoke on the dedicated CorrePlatano AVD without inheriting another project's `ANDROID_SERIAL`.
 - `mise run format` — format frontend, documentation and Rust files.
-- `mise run lint` — run Oxlint, Clippy, actionlint and zizmor.
+- `mise run lint` — run Oxlint, Clippy, actionlint and `zizmor --pedantic --no-ignores .github`.
 - `mise run typecheck` — type-check the frontend and repository scripts.
 - `mise run test:fixtures` — test the synthetic FIT generator.
 - `mise run test` — run frontend, tooling, fixture and Rust tests.
 - `mise run build` — build the frontend and Rust/Tauri crate.
-- `mise run verify` — run every local quality gate.
-- `mise run ci:dagger` — run the containerized CI pipeline used by GitHub Actions.
+- `mise run verify` — run local formatting, lint, typecheck, test and build gates (does not run `pnpm audit -r`).
+- `mise run ci:dagger` — run the containerized Dagger CI checks used by the GitHub Actions `project` job (includes `pnpm audit -r`).
+
+## Supply chain, hooks, and CI
+
+- `pnpm-workspace.yaml` enforces `saveExact: true`, `minimumReleaseAge: 1440` (24 hours), `trustPolicy: no-downgrade`, `blockExoticSubdeps: true`, strict peer dependencies, and `allowBuilds` restrictions (`mise.toml` enforces `lockfile = true` and `minimum_release_age = "1d"`).
+- `.github/dependabot.yml` runs weekly grouped `cargo` (`/src-tauri`, minor/patch), `npm` (`/`, minor/patch), and `github-actions` updates with a 7-day cooldown alongside GitHub's UI **Grouped security updates**.
+- `hk.pkl` runs Prettier, `oxlint --no-error-on-unmatched-pattern`, `typecheck`, `rustfmt`, `clippy`, `actions:lint` (using `.github/actionlint.yaml` until `actionlint` includes `ubuntu-26.04`), and `actions:audit` (`.github/zizmor.yml` sets `rules: {}` with no suppressions); `ci/src/index.ts` pins multi-arch OCI digests on base images.
+- `.gitignore` uses default-deny (`*`, `!*/`); allowlist new tracked top-level, doc, script, or config files explicitly with `!/...`.
 
 ## Boundaries
 
