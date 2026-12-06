@@ -289,7 +289,11 @@ export type CoachApi = {
 };
 
 function installedOnly<T>(): Promise<T> {
-  return Promise.reject(new Error(m.coach_error_desktop_only()));
+  return Promise.reject(
+    Object.assign(new Error(m.coach_error_desktop_only()), {
+      code: "desktopOnly",
+    }),
+  );
 }
 
 const noop = () => installedOnly<never>();

@@ -25,16 +25,16 @@ describe("ThinkingIndicator", () => {
   it("holds a label and then swaps to the next one", () => {
     render(
       <ThinkingIndicator
-        states={[m.coach_thinking_state_1(), m.coach_thinking_state_2()]}
+        states={[m.coach_thinking_waiting(), m.coach_tool_query_activities()]}
       />,
     );
 
-    expect(activeLabel()).toHaveTextContent(m.coach_thinking_state_1());
+    expect(activeLabel()).toHaveTextContent(m.coach_thinking_waiting());
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
-    expect(activeLabel()).toHaveTextContent(m.coach_thinking_state_2());
-    expect(exitingLabel()).toHaveTextContent(m.coach_thinking_state_1());
+    expect(activeLabel()).toHaveTextContent(m.coach_tool_query_activities());
+    expect(exitingLabel()).toHaveTextContent(m.coach_thinking_waiting());
     act(() => {
       vi.advanceTimersByTime(150);
     });
