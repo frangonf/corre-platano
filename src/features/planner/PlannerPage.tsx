@@ -583,6 +583,7 @@ export function PlannerPage({
   );
   const [status, setStatus] = useState<string>();
   const [error, setError] = useState<string>();
+  const [formError, setFormError] = useState<string>();
   const [undoKey, setUndoKey] = useState<string>();
 
   const selectDate = (date: string) => {
@@ -592,6 +593,7 @@ export function PlannerPage({
 
   async function submitPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormError(undefined);
     const data = new FormData(event.currentTarget);
     const minutes = Number(data.get("minutes"));
     const structured = data.get("structured") === "on";
@@ -616,11 +618,17 @@ export function PlannerPage({
         targetKind: "distance",
         targetValue: workDistance,
       };
-      if (
-        ["pace", "heartRate", "heartRateZone"].includes(intensityKind) &&
-        intensityLow > 0 &&
-        intensityHigh >= intensityLow
-      ) {
+      if (intensityKind !== "") {
+        if (
+          !["pace", "heartRate", "heartRateZone"].includes(intensityKind) ||
+          !Number.isFinite(intensityLow) ||
+          !Number.isFinite(intensityHigh) ||
+          intensityLow <= 0 ||
+          intensityHigh < intensityLow
+        ) {
+          setFormError(m.planner_form_intensity_invalid());
+          return;
+        }
         workStep.intensityKind = intensityKind as StepIntensityKind;
         workStep.intensityLow = intensityLow;
         workStep.intensityHigh = intensityHigh;
@@ -858,6 +866,11 @@ export function PlannerPage({
           )}
         </div>
       )}
+      {formError ? (
+        <p role="alert" className="text-sm text-red-300">
+          {formError}
+        </p>
+      ) : null}
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-red-300">
