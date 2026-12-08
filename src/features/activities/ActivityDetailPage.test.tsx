@@ -300,6 +300,29 @@ describe("activity detail", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps a non-positive lap speed out of the pace formatting", async () => {
+    const api: ActivityLibraryApi = {
+      ...emptyApi(),
+      activityDetail: vi.fn().mockResolvedValue({
+        ...fictionalDetail,
+        laps: fictionalDetail.laps.map((lap) =>
+          lap.ordinal === 0
+            ? { ...lap, avgSpeedMps: 0, avgHeartRateBpm: null }
+            : lap,
+        ),
+      }),
+    };
+    renderPage(api);
+
+    await screen.findByRole("heading", { name: "Running" });
+    expect(screen.queryByText(/Infinity|NaN/)).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText(m.activities_value_unavailable(), {
+        selector: "span",
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("loads the production chart projection alongside the activity detail", async () => {
     const api: ActivityLibraryApi = {
       ...emptyApi(),
@@ -502,7 +525,9 @@ describe("activity detail", () => {
         name: m.activities_segment_title(),
       }),
     ).toBeVisible();
-    expect(screen.getByText("Efficiency factor")).toBeVisible();
+    expect(
+      screen.getByText(m.activities_metric_efficiency_factor()),
+    ).toBeVisible();
   });
 
   it("keeps chart scrubbing, selected laps, and the route map synchronized", async () => {
