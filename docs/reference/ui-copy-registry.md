@@ -1,6 +1,6 @@
 # UI copy and message registry
 
-Every user-facing string — visible text, `placeholder`, `aria-label`, `<title>` and `role="status"` announcements — lives in `messages/en.json`. Paraglide JS compiles that file into typed functions under `src/paraglide/`, which is generated and not tracked. Components, plain modules and tests import the same functions, so changing copy never changes a test unless the meaning changed.
+Every user-facing string that React renders — visible text, `placeholder`, `aria-label`, `<title>` and `role="status"` announcements — lives in `messages/en.json`. Paraglide JS compiles that file into typed functions under `src/paraglide/`, which is generated and not tracked. Components, plain modules and tests import the same functions, so changing copy never changes a test unless the meaning changed. Rust-owned contract data stays outside the registry: metric headings are mapped to registry keys in `src/lib/tauri-metrics.ts`, while raw technical payloads (parser metadata labels, tracker state, provider key-test diagnostics) render only in collapsed technical-details sections.
 
 ## How the registry works
 
@@ -8,6 +8,7 @@ Every user-facing string — visible text, `placeholder`, `aria-label`, `<title>
 - Vite and Vitest compile the messages on startup through `paraglideVitePlugin`. `pnpm typecheck` and `pnpm build:web` run `pnpm messages:compile` first (`scripts/compile-messages.ts`) so a clean checkout has the declarations `tsc` needs.
 - Only `messages/en.json` is edited by hand. `src/paraglide/` is git-ignored, prettier-ignored and oxlint-ignored.
 - Adding a locale means adding its code to `locales` and a `messages/<locale>.json`; nothing else changes.
+- The developer probes gate on the `import.meta.env.DEV || VITE_ENABLE_PROBES === "1"` check in the probe routes and the settings probe section. Development and explicit probe builds (`VITE_ENABLE_PROBES=1`, set by the `:probe` mise tasks) keep them; shipped builds fold the check and tree-shake the probe screens.
 
 ```ts
 import { m } from "@/paraglide/messages.js";
@@ -66,4 +67,4 @@ Metrics, plans, coach messages and map packs expose method versions, coverage, q
 
 - Assert by role and name through the registry: `getByRole(name: m.key())`, `getByLabelText(m.key())`, `getByText(m.key({ count }))`. Literal strings remain only in data-format assertions such as `"6.00 km.*40:00"`.
 - `aria-label` matches the visible text (label-in-name). Toggle buttons keep one stable label and expose state through `aria-pressed`.
-- Maestro flows locate copy-bound elements by accessibility identifier (`id:`), so copy changes do not touch `.maestro/flows/smoke.yaml`. Flows stay Pixel-AVD-scoped.
+- Maestro flows locate copy-bound elements by accessibility identifier (`id:`), so copy changes do not touch `.maestro/flows/smoke.yaml` (the OpenCode probe flow keeps visible-text selectors for the probe section names). Flows stay Pixel-AVD-scoped.
