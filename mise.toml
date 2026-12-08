@@ -190,6 +190,7 @@ set +a
 [ -n "${OPENCODE_API_KEY:-}" ] || { echo "OPENCODE_API_KEY is missing from $env_file."; exit 1; }
 export CORRE_PLATANO_DEV_OPENCODE_API_KEY="$OPENCODE_API_KEY"
 unset OPENCODE_API_KEY
+export VITE_ENABLE_PROBES=1
 mise run build:android
 """
 
@@ -331,6 +332,7 @@ set +a
 [ -n "${OPENCODE_API_KEY:-}" ] || { echo "OPENCODE_API_KEY is missing from $env_file."; exit 1; }
 export CORRE_PLATANO_DEV_OPENCODE_API_KEY="$OPENCODE_API_KEY"
 unset OPENCODE_API_KEY
+export VITE_ENABLE_PROBES=1
 export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
 export CORRE_PLATANO_ANDROID_TARGET=x86_64
 unset ANDROID_SERIAL
