@@ -10,6 +10,7 @@ export default defineConfig({
       project: "./project.inlang",
       outdir: "./src/paraglide",
       emitTsDeclarations: true,
+      outputStructure: "locale-modules",
     }),
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
