@@ -1,7 +1,8 @@
-import type {
-  ActivityMetricsReport,
-  MetricResult,
-  SourceMetadata,
+import {
+  metricLabel,
+  type ActivityMetricsReport,
+  type MetricResult,
+  type SourceMetadata,
 } from "@/lib/tauri-metrics";
 import { useQuery } from "@tanstack/react-query";
 
@@ -75,7 +76,7 @@ export function ActivityMetricsCard({
   const technicalDetails = [
     ...metricResults.map((result, index) => ({
       key: `metric:${metricKey(result, index)}`,
-      label: result.label,
+      label: metricLabel(result),
       detail: `${m.activities_method_version({
         method: result.provenance.method,
         version: result.provenance.methodVersion,
@@ -177,7 +178,7 @@ function MetricRow({ result }: { result: MetricResult }) {
   return (
     <article className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold">{result.label}</h3>
+        <h3 className="text-sm font-semibold">{metricLabel(result)}</h3>
         <p className="text-lg font-black">
           {result.value === null ? (
             <span className="text-sm font-medium text-stone-500">
@@ -476,7 +477,7 @@ function optionalInteger(value: number | null): string {
 }
 
 function optionalPace(speedMps: number | null): string {
-  return speedMps === null
+  return speedMps === null || !Number.isFinite(speedMps) || speedMps <= 0
     ? m.activities_value_unavailable()
     : paceMinutesSeconds(1_000 / speedMps);
 }
@@ -518,8 +519,16 @@ function formatSourceMetadataValue(value: number | number[]): string {
 
 function formatValue(result: MetricResult): string {
   if (result.unit === "s/km" || result.unit === "m/s") {
+    const paceOrSpeed = result.value;
+    if (
+      paceOrSpeed == null ||
+      !Number.isFinite(paceOrSpeed) ||
+      paceOrSpeed <= 0
+    ) {
+      return m.activities_value_unavailable();
+    }
     const secondsPerKm =
-      result.unit === "m/s" ? 1_000 / (result.value ?? 1) : (result.value ?? 0);
+      result.unit === "m/s" ? 1_000 / paceOrSpeed : paceOrSpeed;
     return `${paceMinutesSeconds(secondsPerKm)} /km`;
   }
   if (result.unit === "m") {

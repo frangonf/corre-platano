@@ -16,7 +16,7 @@ import type {
   MetricsApi,
   MetricResult,
 } from "@/lib/tauri-metrics";
-import { DEFAULT_CHART_MAX_POINTS } from "@/lib/tauri-metrics";
+import { DEFAULT_CHART_MAX_POINTS, metricLabel } from "@/lib/tauri-metrics";
 
 import { ActivityChart } from "./ActivityChart";
 import {
@@ -445,7 +445,11 @@ function formatCompactPace(secondsPerKm: number): string {
 
 function formatLapSources(lap: ActivityLap): string {
   const values = [];
-  if (lap.avgSpeedMps != null && Number.isFinite(lap.avgSpeedMps)) {
+  if (
+    lap.avgSpeedMps != null &&
+    Number.isFinite(lap.avgSpeedMps) &&
+    lap.avgSpeedMps > 0
+  ) {
     values.push(formatCompactPace(1_000 / lap.avgSpeedMps));
   }
   if (lap.avgHeartRateBpm != null && Number.isFinite(lap.avgHeartRateBpm)) {
@@ -715,7 +719,7 @@ function SegmentMetric({ result }: { result: MetricResult }) {
   return (
     <article className="rounded-2xl border border-white/10 bg-stone-950/30 p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold">{result.label}</h3>
+        <h3 className="text-sm font-semibold">{metricLabel(result)}</h3>
         <p className="text-lg font-black">
           {result.value === null
             ? m.activities_value_unavailable()
