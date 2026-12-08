@@ -42,6 +42,7 @@ await test("the distribution build drops both forms of the developer probe crede
     distributionBuildEnv({
       CORRE_PLATANO_DEV_OPENCODE_API_KEY: "synthetic-compile-time-key",
       OPENCODE_API_KEY: "synthetic-shell-key",
+      VITE_ENABLE_PROBES: "1",
       CORRE_PLATANO_ANDROID_TARGET: "x86_64",
       PATH: "/usr/bin",
     }),

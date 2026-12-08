@@ -125,7 +125,7 @@ export function SettingsPage({
         </div>
       </div>
 
-      {import.meta.env.DEV ? (
+      {import.meta.env.DEV || import.meta.env.VITE_ENABLE_PROBES === "1" ? (
         <div className="mt-8 space-y-3">
           <h2 className="text-sm font-semibold text-stone-400">
             {m.settings_probes_heading()}

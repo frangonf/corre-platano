@@ -38,7 +38,7 @@ _(Set `CORRE_PLATANO_ANDROID_PROBE_ENV_FILE` to read from another env file path.
 
 ## 3. Execute the in-app Coach probe checklist
 
-1. Keep networking enabled and open **Settings → Developer probes → Coach probe**.
+1. Keep networking enabled and open **Settings → Developer probes → Coach probe**. The probes section appears in development builds and in probe builds only (`VITE_ENABLE_PROBES=1`, which the `:probe` mise tasks set), so a normal release build hides it.
 2. Confirm **OpenCode Go** is selected by default and reports **OpenCode Go key stored securely** (in a normal secret-free build, enter the key and save it first).
 3. Clear/reopen the probe or restart the app and confirm the status persists without exposing the key text.
 4. Keep the default prompt and select **Start probe**. Expect `deepseek-v4-flash` on `OpenCode Go`, a fixed `read_activity_summary` tool result (`5,000 m / 1,800 s / five laps`), streamed text, and **Coach probe finished** within five rounds.
