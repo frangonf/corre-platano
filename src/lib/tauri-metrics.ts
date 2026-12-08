@@ -293,3 +293,26 @@ export const DAY_KIND_LABELS: Record<DayKind, string> = {
   known_partial: m.today_day_kind_known_partial(),
   full: m.today_day_kind_full(),
 };
+
+/** Registry headings for the Rust metric identifiers. */
+export const METRIC_LABELS: Record<string, () => string> = {
+  average_cadence: m.activities_metric_average_cadence,
+  average_pace: m.activities_metric_average_pace,
+  cardiac_cost: m.activities_metric_cardiac_cost,
+  duration_effort: m.activities_metric_duration_effort,
+  efficiency_factor: m.activities_metric_efficiency_factor,
+  fastest_recorded_lap: m.activities_metric_fastest_recorded_lap,
+  gap_pace: m.activities_metric_gap_pace,
+  grade: m.activities_metric_grade,
+  hr_decoupling: m.activities_metric_hr_decoupling,
+  hr_reserve_trimp: m.activities_metric_hr_reserve_trimp,
+  reconstructed_distance: m.activities_metric_reconstructed_distance,
+  session_rpe_load: m.activities_metric_session_rpe_load,
+};
+
+/** Maps a Rust metric heading to the registry; unknown metrics keep it as-is. */
+export function metricLabel(
+  result: Pick<MetricResult, "label" | "metric">,
+): string {
+  return METRIC_LABELS[result.metric]?.() ?? result.label;
+}

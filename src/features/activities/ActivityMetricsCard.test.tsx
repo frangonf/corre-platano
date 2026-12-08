@@ -157,7 +157,9 @@ describe("activity metrics card", () => {
       await screen.findByRole("region", { name: m.activities_metrics_label() }),
     ).toBeVisible();
     expect(
-      screen.getByText("HR-reserve TRIMP", { selector: "h3" }),
+      screen.getByText(m.activities_metric_hr_reserve_trimp(), {
+        selector: "h3",
+      }),
     ).toBeVisible();
     expect(screen.getAllByText("12.5 AU").length).toBeGreaterThan(0);
     expect(
@@ -191,14 +193,44 @@ describe("activity metrics card", () => {
     const group = summary.closest("details");
     expect(group).not.toHaveAttribute("open");
     expect(
-      screen.getByText("Session-RPE load", { selector: "h3" }),
+      screen.getByText(m.activities_metric_session_rpe_load(), {
+        selector: "h3",
+      }),
     ).not.toBeVisible();
     expect(
       screen.getByText(m.activities_flag_insufficient_coverage()),
     ).not.toBeVisible();
     expect(
-      screen.getByText("HR-reserve TRIMP", { selector: "h3" }),
+      screen.getByText(m.activities_metric_hr_reserve_trimp(), {
+        selector: "h3",
+      }),
     ).toBeVisible();
+  });
+
+  it("shows Unavailable instead of a broken pace for non-positive speed", async () => {
+    const value = result();
+    renderCard({
+      activityMetrics: vi.fn().mockResolvedValue({
+        ...report(),
+        gapPace: {
+          ...value,
+          metric: "gap_pace",
+          label: "Grade-adjusted pace",
+          unit: "m/s",
+          value: 0,
+        },
+      }),
+    });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: m.activities_metric_gap_pace(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getAllByText(m.activities_value_unavailable()).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/Infinity|NaN/)).not.toBeInTheDocument();
   });
 
   it("shows all populated recorded FIT workout summaries", async () => {
