@@ -20,6 +20,17 @@ const TOGGLEABLE: ConsentCategory[] = [
   "notes",
 ];
 
+/** Registry messages for the Rust key-test codes. */
+const COACH_KEY_TEST_MESSAGES: Record<string, () => string> = {
+  invalidCredential: m.settings_coach_key_test_invalid_credential,
+  modelUnavailable: m.settings_coach_key_test_model_unavailable,
+  offline: m.settings_coach_key_test_offline,
+  ok: m.settings_coach_key_test_ok,
+  providerProtocol: m.settings_coach_key_test_provider_protocol,
+  rateLimited: m.settings_coach_key_test_rate_limited,
+  timeout: m.settings_coach_key_test_timeout,
+};
+
 export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
   const queryClient = useQueryClient();
   const configQuery = useQuery(coachConfigQuery(api));
@@ -52,8 +63,14 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
     setStatus(m.settings_coach_key_testing());
     try {
       const result = await api.testKey();
-      setStatus(result.message);
-      setErrorDetail(undefined);
+      const mapped = COACH_KEY_TEST_MESSAGES[result.code]?.();
+      setStatus(mapped ?? m.common_error_generic());
+      // The provider-protocol message carries the HTTP status for diagnostics.
+      setErrorDetail(
+        mapped === undefined || result.code === "providerProtocol"
+          ? result.message
+          : undefined,
+      );
     } catch (error) {
       setStatus(m.common_error_generic());
       setErrorDetail(String(error));
