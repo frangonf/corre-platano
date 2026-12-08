@@ -396,4 +396,48 @@ describe("PlannerPage", () => {
       within(editor!).getByLabelText(m.planner_form_intensity_low()),
     ).toHaveAttribute("type", "number");
   });
+
+  it("rejects an unparseable pace range instead of dropping the intensity", async () => {
+    const api = plannerApi();
+    render(
+      <PlannerPage
+        api={api}
+        calendar={calendar}
+        activities={[]}
+        progress={<p>Recorded progress</p>}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+      />,
+    );
+
+    const editor = screen
+      .getByText(m.planner_create_heading())
+      .closest("details");
+    expect(editor).not.toBeNull();
+    fireEvent.click(screen.getByText(m.planner_create_heading()));
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_plan_date()),
+      { target: { value: "2026-09-21" } },
+    );
+    fireEvent.click(
+      within(editor!).getByLabelText(m.planner_structure_enabled()),
+    );
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_label()),
+      { target: { value: "pace" } },
+    );
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_low()),
+      { target: { value: "5 min" } },
+    );
+
+    fireEvent.click(
+      within(editor!).getByRole("button", { name: m.planner_create_submit() }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      m.planner_form_intensity_invalid(),
+    );
+    expect(api.createPlan).not.toHaveBeenCalled();
+  });
 });
