@@ -307,6 +307,12 @@ describe("coach page", () => {
     renderPage(api);
 
     expect(await screen.findByText("Your week was steady.")).toBeVisible();
+    expect(
+      screen.getByText(m.coach_message_role_user(), { selector: "span" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.coach_message_role_assistant(), { selector: "span" }),
+    ).toBeVisible();
 
     // Steps and Sources stay collapsed and precede the response.
     const article = screen
