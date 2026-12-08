@@ -1008,6 +1008,11 @@ function MessageBubble({
     >
       <div className="mb-2 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-stone-300">
+            {isUser
+              ? m.coach_message_role_user()
+              : m.coach_message_role_assistant()}
+          </span>
           <time
             dateTime={new Date(message.createdAtUtc * 1_000).toISOString()}
             className="text-xs text-stone-500"
