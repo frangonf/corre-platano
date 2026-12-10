@@ -50,7 +50,7 @@ The application is one React/Vite frontend in `src/` and one Tauri/Rust crate in
 ## Supply chain, hooks, and CI
 
 - `pnpm-workspace.yaml` enforces `saveExact: true`, `minimumReleaseAge: 1440` (24 hours), `trustPolicy: no-downgrade`, `blockExoticSubdeps: true`, strict peer dependencies, and `allowBuilds` restrictions (`mise.toml` enforces `lockfile = true` and `minimum_release_age = "1d"`).
-- `.github/dependabot.yml` runs weekly grouped `cargo` (`/src-tauri`, minor/patch), `npm` (`/`, minor/patch), and `github-actions` updates with a 7-day cooldown alongside GitHub's UI **Grouped security updates**.
+- `.github/dependabot.yml` runs weekly grouped `cargo` (`/src-tauri`, minor/patch), `npm` (`/`, minor/patch), and `github-actions` updates with a 7-day cooldown alongside GitHub's UI **Grouped security updates**. `.github/workflows/dependabot-automerge.yml` enables squash auto-merge on Dependabot PRs when every bump is patch or minor (patch only below 1.0; the rest stay manual), and an hourly job merges `main` into auto-merge PRs that fell behind and dispatches CI on them, since the ruleset requires up-to-date branches.
 - `hk.pkl` runs Prettier, `oxlint --no-error-on-unmatched-pattern`, `typecheck`, `rustfmt`, `clippy`, `actions:lint` (using `.github/actionlint.yaml` until `actionlint` includes `ubuntu-26.04`), and `actions:audit` (`.github/zizmor.yml` sets `rules: {}` with no suppressions); `ci/src/index.ts` pins multi-arch OCI digests on base images.
 - `.gitignore` uses default-deny (`*`, `!*/`); allowlist new tracked top-level, doc, script, or config files explicitly with `!/...`.
 
