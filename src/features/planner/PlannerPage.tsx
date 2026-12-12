@@ -1,21 +1,20 @@
+import { SessionEffort } from "@/features/activities/SessionEffort";
+import { rememberedCalendarDate, reportedEffort } from "./journal";
+import { MonthCalendar } from "./MonthCalendar";
 import {
-  reportedEffort,
-  SessionEffort,
-} from "@/features/activities/SessionEffort";
-import { monthLanguage } from "./month-language";
+  actualSummary,
+  actualTitle,
+  planStatusLabel,
+  planTitle,
+  targetSummary,
+} from "./calendar-labels";
+import { ChevronRight } from "lucide-react";
 import { reschedule } from "./reschedule";
 import { GuidedWorkout } from "./GuidedWorkout";
 import type { Scenario } from "./training-block";
 import { TrainingBlock } from "./TrainingBlock";
 import { Button } from "@/components/ui/button";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
-import {
-  createViewMonthGrid,
-  type CalendarEventExternal,
-} from "@schedule-x/calendar";
-import { createCalendarControlsPlugin } from "@schedule-x/calendar-controls";
-import { createEventsServicePlugin } from "@schedule-x/events-service";
-import { ScheduleXCalendar, useCalendarApp } from "@schedule-x/react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   useEffect,
@@ -24,8 +23,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import "temporal-polyfill/global";
-import "@schedule-x/theme-default/dist/index.css";
+import { Temporal } from "temporal-polyfill";
 
 import type { ActivityListItem } from "@/lib/activity-library";
 import {
@@ -33,11 +31,7 @@ import {
   formatLocalDateWithYear,
   localDateOffset,
 } from "@/lib/date";
-import {
-  formatDistance,
-  formatDuration,
-  sportName,
-} from "@/features/activities/format";
+import { sportName } from "@/features/activities/format";
 import { m } from "@/paraglide/messages.js";
 import type {
   CalendarActualActivity,
@@ -83,108 +77,6 @@ function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
   return input;
 }
 
-function planTitle(plan: Plan): string {
-  return (
-    plan.title?.trim() ||
-    m.planner_title_fallback({ sport: sportName(plan.sport) })
-  );
-}
-
-function planStatusLabel(status: Plan["status"]): string {
-  switch (status) {
-    case "completed":
-      return m.planner_status_completed();
-    case "skipped":
-      return m.planner_status_skipped();
-    case "cancelled":
-      return m.planner_status_cancelled();
-    default:
-      return m.planner_status_planned();
-  }
-}
-
-function scheduleXEventId(prefix: string, sourceId: string): string {
-  return `${prefix}-${sourceId.replaceAll(/[^a-zA-Z0-9_-]/g, "-")}`;
-}
-
-function actualTitle(actual: CalendarActualActivity): string {
-  const values = { sport: sportName(actual.sport) };
-  return actual.origin === "fit"
-    ? m.planner_actual_title_recorded(values)
-    : m.planner_actual_title_manual(values);
-}
-
-function actualSummary(actual: CalendarActualActivity): string {
-  const parts: string[] = [];
-  if (actual.durationSeconds != null) {
-    parts.push(formatDuration(actual.durationSeconds));
-  }
-  if (actual.distanceM != null) {
-    parts.push(formatDistance(actual.distanceM));
-  }
-  if (actual.sessionRpe != null) {
-    parts.push(m.planner_actual_summary_rpe({ value: actual.sessionRpe }));
-  }
-  return parts.join(" · ");
-}
-
-function calendarEvents(
-  plans: Plan[],
-  actualActivities: CalendarActualActivity[],
-): CalendarEventExternal[] {
-  const planItems = plans.map((plan) => {
-    if (plan.localTime) {
-      const start = Temporal.ZonedDateTime.from(
-        `${plan.localDate}T${plan.localTime}:00[Europe/Madrid]`,
-      );
-      return {
-        id: plan.id,
-        title: planTitle(plan),
-        start,
-        end: start.add({
-          seconds: Math.round(plan.targetDurationSeconds ?? 3_600),
-        }),
-        description: planStatusLabel(plan.status),
-        calendarId: "planned",
-        _options: { disableDND: true, disableResize: true },
-      };
-    }
-    const date = Temporal.PlainDate.from(plan.localDate);
-    return {
-      id: plan.id,
-      title: planTitle(plan),
-      start: date,
-      end: date,
-      description: planStatusLabel(plan.status),
-      calendarId: "planned",
-      _options: { disableDND: true, disableResize: true },
-    };
-  });
-  const actualItems = actualActivities.map((actual) => {
-    const date = Temporal.PlainDate.from(actual.localDate);
-    const summary = actualSummary(actual);
-    return {
-      id: scheduleXEventId("actual", actual.activityId),
-      title: `${actualTitle(actual)}${actual.distanceM == null ? "" : ` · ${formatDistance(actual.distanceM)}`}`,
-      start: date,
-      end: date,
-      description: summary || m.planner_event_recorded_activity(),
-      calendarId: actual.origin === "fit" ? "recorded" : "manual",
-      _options: { disableDND: true, disableResize: true },
-    } satisfies CalendarEventExternal;
-  });
-  return [...planItems, ...actualItems];
-}
-
-function rememberedCalendarDate(): Temporal.PlainDate {
-  const saved = localStorage.getItem("planner-selected-date");
-  try {
-    return Temporal.PlainDate.from(saved || localDateOffset(0));
-  } catch {
-    return Temporal.PlainDate.from(localDateOffset(0));
-  }
-}
-
 type PlannerCalendarView = "month" | "week";
 
 function ActualActivityCard({
@@ -221,105 +113,6 @@ function ActualActivityCard({
     </button>
   ) : (
     <article className={className}>{content}</article>
-  );
-}
-
-function targetSummary(plan: Plan): string {
-  const parts: string[] = [];
-  if (plan.targetDurationSeconds) {
-    parts.push(
-      m.planner_duration_minutes({
-        value: Math.round(plan.targetDurationSeconds / 60),
-      }),
-    );
-  }
-  if (plan.targetDistanceM) {
-    parts.push(
-      m.common_distance_km({
-        value: formatDecimal(plan.targetDistanceM / 1_000, 2),
-      }),
-    );
-  }
-  return parts.join(" · ");
-}
-
-function MonthCalendar({
-  plans,
-  actualActivities,
-  selectedDate,
-  onSelectDate,
-}: {
-  plans: Plan[];
-  actualActivities: CalendarActualActivity[];
-  selectedDate: string;
-  onSelectDate: (date: string) => void;
-}) {
-  const [calendarControls] = useState(() => createCalendarControlsPlugin());
-  const [eventsService] = useState(() => createEventsServicePlugin());
-  const calendarApp = useCalendarApp(
-    {
-      views: [createViewMonthGrid()],
-      defaultView: "month-grid",
-      ...monthLanguage(),
-      selectedDate: Temporal.PlainDate.from(selectedDate),
-      firstDayOfWeek: 1,
-      timezone: "Europe/Madrid",
-      isResponsive: false,
-      isDark: true,
-      monthGridOptions: { nEventsPerDay: 3 },
-      calendars: {
-        planned: {
-          colorName: "planned",
-          darkColors: {
-            main: "#fde047",
-            container: "#713f12",
-            onContainer: "#fef9c3",
-          },
-        },
-        recorded: {
-          colorName: "recorded",
-          darkColors: {
-            main: "#86efac",
-            container: "#14532d",
-            onContainer: "#dcfce7",
-          },
-        },
-        manual: {
-          colorName: "manual",
-          darkColors: {
-            main: "#93c5fd",
-            container: "#1e3a8a",
-            onContainer: "#dbeafe",
-          },
-        },
-      },
-      events: calendarEvents(plans, actualActivities),
-      callbacks: {
-        onSelectedDateUpdate: (date) => onSelectDate(date.toString()),
-        onClickDate: (date) => onSelectDate(date.toString()),
-        onEventClick: (event) => {
-          const plan = plans.find((candidate) => candidate.id === event.id);
-          if (plan) onSelectDate(plan.localDate);
-        },
-      },
-    },
-    [eventsService, calendarControls],
-  );
-
-  useEffect(() => {
-    eventsService.set(calendarEvents(plans, actualActivities));
-  }, [actualActivities, eventsService, plans]);
-
-  useEffect(() => {
-    calendarControls.setDate(Temporal.PlainDate.from(selectedDate));
-  }, [calendarControls, selectedDate]);
-
-  if (!calendarApp)
-    return <p role="status">{m.planner_calendar_preparing()}</p>;
-  return (
-    <div className="sx-react-calendar-wrapper h-fit overflow-hidden rounded-3xl bg-stone-900 text-stone-950">
-      <ScheduleXCalendar calendarApp={calendarApp} />
-    </div>
   );
 }
 
@@ -472,12 +265,16 @@ function WeekList({
 }
 
 function CalendarSurface({
+  loadingCalendar,
+  addButton,
   plans,
   actualActivities,
   selectedDate,
   onSelectDate,
   onSelectActivity,
 }: {
+  loadingCalendar: boolean;
+  addButton: ReactNode;
   plans: Plan[];
   actualActivities: CalendarActualActivity[];
   selectedDate: string;
@@ -487,7 +284,7 @@ function CalendarSurface({
   const [view, setView] = useState<PlannerCalendarView>(() => {
     const saved = localStorage.getItem("planner-calendar-view-v2");
     if (saved === "week" || saved === "month") return saved;
-    return window.matchMedia("(max-width: 640px)").matches ? "week" : "month";
+    return "month";
   });
   const selectView = (nextView: PlannerCalendarView) => {
     setView(nextView);
@@ -500,28 +297,131 @@ function CalendarSurface({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] rounded-2xl border border-white/10 bg-stone-900 p-1">
-        {(["month", "week"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={view === option}
-            onClick={() => selectView(option)}
-            className="min-h-11 rounded-xl px-2 text-sm font-semibold wrap-anywhere capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
-          >
-            {option === "month"
-              ? m.planner_view_month()
-              : m.planner_view_week()}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1">
+          {(["month", "week"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={view === option}
+              onClick={() => selectView(option)}
+              className="aria-pressed:text-brand min-h-11 rounded-xl px-3 text-sm font-semibold text-stone-400 hover:bg-white/5 aria-pressed:bg-yellow-300/10"
+            >
+              {option === "month"
+                ? m.planner_view_month()
+                : m.planner_view_week()}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold hover:bg-white/5"
+          onClick={() => onSelectDate(localDateOffset(0))}
+        >
+          {m.layout_nav_today()}
+        </button>
+        {view === "week" && addButton}
       </div>
       {view === "month" ? (
-        <MonthCalendar
-          plans={plans}
-          actualActivities={actualActivities}
-          selectedDate={selectedDate}
-          onSelectDate={onSelectDate}
-        />
+        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+          <MonthCalendar
+            loading={loadingCalendar}
+            plans={plans}
+            actualActivities={actualActivities}
+            selectedDate={selectedDate}
+            onSelectDate={onSelectDate}
+          />
+          <section className="bg-surface min-w-0 rounded-3xl border border-white/10 p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                className="min-w-[7rem] flex-1 text-base font-bold first-letter:uppercase"
+                aria-live="polite"
+              >
+                {m.planner_agenda_heading({
+                  weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
+                    formattingLocale(),
+                    { weekday: "long" },
+                  ),
+                  date: formatLocalDateWithYear(selectedDate),
+                })}
+              </h2>
+              {addButton}
+            </div>
+            {agendaPlans.length === 0 && agendaActuals.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-dashed border-white/10 p-3 text-sm text-stone-400">
+                {m.planner_agenda_empty()}
+              </p>
+            ) : (
+              <div className="mt-3 divide-y divide-stone-800 text-sm">
+                {agendaPlans.map((plan) => (
+                  <button
+                    type="button"
+                    key={plan.id}
+                    className="flex min-h-11 w-full items-center gap-3 py-3 text-left hover:bg-white/5"
+                    onClick={() =>
+                      document.getElementById("plan-" + plan.id)?.focus()
+                    }
+                  >
+                    <span className="border-brand min-w-0 flex-1 border-l-2 pl-3 wrap-anywhere">
+                      <strong className="block">{planTitle(plan)}</strong>
+                      <span className="mt-1 block text-xs text-stone-300">
+                        {[
+                          plan.localTime || m.planner_any_time(),
+                          targetSummary(plan),
+                          planStatusLabel(plan.status),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+                {agendaActuals.map((actual) =>
+                  actual.origin === "fit" ? (
+                    <button
+                      key={`actual:${actual.activityId}`}
+                      type="button"
+                      className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 p-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 active:scale-[0.99]"
+                      onClick={() => onSelectActivity(actual.activityId)}
+                      aria-label={m.planner_actual_open_label({
+                        title: actualTitle(actual),
+                      })}
+                    >
+                      <span className="min-w-0">
+                        <strong className="block">{actualTitle(actual)}</strong>
+                        {actualSummary(actual) && (
+                          <span className="mt-1 block text-xs text-stone-300">
+                            {actualSummary(actual)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-stone-400">
+                        {m.planner_actual_view_link()}
+                      </span>
+                    </button>
+                  ) : (
+                    <div
+                      key={`actual:${actual.activityId}`}
+                      className="p-3 wrap-anywhere"
+                    >
+                      <strong>
+                        {actual.localTime || m.planner_actual_manual_time()}
+                      </strong>{" "}
+                      · {actualTitle(actual)}
+                      {actualSummary(actual)
+                        ? ` · ${actualSummary(actual)}`
+                        : ""}
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+          </section>
+        </div>
       ) : (
         <WeekList
           plans={plans}
@@ -531,79 +431,15 @@ function CalendarSurface({
           onSelectActivity={onSelectActivity}
         />
       )}
-      {view === "month" && (
-        <section className="rounded-3xl border border-white/10 bg-stone-900 p-4">
-          <h2 className="text-lg font-semibold">
-            {m.planner_agenda_heading({
-              weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
-                formattingLocale(),
-                { weekday: "long" },
-              ),
-              date: formatLocalDateWithYear(selectedDate),
-            })}
-          </h2>
-          {agendaPlans.length === 0 && agendaActuals.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-white/10 p-3 text-sm text-stone-400">
-              {m.planner_agenda_empty()}
-            </p>
-          ) : (
-            <div className="mt-3 divide-y divide-stone-800 text-sm">
-              {agendaPlans.map((plan) => (
-                <button
-                  type="button"
-                  key={plan.id}
-                  className="min-h-11 w-full p-3 text-left"
-                  onClick={() =>
-                    document.getElementById("plan-" + plan.id)?.focus()
-                  }
-                >
-                  <strong>{plan.localTime || m.planner_any_time()}</strong> ·{" "}
-                  {planTitle(plan)}
-                </button>
-              ))}
-              {agendaActuals.map((actual) =>
-                actual.origin === "fit" ? (
-                  <button
-                    key={`actual:${actual.activityId}`}
-                    type="button"
-                    className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 p-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 active:scale-[0.99]"
-                    onClick={() => onSelectActivity(actual.activityId)}
-                    aria-label={m.planner_actual_open_label({
-                      title: actualTitle(actual),
-                    })}
-                  >
-                    <span className="min-w-0">
-                      <strong className="block">{actualTitle(actual)}</strong>
-                      {actualSummary(actual) && (
-                        <span className="mt-1 block text-xs text-stone-300">
-                          {actualSummary(actual)}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-xs font-semibold text-stone-400">
-                      {m.planner_actual_view_link()}
-                    </span>
-                  </button>
-                ) : (
-                  <div key={`actual:${actual.activityId}`} className="p-3">
-                    <strong>
-                      {actual.localTime || m.planner_actual_manual_time()}
-                    </strong>{" "}
-                    · {actualTitle(actual)}
-                    {actualSummary(actual) ? ` · ${actualSummary(actual)}` : ""}
-                  </div>
-                ),
-              )}
-            </div>
-          )}
-        </section>
-      )}
     </div>
   );
 }
 
 type PlannerPageProps = {
+  loadingCalendar?: boolean;
+  onViewDate?: (date: string) => void;
   onAskCoach?: (topic: "week" | "progress" | "block", day: string) => void;
+  initialDate?: string;
   initialTab?: "calendar" | "progress" | undefined;
   initialPlanId?: string | undefined;
   api: PlannerApi;
@@ -616,6 +452,9 @@ type PlannerPageProps = {
 };
 
 export function PlannerPage({
+  loadingCalendar = false,
+  onViewDate,
+  initialDate,
   initialTab = "calendar",
   onAskCoach,
   initialPlanId,
@@ -631,7 +470,10 @@ export function PlannerPage({
   const [tab, setTab] = useState<"calendar" | "progress">(initialTab);
   const initialPlan = calendar.plans.find((plan) => plan.id === initialPlanId);
   const [selectedDate, setSelectedDate] = useState(
-    () => initialPlan?.localDate ?? rememberedCalendarDate().toString(),
+    () =>
+      initialPlan?.localDate ??
+      initialDate ??
+      rememberedCalendarDate().toString(),
   );
   const proposal = reschedule(calendar, localDateOffset(0));
   const editor = useRef<HTMLDetailsElement>(null);
@@ -647,7 +489,14 @@ export function PlannerPage({
   const [undoKey, setUndoKey] = useState<string>();
 
   const selectDate = (date: string) => {
-    if (!date) return;
+    if (
+      !date ||
+      date.length !== 10 ||
+      date < "0001-01-01" ||
+      date > "9999-12-31"
+    )
+      return;
+    onViewDate?.(date);
     propose(undefined);
     setSelectedDate(date);
     localStorage.setItem("planner-selected-date", date);
@@ -772,49 +621,29 @@ export function PlannerPage({
     <section className="mt-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">{m.planner_page_title()}</h1>
-        {tab === "calendar" && (
-          <Button
-            onClick={() => {
-              if (editor.current) {
-                editor.current.open = true;
-                editor.current
-                  .querySelector<HTMLInputElement>("input[name=title]")
-                  ?.focus();
-                editor.current.scrollIntoView?.({ block: "start" });
-              }
-            }}
-          >
-            {m.ux_add_plan({ date: formatLocalDate(selectedDate) })}
-          </Button>
-        )}
+        <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-stone-900 p-1">
+          {(["calendar", "progress"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTab(value)}
+              aria-pressed={tab === value}
+              className="min-h-11 rounded-xl px-2 text-xs font-semibold wrap-anywhere capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950 min-[360px]:text-sm"
+            >
+              {value === "calendar"
+                ? m.planner_tab_calendar()
+                : m.planner_tab_progress()}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] rounded-2xl border border-white/10 bg-stone-900 p-1">
-        {(["calendar", "progress"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            aria-pressed={tab === value}
-            className="min-h-11 rounded-xl px-2 text-sm font-semibold wrap-anywhere capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
-          >
-            {value === "calendar"
-              ? m.planner_tab_calendar()
-              : m.planner_tab_progress()}
-          </button>
-        ))}
-      </div>
-
-      {onAskCoach && (
+      {onAskCoach && tab === "progress" && (
         <button
           type="button"
           className="min-h-11 text-sm font-semibold text-yellow-300"
-          onClick={() =>
-            onAskCoach(tab === "calendar" ? "week" : "progress", selectedDate)
-          }
+          onClick={() => onAskCoach("progress", selectedDate)}
         >
-          {tab === "calendar"
-            ? m.ux_ask_week({ date: formatLocalDate(selectedDate) })
-            : m.ux_ask_goals()}
+          {m.ux_ask_goals()}
         </button>
       )}
       {tab === "progress" ? (
@@ -828,8 +657,24 @@ export function PlannerPage({
           progress
         )
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-3">
           <CalendarSurface
+            loadingCalendar={loadingCalendar}
+            addButton={
+              <Button
+                onClick={() => {
+                  if (editor.current) {
+                    editor.current.open = true;
+                    editor.current
+                      .querySelector<HTMLInputElement>("input[name=title]")
+                      ?.focus();
+                    editor.current.scrollIntoView?.({ block: "start" });
+                  }
+                }}
+              >
+                {m.ux_add_plan({ date: formatLocalDate(selectedDate) })}
+              </Button>
+            }
             plans={calendar.plans}
             actualActivities={calendar.actualActivities}
             selectedDate={selectedDate}
@@ -837,6 +682,15 @@ export function PlannerPage({
             onSelectActivity={onSelectActivity}
           />
 
+          {onAskCoach && (
+            <button
+              type="button"
+              className="min-h-11 text-left text-sm font-semibold text-yellow-300"
+              onClick={() => onAskCoach("week", selectedDate)}
+            >
+              {m.ux_ask_week({ date: formatLocalDate(selectedDate) })}
+            </button>
+          )}
           {proposal && (
             <details className="panel" key={proposal.plan.id}>
               <summary className="font-bold text-yellow-200">
@@ -996,6 +850,7 @@ export function PlannerPage({
           </details>
 
           <JournalAndTemplates
+            selectedDate={selectedDate}
             api={api}
             calendar={calendar}
             shoes={shoes}
@@ -1255,6 +1110,7 @@ function NumberField({
 }
 
 function JournalAndTemplates({
+  selectedDate,
   api,
   calendar,
   shoes,
@@ -1263,6 +1119,7 @@ function JournalAndTemplates({
   setError,
   setUndoKey,
 }: {
+  selectedDate: string;
   api: PlannerApi;
   calendar: PlannerCalendar;
   shoes: { id: string; name: string }[];
@@ -1365,7 +1222,8 @@ function JournalAndTemplates({
           className="mt-5 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            const data = new FormData(event.currentTarget);
+            const form = event.currentTarget;
+            const data = new FormData(form);
             const planId = formString(data, "planId");
             const plan = calendar.plans.find(
               (candidate) => candidate.id === planId,
@@ -1388,6 +1246,7 @@ function JournalAndTemplates({
             void api
               .createManualActivity(input, calendar.calendarRevision, key)
               .then(async () => {
+                form.reset();
                 setStatus(m.planner_manual_saved_status());
                 setUndoKey(key);
                 await onChanged();
@@ -1399,7 +1258,8 @@ function JournalAndTemplates({
             name="date"
             type="date"
             required
-            defaultValue={localDateOffset(0)}
+            key={selectedDate}
+            defaultValue={selectedDate}
             aria-label={m.planner_manual_date_label()}
             className="min-h-11 rounded-xl bg-stone-950 px-3"
           />
@@ -1586,7 +1446,9 @@ function JournalAndTemplates({
                   name="date"
                   type="date"
                   required
-                  defaultValue={localDateOffset(0)}
+                  aria-label={m.planner_form_plan_date()}
+                  key={selectedDate}
+                  defaultValue={selectedDate}
                   className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
                 />
                 <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
