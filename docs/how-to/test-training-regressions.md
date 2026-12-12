@@ -40,7 +40,9 @@ mise run test:browser
 
 GitHub runs this check alongside the project checks. The browser opens the production build on loopback with a fixed date, a test-only Inter font and synthetic Tauri responses. Unexpected commands, external requests, JavaScript errors and horizontal page overflow fail the tests. The calendar also checks touch height and keyboard focus across New Year.
 
-For an intentional design change, review the actual and difference images in `reports/browser`. After rebuilding, update the affected references only. For example, to accept a reviewed change to the Galician month, run the following and inspect the resulting PNG before committing it.
+Review the actual and difference images in `reports/browser`. On GitHub, failed screenshot checks save the same images in the `browser-diffs` artifact for three days.
+
+For an intentional design change, rebuild and update the affected references only. For example, to accept a reviewed change to the Galician month, run the following and inspect the resulting PNG before committing it.
 
 ```sh
 mise exec -- pnpm exec playwright test --grep "calendar in gl" --update-snapshots=changed
