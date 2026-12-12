@@ -1317,6 +1317,8 @@ function JournalAndTemplates({
   setError: (value: string | undefined) => void;
   setUndoKey: (value: string | undefined) => void;
 }) {
+  const [duplicate, setDuplicate] = useState<string>();
+  const [logging, setLogging] = useState(false);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <details className="rounded-3xl border border-white/10 bg-stone-900 p-5">
@@ -1347,16 +1349,43 @@ function JournalAndTemplates({
                 ? { planId: plan.id, expectedPlanRevision: plan.rowRevision }
                 : {}),
             };
+            if (logging) return;
+            const candidate = JSON.stringify([
+              input.localDate,
+              input.sport,
+              calendar.calendarRevision,
+            ]);
+            if (
+              calendar.actualActivities.some(
+                (a) =>
+                  a.localDate === input.localDate && a.sport === input.sport,
+              ) &&
+              (candidate !== duplicate || !data.has("separate"))
+            ) {
+              setDuplicate(candidate);
+              return;
+            }
+            setLogging(true);
             const key = mutationKey("manual-activity");
             void api
               .createManualActivity(input, calendar.calendarRevision, key)
               .then(async () => {
                 form.reset();
+                setDuplicate(undefined);
                 setStatus(m.planner_manual_saved_status());
                 setUndoKey(key);
                 await onChanged();
               })
-              .catch((reason: unknown) => setError(String(reason)));
+              .catch((reason: unknown) => setError(String(reason)))
+              .finally(() => setLogging(false));
+          }}
+          onChange={(event) => {
+            if (
+              event.target instanceof HTMLInputElement &&
+              event.target.name === "separate"
+            )
+              return;
+            setDuplicate(undefined);
           }}
         >
           <input
@@ -1433,7 +1462,16 @@ function JournalAndTemplates({
               ))}
             </select>
           </label>
-          <button className="min-h-11 rounded-xl bg-yellow-300 px-4 font-semibold text-stone-950">
+          {duplicate && (
+            <label key={duplicate} className="action-row text-amber-200">
+              <input name="separate" type="checkbox" required />
+              {m.journal_separate()}
+            </label>
+          )}
+          <button
+            disabled={logging}
+            className="min-h-11 rounded-xl bg-yellow-300 px-4 font-semibold text-stone-950"
+          >
             {m.planner_manual_save()}
           </button>
         </form>

@@ -118,6 +118,8 @@ export const tauriPlanner: PlannerApi = {
       expectedCalendarRevision,
       idempotencyKey,
     }),
+  reconcileWorkout: (input, idempotencyKey) =>
+    invoke("reconcile_workout", { input, idempotencyKey }),
   replaceManualWithFit: (
     manualActivityId,
     expectedManualRevision,

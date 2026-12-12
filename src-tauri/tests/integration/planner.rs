@@ -849,3 +849,85 @@ fn weekly_copies_use_the_source_revision_and_undo_together() {
         vec![source]
     );
 }
+#[test]
+fn reconcile_existing_import_preserves_links_effort_and_gear_and_is_reversible() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = LibraryStorage::open(dir.path(), "Europe/Madrid").unwrap();
+    let shoe = db
+        .create_shoe(&corre_platano_lib::tracking::NewShoe {
+            name: "Day".into(),
+            brand: None,
+            model: None,
+            notes: None,
+            reminder_distance_m: None,
+        })
+        .unwrap();
+    let id = FitImportService::new(db.clone())
+        .import_bytes("run.fit", BASELINE_FIT)
+        .unwrap()
+        .activity_ids[0]
+        .clone();
+    let date = "2026-09-18";
+    let p = db.create_plan(&easy_plan(date), 0, "plan").unwrap();
+    let manual = db
+        .create_manual_activity(
+            &NewManualActivity {
+                local_date: date.into(),
+                local_time: Some("12:00".into()),
+                sport: "running".into(),
+                duration_seconds: 2500.,
+                distance_m: None,
+                note: Some("Walked a little".into()),
+                session_rpe: Some(0),
+                shoe_id: Some(shoe.id.clone()),
+                plan_id: Some(p.plan.id),
+                expected_plan_revision: Some(1),
+            },
+            1,
+            "m",
+        )
+        .unwrap()
+        .activity;
+    let mut input = corre_platano_lib::planner::ReconcileWorkout {
+        recorded_id: id.clone(),
+        manual_id: manual.id.clone(),
+        manual_revision: manual.row_revision,
+        recorded_revision: 1,
+        calendar_revision: 1,
+    };
+    assert!(db.reconcile_workout(&input, "stale").is_err());
+    input.calendar_revision = 2;
+    let total = || {
+        db.recent_activity_summary(date, date)
+            .unwrap()
+            .activity_count
+    };
+    assert_eq!(total(), 2);
+    assert_eq!(db.reconcile_workout(&input, "combine").unwrap(), 3);
+    assert_eq!(db.reconcile_workout(&input, "combine").unwrap(), 3);
+    assert_eq!(total(), 1);
+    let calendar = db.planner_calendar(date, date).unwrap();
+    assert_eq!(calendar.actual_activities.len(), 1);
+    assert_eq!(calendar.plans[0].actuals[0].activity_id, id);
+    assert_eq!(calendar.actual_activities[0].session_rpe, Some(0));
+    assert_eq!(calendar.actual_activities[0].note, manual.note);
+    assert_eq!(db.activity_shoe(&id).unwrap().unwrap().id, shoe.id);
+    db.undo_planner_mutation("combine", 3, "undo").unwrap();
+    assert_eq!(total(), 2);
+    assert!(db.activity_shoe(&id).unwrap().is_none());
+    assert_eq!(
+        db.planner_calendar(date, date).unwrap().plans[0].actuals[0].activity_id,
+        manual.id
+    );
+    let recorded = db.activity_detail(&id).unwrap().unwrap().activity;
+    assert_eq!(recorded.session_rpe, None);
+    assert_eq!(recorded.note, None);
+    db.update_activity_annotations(&id, recorded.row_revision, Some("Different"), Some(9))
+        .unwrap();
+    input.recorded_revision = recorded.row_revision + 1;
+    input.manual_revision += 2;
+    input.calendar_revision = 4;
+    assert!(db.reconcile_workout(&input, "conflict").is_err());
+    assert_eq!(total(), 2);
+    assert_eq!(db.calendar_revision().unwrap(), 4);
+}
