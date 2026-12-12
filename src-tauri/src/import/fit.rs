@@ -499,7 +499,7 @@ fn raw_json(record: &FitDataRecord) -> Result<String, FitDecodeError> {
     })
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub(crate) fn sha256(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }

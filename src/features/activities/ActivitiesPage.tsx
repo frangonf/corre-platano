@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { ArrowRightLeft, ChevronRight, Search } from "lucide-react";
+import { WorkoutInbox } from "./WorkoutInbox";
 import { ComparisonGrid } from "@/features/tracking/TrackingPage";
 import type { TrackingApi } from "@/lib/tracking";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export function ActivitiesPage({
     },
   });
   const [selectedJobId, setSelectedJobId] = useState<number>();
-  const currentJobId = importJobId ?? selectedJobId;
+  const currentJobId = selectedJobId ?? importJobId;
   const activities = useQuery({
     ...activitiesListOptions(api),
     networkMode: "always",
@@ -182,6 +183,7 @@ export function ActivitiesPage({
             : m.activities_import_button()}
         </Button>
       </div>
+      <WorkoutInbox onJob={setSelectedJobId} />
       {importMutation.isError && <p role="alert">{m.ux_first_failed()}</p>}
       {activities.data.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
