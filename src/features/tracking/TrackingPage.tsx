@@ -1,3 +1,4 @@
+import { RouteAtlas } from "./RouteAtlas";
 import { Insights } from "./Insights";
 import { achievementLabel } from "@/lib/tracking";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
@@ -77,6 +78,7 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
       </TrackingSection>
 
       <Insights day={onDate} />
+      <RouteAtlas />
       <TrackingSection icon={Trophy} title={m.tracking_achievements_title()}>
         {data.achievements.length === 0 ? (
           <EmptyState>{m.tracking_achievements_empty()}</EmptyState>
