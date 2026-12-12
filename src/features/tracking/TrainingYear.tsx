@@ -16,6 +16,84 @@ type YearReport = {
   milestone: number | null;
   highlights: [string, string, number][];
 };
+function MonthStory({ report, year }: { report: YearReport; year: number }) {
+  const months = report.months.flatMap((count, i) =>
+    count ? [{ count, i }] : [],
+  );
+  const [index, set] = useState(0);
+  const selected = months[Math.min(index, months.length - 1)];
+  if (!selected) return null;
+  const { count, i } = selected;
+  const month = new Date(year, i, 1).toLocaleString(formattingLocale(), {
+    month: "long",
+  });
+  const records = report.highlights.filter(
+    ([, date]) => Number(date.slice(5, 7)) === i + 1,
+  );
+  const total = report.months.slice(0, i + 1).reduce((a, b) => a + b, 0);
+  return (
+    <section className="mb-4 rounded-2xl bg-gradient-to-br from-teal-950 to-stone-950 p-4">
+      <div aria-live="polite" className="flex items-center gap-3">
+        <img
+          alt=""
+          key={i}
+          className="w-16 motion-safe:animate-[bounce_0.7s_ease-in-out_1]"
+          src="/brand/correplatano-mascot.webp"
+        />
+        <div>
+          <h3 className="text-xl font-black capitalize">
+            {month} · {count}
+          </h3>
+          <p className="text-sm">{m.v_story({ total })}</p>
+          <strong className="text-teal-300">
+            {count === Math.max(...report.months)
+              ? m.v_busiest()
+              : index === 0
+                ? m.v_begin()
+                : m.v_next()}
+          </strong>
+        </div>
+      </div>
+      {records.map(([activityId, date, d]) => (
+        <Link
+          className="action-row"
+          key={activityId}
+          to="/activities/$activityId"
+          params={{ activityId }}
+        >
+          {m.v_record({
+            day: formatLocalDateWithYear(date),
+            distance: formatDistance(d),
+          })}
+        </Link>
+      ))}
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          aria-label={m.v_prev_month()}
+          disabled={!index}
+          onClick={() => set(index - 1)}
+        >
+          ←
+        </Button>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full bg-teal-300 motion-safe:transition-[width] motion-safe:duration-500"
+            style={{ width: (100 * total) / report.sessions + "%" }}
+          />
+        </div>
+        <Button
+          variant="outline"
+          aria-label={m.v_next_month()}
+          disabled={index >= months.length - 1}
+          onClick={() => set(index + 1)}
+        >
+          →
+        </Button>
+      </div>
+    </section>
+  );
+}
 export function TrainingYear() {
   const now = new Date().getFullYear();
   const [year, setYear] = useState(now);
@@ -125,6 +203,7 @@ export function TrainingYear() {
               );
             })}
           </ol>
+          <MonthStory key={sport + year} report={r} year={year} />
           {r.highlights.length > 0 && (
             <>
               <h3 className="font-bold">{m.rd_longest()}</h3>
