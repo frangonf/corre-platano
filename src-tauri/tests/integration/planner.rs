@@ -765,3 +765,62 @@ fn step(role: StepRole, target_kind: StepTargetKind, target_value: f64) -> Worko
         intensity_high: None,
     }
 }
+#[test]
+fn weekly_copies_use_the_source_revision_and_undo_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let storage = LibraryStorage::open(dir.path(), "Europe/Madrid").unwrap();
+    let mut input = easy_plan("2026-12-28");
+    input.target_rpe = Some(0);
+    input.notes = Some("Grass".to_owned());
+    input.local_time = Some("08:00".to_owned());
+    input.blocks[0].repeat_count = Some(2);
+    let source = storage.create_plan(&input, 0, "original").unwrap().plan;
+    let copy = |date: &str, revision: i64| {
+        serde_json::from_value::<PlannerBatchChange>(serde_json::json!({
+            "operation":"copyPlan",
+            "input":{"sourcePlanId":source.id,"expectedRowRevision":revision,"localDate":date}
+        }))
+        .unwrap()
+    };
+    assert!(
+        storage
+            .apply_planner_batch("stale", &[copy("2027-01-04", 1), copy("2027-01-11", 2)], 1)
+            .is_err()
+    );
+    assert!(
+        storage
+            .apply_planner_batch("same-day", &[copy("2026-12-28", 1)], 1)
+            .is_err()
+    );
+    assert!(
+        storage
+            .planner_calendar("2027-01-01", "2027-01-31")
+            .unwrap()
+            .plans
+            .is_empty()
+    );
+    let changes = [copy("2027-01-04", 1), copy("2027-01-11", 1)];
+    let batch = storage.apply_planner_batch("repeat", &changes, 1).unwrap();
+    assert_eq!(
+        storage.apply_planner_batch("repeat", &changes, 1).unwrap(),
+        batch
+    );
+    assert_eq!(batch.plans.len(), 2);
+    for p in &batch.plans {
+        assert_eq!(p.target_rpe, Some(0));
+        assert_eq!(p.local_time, input.local_time);
+        assert_eq!(p.notes, input.notes);
+        assert_eq!(p.blocks[0].repeat_count, Some(2));
+        assert_ne!(p.blocks[0].id, source.blocks[0].id);
+    }
+    storage
+        .undo_planner_mutation("repeat", batch.calendar_revision, "undo-repeat")
+        .unwrap();
+    assert_eq!(
+        storage
+            .planner_calendar("2026-12-28", "2027-01-31")
+            .unwrap()
+            .plans,
+        vec![source]
+    );
+}

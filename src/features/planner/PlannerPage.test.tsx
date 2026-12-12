@@ -612,3 +612,156 @@ it.each(["move", "skip"] as const)(
     }
   },
 );
+function openAgenda(status: "planned" | "completed" = "planned") {
+  localStorage.clear();
+  const api = plannerApi();
+  const onChanged = vi.fn();
+  const original = "2026-12-28";
+  const plan: PlannerCalendar["plans"][number] = {
+    id: "hill",
+    rowRevision: 2,
+    localDate: original,
+    localTime: "08:00",
+    title: "Hills",
+    sport: "running",
+    status,
+    notes: "Grass",
+    targetRpe: 0,
+    actuals: [],
+    blocks: [
+      {
+        id: "b",
+        repeatCount: 2,
+        steps: [
+          { id: "s", role: "work", targetKind: "duration", targetValue: 600 },
+        ],
+      },
+    ],
+    comparisonMethodVersion: "1",
+    comparisonDefinition: "",
+    missingDurationCount: 0,
+    missingDistanceCount: 0,
+  };
+  const view = (revision: number) => (
+    <PlannerPage
+      api={api}
+      calendar={{
+        ...calendar,
+        calendarRevision: revision,
+        plans: [plan],
+        actualActivities: [
+          {
+            activityId: "a",
+            origin: "manual",
+            localDate: "2027-01-04",
+            sport: "walking",
+          },
+        ],
+      }}
+      initialDate={original}
+      activities={[]}
+      onChanged={onChanged}
+      onSelectActivity={vi.fn()}
+      progress={null}
+    />
+  );
+  const { rerender } = render(view(3));
+  const actions = within(
+    screen.getByRole("group", { name: m.agenda_actions({ title: "Hills" }) }),
+  );
+  return { api, onChanged, actions, stale: () => rerender(view(4)) };
+}
+
+it("repeats only selected weeks across New Year from the original plan revision", async () => {
+  const { actions, api, onChanged } = openAgenda();
+  const batch = vi.mocked(api.applyBatch);
+  batch
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce({ plans: [], calendarRevision: 4 });
+  fireEvent.click(actions.getByText(m.agenda_repeat()));
+  const dates = actions.getAllByRole("checkbox");
+  expect(dates).toHaveLength(8);
+  expect(dates[0]).not.toBeChecked();
+  fireEvent.click(dates[2]!);
+  const add = actions.getByRole("button", {
+    name: m.rd_accept_block({ count: 2 }),
+  });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  await actions.findByText(m.rd_apply_error());
+  expect(batch).toHaveBeenCalledOnce();
+  fireEvent.click(add);
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(batch.mock.calls[0]).toEqual(batch.mock.calls[1]);
+  const [, changes, revision] = batch.mock.calls[0]!;
+  expect(revision).toBe(3);
+  expect(changes.map((c) => c.input.localDate)).toEqual([
+    "2027-01-11",
+    "2027-01-25",
+  ]);
+  expect(changes[0]).toEqual({
+    operation: "copyPlan",
+    input: {
+      sourcePlanId: "hill",
+      expectedRowRevision: 2,
+      localDate: "2027-01-11",
+    },
+  });
+});
+it("requires confirmation for an occupied move and blocks stale edits", () => {
+  const { actions, api, stale } = openAgenda();
+  fireEvent.click(actions.getByText(m.planner_move_button()));
+  const move = actions.getByText(
+    m.planner_move_button() + " · " + formatLocalDateWithYear("2027-01-04"),
+  );
+  fireEvent.click(move);
+  expect(api.updatePlan).not.toHaveBeenCalled();
+  fireEvent.click(actions.getByRole("checkbox"));
+  stale();
+  expect(actions.getByText(m.rd_stale())).toBeVisible();
+  expect(move).toBeDisabled();
+  fireEvent.click(move);
+  expect(api.updatePlan).not.toHaveBeenCalled();
+});
+it("edits a title and clears the time without flattening intervals", async () => {
+  const { actions, api, onChanged } = openAgenda();
+  fireEvent.click(actions.getByText(m.agenda_edit()));
+  fireEvent.change(actions.getByLabelText(m.planner_form_plan_title()), {
+    target: { value: "Long hills" },
+  });
+  fireEvent.change(actions.getByLabelText(m.agenda_time()), {
+    target: { value: "" },
+  });
+  fireEvent.click(actions.getByText(m.planner_edit_save()));
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  const [id, input, row, rev] = vi.mocked(api.updatePlan).mock.calls[0]!;
+  expect([id, row, rev]).toEqual(["hill", 2, 3]);
+  expect(input.plan).toMatchObject({
+    title: "Long hills",
+    notes: "Grass",
+    targetRpe: 0,
+    blocks: [{ repeatCount: 2 }],
+  });
+  expect(input.plan).not.toHaveProperty("localTime");
+});
+it("allows a copy from a completed workout without offering to move it", async () => {
+  const { actions, api, onChanged } = openAgenda("completed");
+  expect(actions.queryByText(m.planner_move_button())).toBeNull();
+  fireEvent.click(actions.getByText(m.planner_copy_button()));
+  fireEvent.change(actions.getByLabelText(m.agenda_destination()), {
+    target: { value: "2027-01-05" },
+  });
+  fireEvent.click(
+    actions.getByText(
+      m.planner_copy_button() + " · " + formatLocalDateWithYear("2027-01-05"),
+    ),
+  );
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(api.copyPlan).toHaveBeenCalledWith(
+    "hill",
+    "2027-01-05",
+    "08:00",
+    3,
+    expect.any(String),
+  );
+});

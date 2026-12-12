@@ -285,3 +285,22 @@ test("review a run against its plan, save zero effort and undo only the link", a
   await expect(link).toBeEnabled();
   await expect(effort).toHaveValue("0");
 });
+test("edit a month entry and review repeated dates on a small screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page, "/plan", "es");
+  const agenda = page.getByRole("group", {
+    name: es.agenda_actions.replace("{title}", "Easy run"),
+  });
+  await agenda.getByRole("button", { name: es.agenda_edit }).click();
+  await expect(agenda.getByLabel(es.agenda_time)).toHaveValue("10:00");
+  await agenda.getByRole("button", { name: es.agenda_repeat }).click();
+  await expect(agenda.getByRole("checkbox")).toHaveCount(8);
+  await expect(agenda.getByRole("checkbox", { checked: true })).toHaveCount(4);
+  await expect(agenda).toHaveScreenshot("repeat-es.png");
+  await agenda.getByRole("checkbox").first().uncheck();
+  await expect(agenda.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await agenda.getByRole("button", { name: es.agenda_close }).click();
+  await expect(agenda.getByRole("checkbox")).toHaveCount(0);
+});
