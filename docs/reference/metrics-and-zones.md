@@ -1,6 +1,6 @@
 # Metrics, formulas, and eligibility
 
-All deterministic calculations run in `src-tauri/src/metrics/`. Every `MetricResult` carries a `metric`, `unit`, `origin` (`recorded`, `calculated`, or `estimated`), `provenance` (`method`, `methodVersion`, `inputs`), optional time `coverage`, `qualityFlags`, and an `unavailableReason` when absent.
+Rust owns metric calculations in `src-tauri/src/metrics/` and journal and calendar projections in the planner and review modules. Every `MetricResult` carries a `metric`, `unit`, `origin` (`recorded`, `calculated`, or `estimated`), `provenance` (`method`, `methodVersion`, `inputs`), optional time `coverage`, `qualityFlags`, and an `unavailableReason` when absent.
 
 ## Implemented method versions
 
@@ -9,7 +9,7 @@ All deterministic calculations run in `src-tauri/src/metrics/`. Every `MetricRes
 | Recorded pace          | `recorded-distance-pace`  | `1`     | Primary average pace `timer_seconds / distance_km`                          |
 | HR-reserve TRIMP       | `hr-reserve-trimp`        | `1`     | Uncalibrated Banister-style variant; requires effective HR profile          |
 | Session-RPE load       | `session-rpe`             | `1`     | Separate series from TRIMP                                                  |
-| Daily load history     | `daily-series`            | `1`     | Chronological CTL/ATL/TSB rebuilds                                          |
+| Daily load history     | Selected load method      | `2`     | Chronological CTL/ATL/TSB rebuilds                                          |
 | Cadence normalization  | `cadence-normalization`   | `1`     | Applies profile unit to running/walking only; other sports stay source-only |
 | Efficiency & drift     | `efficiency`              | `1`     | Efficiency factor, cardiac cost, HR decoupling                              |
 | Reconstructed distance | `distance-reconstruction` | `1`     | Per-interval GPS haversine with speed fallback                              |
@@ -41,7 +41,9 @@ TRIMP = sum(accepted_dt_seconds / 60 * (f(r_i) + f(r_(i+1))) / 2)
 
 - `RPE_load = duration_minutes * CR10_RPE` (whole CR-10 values `0–10`; FIT timer minutes when available, else identified source/manual duration). Missing RPE is unknown, not `0`. Never mixed into HR-TRIMP series.
 
-### Daily CTL / ATL / TSB (`daily-series` v1)
+### Daily CTL / ATL / TSB (v2)
+
+The daily series uses the selected load method. Its composite version is `daily-2;load-1` for HR-based load and `daily-2;load-1;journal-2` for session RPE. Pending duplicates are excluded. Manual entries can contribute reported effort but leave the HR-based day incomplete.
 
 Computed per selected load method over local journal days `d`:
 
@@ -54,6 +56,12 @@ TSB_d = CTL_(d-1) - ATL_(d-1)
 
 - Empty days decay the recorded-load model without asserting confirmed rest.
 - Without an owner-provided `(CTL, ATL)` seed, the series starts from zero immediately before the first activity and carries `seeded_from_zero`.
+
+### Weekly journal and baseline
+
+The [calendar](training-calendar.md) uses local Monday-based weeks. The rolling baseline compares the latest seven days with twelve preceding seven-day windows for the same sport. Each median requires at least three active weeks with complete data for that measure. Missing distance, duration and effort are evaluated separately.
+
+Weekly effort sums journal minutes multiplied by each session's reported effort. Imported sessions use timer time. Manual entries use logged time, including pauses for Health Connect. A missing rating or duration makes that week's effort incomplete. Daily load has separate timeline rules. See the [training baseline contract](../../specs/decisions/training-baseline.md).
 
 ### Efficiency, cardiac cost, and decoupling (`efficiency` v1)
 

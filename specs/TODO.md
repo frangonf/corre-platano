@@ -4,6 +4,17 @@ Updated: 2026-12-12
 
 This file owns current delivery status and open work. The [PRD](./CorrePlatano.md) owns product requirements; the [plan](./MVP-plan.md) preserves delivery history, CP identifiers and release acceptance; the [risk review](./MVP-review.md) records correctness concerns. Detailed contracts and executed checks live in phase decision and evidence records.
 
+## Current snapshot
+
+**Feature freeze in effect from 12 December 2026.** The app under review is [#79 at `b0b42f4`](https://github.com/frangonf/corre-platano/commit/b0b42f40a4251987784d153594eaeb7281b57ea7). The 49 application drafts remain unmerged. Defer feature development and discretionary refactoring. Keep any necessary fixes isolated, with reproduction steps, regression coverage and an explicit retest decision.
+
+- [Review procedure](../docs/how-to/review-frozen-stack.md) and [14–18 December checklist](evidence/review-week-2026-12-14.md) cover the complete app stack from #21 through #79 in dependency order.
+- [Freeze evidence](evidence/S8-integrated-personal-release.md#frozen-candidate) records automated checks, the Pixel retry and severe emulator frame delays. Physical performance, signed upgrade and recovery, accessibility, privacy and a real training cycle remain open.
+- **S8 remains in progress.** S0–S7 were closed with documented exceptions. S9–S38 describe draft work beyond the original MVP. S19 embedded inference stays deferred. OpenCode Go remains the grounded Coach.
+- **Back up before opening an existing library.** The candidate uses SQLite schema 13. Keep the previous backup for [recovery](../docs/how-to/export-and-restore.md).
+
+The review ends with a recorded decision. Merging and distribution require separate owner direction.
+
 ## How to maintain this tracker
 
 - Keep one broad product slice **IN PROGRESS**. S8 uses an owner-requested stack of reviewable PRs for export, recovery, signing and validation. It remains one acceptance gate.
@@ -21,7 +32,7 @@ These drafts build on #73. S8 remains the release gate. Keep a backup before try
 - S35 (#76) uses the saved days off and key dates in Today, calendar changes and Coach acceptance. A direct exception requires confirmation. Written preferences never become rules automatically.
 - S36 (#77) distinguishes reported skips, manual completions, linked workouts, possible matches, workouts assigned elsewhere, plans due today and sessions without a recording. Missing effort stays separate from a reported zero.
 - S37 (#78) adds a four-week Coach prompt. The athlete reviews and sends it. The goals and schedule tool summarizes up to 12 recent eligible plans with directly accepted changes. Current sharing permissions control the evidence, including linked workout counts. The summary contains no chat text or proposal rationale.
-- S38 adds a selected-week panel in the month view, direct session editing, overlapping start warnings, the next key date and named training phases. Phase weeks start on the athlete's chosen date. Calendar weeks start on Monday. Planned volume covers active and completed targets. Recorded volume counts the journal once on the recording date, even if a linked plan was in another week. Incomplete time or distance totals remain unknown.
+- S38 (#79) adds a selected-week panel in the month view, direct session editing, overlapping start warnings, the next key date and named training phases. Phase weeks start on the athlete's chosen date. Calendar weeks start on Monday. Planned volume covers active and completed targets. Recorded volume counts the journal once on the recording date, even if a linked plan was in another week. Incomplete time or distance totals remain unknown.
 
 Before release, check a signed upgrade and restore on the Moto G85. Measure cold launch, large import, navigation, map replay, memory and Android responsiveness with a representative library. Compare watch, manual and Health Connect records and review live Coach answers with permission. On-device inference stays deferred.
 
@@ -36,7 +47,7 @@ These four changes build on the testing stack through #69. They remain open for 
 
 The weekly review checks the last seven days for unrecorded plans and today through the next seven days for day-off conflicts. It leaves key dates and possible activity matches alone. Move suggestions look up to seven days ahead, only move later and leave a clear day either side of other sessions and key dates. The athlete decides whether to move a workout. No provider or permission change is needed for local scheduling.
 
-S32 upgrades SQLite to version 12. Keep a backup before upgrading. An older build cannot open the upgraded library. Check a signed upgrade and restore on the physical phone before release.
+S32 introduced schema 12 for recurring days off. S38 builds on it with schema 13.
 
 ## Month calendar
 
@@ -48,7 +59,7 @@ The [training baseline review](./decisions/training-baseline.md) documents journ
 
 ## S16–S28 draft stack
 
-The owner authorized independent work through S28. S19 on-device inference is explicitly deferred. Preserve the existing OpenCode Go coach and leave embedded models and Android inference design for a separate decision. Keep this stack unmerged pending review.
+S16–S28 are part of the frozen stack. S19 remains deferred pending a separate decision on Android inference.
 
 - S16 adds a rehearsal of backup validation in an isolated workspace. Signed upgrades, physical performance, TalkBack and real training-cycle acceptance still require the owner and device.
 - S17 adds seven days of context to Today with session links, effort prompts and unlinked plan review. No automatic plan mutations.
@@ -74,13 +85,6 @@ The product stack through #56 passed `mise run verify` with 240 frontend, 58 too
 - A disposable x86_64 Pixel 9/API 36 ran the debug APK. After an Android System UI timeout, a temporary retry handled the system dialog and extended state waits. The FIT import, offline flyover, restart, planner and progress checks passed. The archive journey now centers actions above the fixed navigation, checks a plain backup in place, clears the synthetic library and restores the 6 km run.
 - A temporary test-only Android writer inserted a 22 min 30 s walk into Health Connect. After granting exercise read access, CorrePlatano displayed the source and duration, saved one manual entry and suppressed a second save on refresh. Zepp and physical-device behavior remain open.
 - Nearby review was exercised over loopback. FIT workouts were decoded with the Rust parser. Physical pairing, watch compatibility, signing, iOS and owner training history still require independent acceptance. S19 was skipped.
-
-## Current snapshot
-
-- **IN PROGRESS:** S8 — Integrated personal release (CP-16).
-- S0–S7 are closed. S7 was implemented and accepted by the owner on 2026-09-19 with validation exceptions; it is not evidence that every planned test passed.
-- **Next gate:** integrated export/restore, signed install/upgrade/recovery, representative performance, accessibility/privacy and the complete personal-use exercise.
-- See the [S8 verification record](./evidence/S8-integrated-personal-release.md) for completed tests, measurements and the remaining owner checks.
 
 ## Completed milestones
 
@@ -152,7 +156,7 @@ Audit these throughout development and at the release gate:
 
 ## Post-MVP draft work
 
-S9–S15 are authorized for implementation above the mobile UX drafts. They extend the personal MVP. The signed release and owner acceptance gates remain open.
+S9–S15 are included in the draft stack. The signed release and owner acceptance gates remain open.
 
 | Slice | Scope                                                                     |
 | ----- | ------------------------------------------------------------------------- |
@@ -166,11 +170,13 @@ S9–S15 are authorized for implementation above the mobile UX drafts. They exte
 
 ### Draft validation still needed
 
-- S9–S12 need real exporter samples, Android folder permission and revocation tests, and field checks of comparable workouts and repeated routes. Health Connect and watch pairing remain research.
+- S9–S12 need real exporter samples, Android folder permission and revocation tests, and field checks of comparable workouts and repeated routes. The S18 Health Connect session reader still needs physical validation. Direct watch pairing remains research.
 - S13–S14 need a real race plan review, owner review of saved planning preferences, and speaker review of Spanish and Galician. The Pixel test verified the annual recap and a distance-only PNG. The Galician draft used offline translation assistance.
 - S15 keeps OpenCode Go for grounded coaching. Standalone questions use llama.cpp locally or OpenRouter by explicit choice. The Pixel test verified encrypted recovery and the desktop test exercised a real llama.cpp server. Independent review of recovery and sync, two-device tests and checks with the owner's chosen models remain open. [Recovery and sync](../docs/how-to/export-and-restore.md) and [model setup](../docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) describe the supported scope.
 
 ## Outside the original MVP
+
+Some of these capabilities now have limited drafts, including timed track import, Health Connect exercise review, nearby exchange and FIT workout export. The list preserves the original scope boundary. See the draft sections above for implemented limits.
 
 - Hardware integration and wireless sync: [research candidates and feasibility gates](./decisions/post-mvp-hardware-integration.md).
 - Health Connect/HealthKit and TCX/GPX/other runtime formats.

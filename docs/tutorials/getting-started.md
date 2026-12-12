@@ -1,6 +1,6 @@
 # Developer quickstart
 
-This tutorial takes you from a clean checkout to running CorrePlatano locally, importing a synthetic FIT activity, and passing every host quality gate.
+This tutorial takes you from a clean checkout to running CorrePlatano locally, importing a synthetic FIT activity, and passing the local verification suite. For the review candidate, [confirm the frozen checkout](../how-to/review-frozen-stack.md#1-confirm-the-build) first. Use a disposable test library. Opening an older library can upgrade it to schema 13.
 
 ## Prerequisites
 
@@ -55,7 +55,7 @@ Stop the dev shell (`Ctrl+C`) and run the complete local check suite:
 mise run verify
 ```
 
-This runs formatting checks, Oxlint, Clippy, actionlint, zizmor, TypeScript type-checking, frontend/tooling/fixture/Rust test suites, and the desktop production build (`mise run ci:dagger` runs the containerized `project` checks including `pnpm audit -r`).
+This runs formatting checks, Oxlint, Clippy, actionlint, zizmor, TypeScript type-checking, frontend/tooling/fixture/Rust test suites, and the web and desktop builds. The [browser suite](../how-to/test-training-regressions.md#browser-checks) runs separately. The containerized `mise run ci:dagger` project check also runs `pnpm audit -r`.
 
 ## Next steps
 

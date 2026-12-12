@@ -6,6 +6,8 @@ Status: implemented; S7 closed on owner acceptance (2026-09-19). See the [eviden
 
 Product requirements: CP-13, CP-14, and CP-15
 
+**12 December 2026 update.** The [current coach guide](../../docs/how-to/configure-opencode-go-coach.md) covers provider selection, sharing controls and the four-week review of accepted changes added after S7.
+
 ## Purpose and product boundary
 
 S7 replaces the fixed S0 coach probe with a production, local-history coach grounded in CorrePlatano's Rust-owned activity, metric, tracking, and planner services. OpenCode Go performs optional external inference with the owner's key; it never becomes the authoritative store for athlete history, conversations, evidence, or plans.

@@ -5,7 +5,7 @@ Use synthetic data for every check. The default tests run deterministic generate
 ## Fast checks
 
 ```sh
-mise exec -- pnpm exec vitest run src/features/planner
+mise exec -- pnpm exec vitest run src/features/planner src/features/today
 mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --locked --lib insights::tests
 mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --locked --test integration mixed_journal
 ```
@@ -13,6 +13,18 @@ mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --locked --test int
 The journal fixture combines a 40-minute FIT run, a pending second recording and a 30-minute walk. Removing the accepted run leaves 30 minutes. Restoring it returns the total to 70. Zero effort on the walk must stay distinguishable from missing effort on the run.
 
 The generated cases use fixed seeds. When a generator shrinks a failure, add its smallest example as a regression test before changing the implementation.
+
+## Calendar, journal and coach changes
+
+Run the following checks after changing how sessions count, how plans move or how accepted coach changes are tracked.
+
+```sh
+mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --locked --test integration -- planner:: storage::
+mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --locked --test coach_plan_lineage
+mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --locked --lib -- review::tests planner::weeks::
+```
+
+Compare the [calendar rules](../reference/training-calendar.md) against the results. Include a target and a linked activity on different dates, a protected day and a stale undo. For integrated acceptance, follow the [review procedure](review-frozen-stack.md).
 
 ## Mutation checks on demand
 
