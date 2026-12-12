@@ -8,7 +8,7 @@ The application runs on **Tauri v2 + Rust, React + TypeScript + Vite, Tailwind C
 
 ## Roadmap preview through S15
 
-The draft stack adds weekly reviews, timed GPX and TCX imports, optional folder discovery, training patterns, a route atlas, training blocks, annual recaps and private workout cards. Choose English, Spanish or Galician in Settings. See [encrypted backup and nearby workout sync](./docs/how-to/export-and-restore.md), [optional local models and OpenRouter](./docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) and [remaining acceptance work](./specs/TODO.md).
+The draft stack adds weekly reviews, timed GPX and TCX imports, optional folder discovery, training patterns, a route atlas, training blocks, annual recaps and private workout cards. Choose English, Spanish or Galician in Settings. See [encrypted backup and nearby workout sync](./docs/how-to/export-and-restore.md), [local llama.cpp and optional OpenRouter](./docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) and [remaining acceptance work](./specs/TODO.md).
 
 ## Quickstart
 
