@@ -49,6 +49,8 @@
 | `mise run dev:android:probe`           | Live Android dev loop on LAN IP with local `.env.android-probe` key               |
 | `mise run build:android`               | Build debug APK (`aarch64` default, or `CORRE_PLATANO_ANDROID_TARGET`)            |
 | `mise run build:android:probe`         | Build debug APK embedding key from `.env.android-probe`                           |
+| `mise run release:android:rehearse`    | Verify a temporary signed ARM64 release and discard the signing material          |
+| `mise run release:android`             | [Sign and verify a local release](../how-to/sign-android.md)                      |
 | `mise run install:android`             | Install latest debug APK on the selected ready device                             |
 | `mise run deploy:android`              | Build, install, cold-launch, and verify secret-free app on Moto G85 5G            |
 | `mise run deploy:android:probe`        | Same Moto G85 5G flow with the local `.env.android-probe` key                     |
