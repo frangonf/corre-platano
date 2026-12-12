@@ -303,3 +303,18 @@ pub fn undo_planner_mutation(
         )
         .map_err(|error| error.to_string())
 }
+#[tauri::command]
+pub async fn reconcile_workout(
+    library: tauri::State<'_, LibraryRuntime>,
+    input: crate::planner::ReconcileWorkout,
+    idempotency_key: String,
+) -> Result<i64, String> {
+    let storage = library.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        storage
+            .reconcile_workout(&input, &idempotency_key)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
