@@ -193,7 +193,7 @@ test("open a specific unrecorded plan from the week and review its options", asy
   await expect(week.getByText(en.week_planned_today)).toHaveCount(2);
   await expect(week.getByText(en.rd_link_plan)).toHaveCount(1);
   await expect(week).toHaveScreenshot("week.png");
-  await week.getByText(en.week_review_plan).click();
+  await week.getByRole("link", { name: /Park intervals/ }).press("Enter");
   const panel = page
     .locator("details")
     .filter({ has: page.getByText(en.week_skip, { exact: true }) });
