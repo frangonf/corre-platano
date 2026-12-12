@@ -1,6 +1,10 @@
 import { Temporal } from "temporal-polyfill";
-import type { PlannerCalendar } from "@/lib/planner";
-import { reviewablePlans } from "@/features/planner/reschedule";
+import type { PlanningContext, PlannerCalendar } from "@/lib/planner";
+import {
+  adjustmentCandidates,
+  reservedDay,
+  reviewablePlans,
+} from "@/features/planner/reschedule";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -36,10 +40,14 @@ export type Review = {
     actualSeconds: number | null;
   }[];
 };
-type ReviewCalendar = { calendar?: PlannerCalendar | undefined };
+type ReviewCalendar = {
+  schedule?: PlanningContext | null | undefined;
+  calendar?: PlannerCalendar | undefined;
+};
 export function WeekReview({
   day,
   calendar,
+  schedule,
 }: { day: string } & ReviewCalendar) {
   const result = useQuery({
     queryKey: ["planner-calendar", "review", day],
@@ -54,7 +62,9 @@ export function WeekReview({
     );
   const data = result.data;
   if (!data || (!data.sports.length && !data.plans.length)) return null;
-  const card = <ReviewCard data={data} calendar={calendar} />;
+  const card = (
+    <ReviewCard data={data} calendar={calendar} schedule={schedule} />
+  );
   return calendar ? (
     <details className="border-divider mt-4 border-t pt-2">
       <summary className="text-brand font-semibold">
@@ -75,12 +85,20 @@ export function WeekReview({
 export function ReviewCard({
   data,
   calendar,
+  schedule,
 }: { data: Review } & ReviewCalendar) {
   if (!data.sports.length && !data.plans.length) return null;
   const nextMonday = Temporal.PlainDate.from(data.start)
     .add({ days: 7 })
     .toString();
-  const review = calendar ? reviewablePlans(calendar, data.end) : [];
+  const review =
+    calendar && schedule !== null
+      ? schedule
+        ? adjustmentCandidates(calendar, data.end, schedule).filter(
+            (p) => p.localDate < data.end,
+          )
+        : reviewablePlans(calendar, data.end)
+      : [];
   const unlinked = calendar?.actualActivities
     .filter(
       (a) =>
@@ -158,6 +176,8 @@ export function ReviewCard({
             let detail = m.rd_link_plan();
             if (p.linked > 0) detail = m.rd_linked({ count: p.linked });
             else if (pending) detail = m.week_review_plan();
+            else if (reservedDay(p.date, schedule ?? undefined))
+              detail = m.schedule_blocked();
             else if (due) detail = m.week_planned_today();
             return (
               <Link
