@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
 import { ConstrainedMarkdown } from "./markdown";
+import { SingleQuestion } from "./SingleQuestion";
 import { ProposalCard } from "./ProposalCard";
 import { CoachRunController, type CoachRunState } from "./run-controller";
 import { ThinkingIndicator } from "./ThinkingIndicator";
@@ -156,6 +157,7 @@ export function CoachPage({
   const [openingConversation, setOpeningConversation] = useState(false);
   const [actionError, setActionError] = useState<unknown>();
   const [showConsent, setShowConsent] = useState(false);
+  const [singleOpen, setSingleOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
@@ -447,7 +449,7 @@ export function CoachPage({
     if (!composer) return;
     composer.style.height = "0px";
     composer.style.height = `${Math.min(composer.scrollHeight, 192)}px`;
-  }, [draft]);
+  }, [draft, singleOpen]);
 
   useEffect(() => {
     if (followLatest) scrollLogToLatest(messageLogRef.current);
@@ -458,6 +460,7 @@ export function CoachPage({
       <header className="flex items-center gap-3">
         <button
           type="button"
+          disabled={singleOpen}
           aria-label={m.coach_conversations_open_label()}
           aria-expanded={panelOpen}
           aria-controls="coach-conversations"
@@ -475,7 +478,9 @@ export function CoachPage({
           ) : null}
         </div>
       </header>
-
+      {(singleOpen || run?.status !== "streaming") && (
+        <SingleQuestion onOpenChange={setSingleOpen} />
+      )}
       {panelOpen ? (
         <>
           <button
@@ -611,7 +616,7 @@ export function CoachPage({
         </>
       ) : null}
 
-      {configQuery.data && !configQuery.data.keyConfigured ? (
+      {!singleOpen && configQuery.data && !configQuery.data.keyConfigured ? (
         <div
           role="status"
           className="mt-4 rounded-2xl border border-yellow-300/30 bg-yellow-300/5 p-4 text-sm text-yellow-100"
@@ -630,7 +635,7 @@ export function CoachPage({
 
       <section
         aria-label={m.coach_conversation_region_label()}
-        className="mt-4 flex w-full flex-1 flex-col"
+        className={singleOpen ? "hidden" : "mt-4 flex w-full flex-1 flex-col"}
       >
         {selectedId && detailQuery.isLoading ? (
           <p role="status" className="p-6 text-sm text-stone-400">
