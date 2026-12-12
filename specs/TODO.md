@@ -10,7 +10,7 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - Reference applicable CP identifiers from the plan. Before merging, record decisions, verification, blockers and any accepted exceptions.
 - Check an item only when its acceptance evidence exists. Owner acceptance and waived tests must be identified separately from passing tests.
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
-- Keep post-MVP work deferred unless the PRD is deliberately revised.
+- The owner authorized S9–S15 as a parallel draft stack. Keep S8 acceptance separate and verify each later slice independently.
 
 ## Current snapshot
 
@@ -87,7 +87,21 @@ Audit these throughout development and at the release gate:
 - [ ] Android E2E stays small and journey-focused; domain coverage remains in Rust/React tests.
 - [ ] Performance changes follow measurements before adding compression, another database, hosted services or generic frameworks.
 
-## Explicitly deferred until after the MVP
+## Post-MVP draft work
+
+S9–S15 are authorized for implementation above the mobile UX drafts. They extend the personal MVP. The signed release and owner acceptance gates remain open.
+
+| Slice | Scope                                                                           |
+| ----- | ------------------------------------------------------------------------------- |
+| S9    | Weekly reviews, post-workout context and links to plan and Coach                |
+| S10   | Import discovery, GPX/TCX and hardware feasibility                              |
+| S11   | Baselines, comparisons, consistency and intervals                               |
+| S12   | Offline route atlas, repeat discovery and segment comparison                    |
+| S13   | Training blocks, race dates, reviewable adaptations and coaching memory         |
+| S14   | Recaps, milestones, stories, sharing and languages                              |
+| S15   | Encrypted recovery, peer exchange and provider choice including local inference |
+
+## Outside the original MVP
 
 - Hardware integration and wireless sync: [research candidates and feasibility gates](./decisions/post-mvp-hardware-integration.md).
 - Health Connect/HealthKit and TCX/GPX/other runtime formats.

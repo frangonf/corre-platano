@@ -19,7 +19,8 @@ import {
   formatSport,
 } from "@/features/activities/format";
 import type { Plan } from "@/lib/planner";
-import { formatLocalDate } from "@/lib/date";
+import { WeekReview } from "./WeekReview";
+import { localDateOffset, formatLocalDate } from "@/lib/date";
 import {
   DAY_KIND_LABELS,
   LOAD_METHOD_LABELS,
@@ -304,6 +305,7 @@ export function TodayPage({
           </Link>
         </>
       )}
+      <WeekReview day={localDateOffset(0)} />
       {best && (
         <Link
           to="/activities/$activityId"
