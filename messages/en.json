@@ -1055,5 +1055,12 @@
   "ux_view_session": "View session",
   "ux_latest": "Last activity",
   "ux_week_progress": "Weekly goal progress",
-  "ux_plan_next": "Plan your next session"
+  "ux_plan_next": "Plan your next session",
+  "ux_welcome": "Bring your first run or walk.",
+  "ux_first_description": "Choose one or more FIT files from your watch or training app. See your route, splits and recorded metrics.",
+  "ux_first_import": "Import FIT files",
+  "ux_first_privacy": "Your library stays on this device. You can start without an account, a coach key or a heart-rate profile.",
+  "ux_optional_profile": "Set up heart rate later",
+  "ux_first_failed": "Couldn’t start the import. Reopen the file picker or try Activities.",
+  "ux_missing_load": "Your workouts are saved. Add a heart-rate profile to see eligible training load."
 }
