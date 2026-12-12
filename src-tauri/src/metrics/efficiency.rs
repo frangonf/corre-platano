@@ -44,16 +44,20 @@ fn clip_channel_interval(interval: ChannelInterval, segment: Segment) -> Option<
 }
 
 fn common_intervals(hr: &[ChannelInterval], speed: &[ChannelInterval]) -> Vec<(f64, f64, f64)> {
-    // (duration, mean-ish weight start HR, speed) handled by exact
-    // intersection: overlap duration, overlap HR mean, overlap speed mean.
+    // Each channel is sorted and non-overlapping after timeline construction.
+    // Once an interval ends it cannot overlap any later interval in the other channel.
     let mut common = Vec::new();
-    for h in hr {
-        for s in speed {
-            let start = h.start_timestamp.max(s.start_timestamp);
-            let end = h.end_timestamp.min(s.end_timestamp);
-            if end <= start {
-                continue;
-            }
+    let (mut i, mut j) = (0, 0);
+    while let (Some(h), Some(s)) = (hr.get(i), speed.get(j)) {
+        let start = h.start_timestamp.max(s.start_timestamp);
+        let end = h.end_timestamp.min(s.end_timestamp);
+        if h.end_timestamp == end {
+            i += 1;
+        }
+        if s.end_timestamp == end {
+            j += 1;
+        }
+        if end > start {
             let duration = (end - start) as f64;
             let h_full = (h.end_timestamp - h.start_timestamp) as f64;
             let s_full = (s.end_timestamp - s.start_timestamp) as f64;
@@ -482,4 +486,56 @@ fn max_mean_speed(
         }
     }
     best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interval_sweep_matches_all_pair_intersections_with_gaps_and_ties() {
+        let channel = |start, end, a, b| ChannelInterval {
+            start_timestamp: start,
+            end_timestamp: end,
+            duration_seconds: (end - start) as f64,
+            start_value: Some((a, b)),
+        };
+        let hr = [
+            channel(0, 4, 120., 128.),
+            channel(5, 8, 130., 121.),
+            channel(8, 10, 121., 125.),
+        ];
+        let speed = [
+            channel(1, 2, 2., 4.),
+            channel(2, 6, 3., 5.),
+            channel(7, 8, 2., 3.),
+            channel(10, 12, 4., 5.),
+        ];
+        let mut expected = Vec::new();
+        for h in hr {
+            for s in speed {
+                let overlap = Segment {
+                    start_timestamp: h.start_timestamp.max(s.start_timestamp),
+                    end_timestamp: h.end_timestamp.min(s.end_timestamp),
+                };
+                if overlap.end_timestamp <= overlap.start_timestamp {
+                    continue;
+                }
+                let mean = |i| {
+                    let (a, b) = clip_channel_interval(i, overlap)
+                        .unwrap()
+                        .start_value
+                        .unwrap();
+                    (a + b) / 2.
+                };
+                expected.push((
+                    (overlap.end_timestamp - overlap.start_timestamp) as f64,
+                    mean(h),
+                    mean(s),
+                ));
+            }
+        }
+        assert_eq!(common_intervals(&hr, &speed), expected);
+        assert!(common_intervals(&hr, &[]).is_empty());
+    }
 }

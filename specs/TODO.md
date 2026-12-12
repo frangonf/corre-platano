@@ -1,12 +1,12 @@
 # CorrePlatano product implementation tracker
 
-Updated: 2026-10-18
+Updated: 2026-12-12
 
 This file owns current delivery status and open work. The [PRD](./CorrePlatano.md) owns product requirements; the [plan](./MVP-plan.md) preserves delivery history, CP identifiers and release acceptance; the [risk review](./MVP-review.md) records correctness concerns. Detailed contracts and executed checks live in phase decision and evidence records.
 
 ## How to maintain this tracker
 
-- Keep one broad product slice **IN PROGRESS**. Deliver each S0–S8 phase through one PR unless that rule is explicitly revised.
+- Keep one broad product slice **IN PROGRESS**. S8 uses an owner-requested stack of reviewable PRs for export, recovery, signing and validation. It remains one acceptance gate.
 - Reference applicable CP identifiers from the plan. Before merging, record decisions, verification, blockers and any accepted exceptions.
 - Check an item only when its acceptance evidence exists. Owner acceptance and waived tests must be identified separately from passing tests.
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
@@ -17,7 +17,7 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
 - S0–S7 are closed. S7 was implemented and accepted by the owner on 2026-09-19 with validation exceptions; it is not evidence that every planned test passed.
 - **Next gate:** integrated export/restore, signed install/upgrade/recovery, representative performance, accessibility/privacy and the complete personal-use exercise.
-- Existing snapshot/restore code and tests are implementation evidence; the integrated S8 release gate remains open.
+- See the [S8 verification record](./evidence/S8-integrated-personal-release.md) for completed tests, measurements and the remaining owner checks.
 
 ## Completed milestones
 
@@ -46,7 +46,7 @@ Historical checks included an owner-private Zepp export and synthetic edge cases
 - [ ] Collect a real walking FIT and a FIT with actual mid-session pauses.
 - [ ] Collect indoor/no-GPS, no-HR, long-activity and other/unknown-sport real cases.
 - [ ] Obtain a second-exporter FIT before advertising support for that exporter.
-- [ ] Expand irregular-timestamp and developer-field fixture coverage before making broader claims; preserve provenance and original bytes.
+- [x] Add an irregular-timestamp FIT with a developer record field. Verify the developer index and value, standard channels, sample count and original bytes. Coverage is synthetic.
 - [ ] Verify that private originals do not enter runtime bundles or unrelated bug reports.
 - [ ] Exercise upstream unavailable-model/tool, timeout and rate-limit responses when deterministic controls are available. Existing local error tests do not prove every live-provider path.
 - [ ] Meet or calibrate the activity-summary and two-hour-chart phone budgets from the [plan](./MVP-plan.md#performance-targets).
@@ -57,11 +57,14 @@ Historical checks included an owner-private Zepp export and synthetic edge cases
 
 **IN PROGRESS.** Maps to CP-16. The target is the Moto G85 5G/Android 15 with a representative owner history of approximately 40 activities of 20–60 minutes. Pixel 9/API 36 is the Maestro target. Personal HR settings require explicit owner input; missing parameters leave dependent metrics unavailable.
 
-- [ ] Export readable activities, metrics, plans and conversations plus original FIT files.
-- [ ] Back up every authoritative entity in one coherent, versioned, checksummed snapshot; exclude credentials.
-- [ ] Handle map packs through a manifest and an explicit optional/separate workflow.
-- [ ] Verify clean-install restore, corruption rejection, interrupted restore, migrations and preservation of the old library after failed restore. Process-interruption states are covered by tests; power-loss durability and reads already in progress during replacement remain unverified.
+- [x] Export readable activities, metrics, plans and conversations plus original FIT files. See [export and restore](../docs/how-to/export-and-restore.md).
+- [x] Back up the authoritative SQLite library and original FITs in one versioned, checksummed snapshot. Platform credentials stay outside the archive.
+- [x] Include map inventory in the manifest and document reinstallation of separate packs.
+- [x] Exercise clean workspace restore, invalid archives, interrupted replacement and recovery, existing readers, migration and preservation after failure in Rust.
+- [ ] Verify Android document-provider failures and power interruption with a disposable test library.
+- [x] Build an ARM64 release, inspect the packaged manifest and assets, sign with a disposable key and verify the APK. See [signing and recovery](../docs/how-to/sign-android.md).
 - [ ] Verify signed Android installation, upgrade, rollback/recovery expectations and signing-key recovery.
+- [x] Generate a synthetic device workload and measure Rust import and query performance on the development host.
 - [ ] Measure representative import, list, summary, chart, database growth, map and coach memory/latency on the target phone.
 - [ ] Complete accessibility, privacy/logging, large-text, contrast, Android Back and offline checks. Preserve connectivity during ADB testing and use local-request/network audits.
 - [ ] Run the [personal acceptance script](./MVP-plan.md#personal-acceptance-script) during a real planning/training cycle.

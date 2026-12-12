@@ -24,12 +24,16 @@ pub fn session_structural_fit(sessions: &[(u32, u32, u8)]) -> Vec<u8> {
         data.push(sport);
     }
 
+    fit_file(&data)
+}
+
+pub fn fit_file(data: &[u8]) -> Vec<u8> {
     let mut bytes = vec![14, 0x20, 0, 0];
     bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
     bytes.extend_from_slice(b".FIT");
     let header_crc = fit_crc(&bytes);
     bytes.extend_from_slice(&header_crc.to_le_bytes());
-    bytes.extend_from_slice(&data);
+    bytes.extend_from_slice(data);
     let file_crc = fit_crc(&bytes);
     bytes.extend_from_slice(&file_crc.to_le_bytes());
     bytes

@@ -169,7 +169,7 @@ export function ActivityChart({
   return (
     <section
       aria-label={m.chart_activity_title()}
-      className="-mx-6 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:-mx-10 sm:rounded-3xl sm:p-4"
+      className="-mx-4 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:-mx-10 sm:rounded-3xl sm:p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -253,7 +253,7 @@ export function ActivityChart({
         )}
       </div>
 
-      <details className="mt-2 text-xs text-stone-500">
+      <details className="mt-2 text-xs text-stone-400">
         <summary className="cursor-pointer">
           {m.common_technical_details()}
         </summary>

@@ -58,7 +58,7 @@ export function TodayPage({
         <h1 className="text-3xl font-black">{m.today_page_title()}</h1>
         <h2 className="mt-2 text-lg font-semibold">{m.today_load_error()}</h2>
         <p className="mt-2 text-stone-400">{m.common_error_generic()}</p>
-        <details className="mt-2 text-sm text-stone-500">
+        <details className="mt-2 text-sm text-stone-400">
           <summary>{m.common_technical_details()}</summary>
           <pre>{String(series.error)}</pre>
         </details>
@@ -120,7 +120,7 @@ export function TodayPage({
           <p className="mt-2 text-sm text-stone-400">
             {m.common_error_generic()}
           </p>
-          <details className="mt-2 text-xs text-stone-500">
+          <details className="mt-2 text-xs text-stone-400">
             <summary>{m.common_technical_details()}</summary>
             <pre>{String(recentActivities.error)}</pre>
           </details>
@@ -216,7 +216,7 @@ export function TodayPage({
                 </>
               ) : null}
             </ul>
-            <details className="mt-4 text-xs text-stone-500">
+            <details className="mt-4 text-xs text-stone-400">
               <summary>{m.common_technical_details()}</summary>
               <p className="mt-2">{m.today_load_definition()}</p>
             </details>
@@ -246,7 +246,7 @@ function RecentActivityStats({ summary }: { summary: RecentActivitySummary }) {
           {m.today_recent_activity_count({ count: summary.activityCount })}
         </p>
       </div>
-      <p className="mt-1 text-xs text-stone-500">
+      <p className="mt-1 text-xs text-stone-400">
         {m.today_recent_period({
           start: formatLocalDate(summary.startDate),
           end: formatLocalDate(summary.endDate),
@@ -272,7 +272,7 @@ function RecentActivityStats({ summary }: { summary: RecentActivitySummary }) {
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-3">
                 <div>
-                  <dt className="text-xs text-stone-500">
+                  <dt className="text-xs text-stone-400">
                     {m.today_sport_distance()}
                   </dt>
                   <dd className="mt-1 font-semibold">
@@ -280,7 +280,7 @@ function RecentActivityStats({ summary }: { summary: RecentActivitySummary }) {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-stone-500">
+                  <dt className="text-xs text-stone-400">
                     {m.today_sport_duration()}
                   </dt>
                   <dd className="mt-1 font-semibold">
