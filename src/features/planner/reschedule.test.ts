@@ -104,3 +104,25 @@ it("limits recovery to seven days and distinguishes a walk from a missed run", (
   calendar.plans.push(plan("2026-03-10", "completed"), plan("2026-03-13"));
   expect(reschedule(calendar, "2026-03-08")?.day).toBe("2026-03-15");
 });
+
+it("never substitutes a more recent plan for a specific review link", () => {
+  const earlier = plan("2026-04-02");
+  const recent = plan("2026-04-03");
+  const calendar: PlannerCalendar = {
+    calendarRevision: 1,
+    templates: [],
+    manualActivities: [],
+    plans: [earlier, recent],
+    actualActivities: [],
+  };
+  expect(reschedule(calendar, "2026-04-04")?.plan).toBe(recent);
+  expect(reschedule(calendar, "2026-04-04", earlier.id)?.plan).toBe(earlier);
+  expect(reschedule(calendar, "2026-04-04", "removed")).toBeUndefined();
+  calendar.actualActivities.push({
+    origin: "fit",
+    activityId: "new",
+    sport: "running",
+    localDate: earlier.localDate,
+  });
+  expect(reschedule(calendar, "2026-04-04", earlier.id)).toBeUndefined();
+});
