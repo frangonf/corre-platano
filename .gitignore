@@ -57,6 +57,8 @@
 !/scripts/android-avd-name.ts
 !/scripts/android-build-target.ts
 !/scripts/android-deploy.ts
+!/scripts/android-profile.ts
+!/scripts/android-profile.test.ts
 !/scripts/android-dev-host.ts
 !/scripts/android-device.ts
 !/scripts/android-distribute.ts

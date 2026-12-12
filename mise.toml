@@ -520,3 +520,6 @@ run = """
 pnpm build:web
 pnpm exec playwright test
 """
+[tasks."profile:android"]
+description = "Read aggregate frame and memory counters for a running CorrePlatano on ANDROID_SERIAL"
+run = "node scripts/run-android.ts node scripts/android-profile.ts"

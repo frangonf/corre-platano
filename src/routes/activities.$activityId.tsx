@@ -27,16 +27,6 @@ export const Route = createFileRoute("/activities/$activityId")({
         queryFn: () => context.metrics.activityMetrics(params.activityId),
         networkMode: "always",
       }),
-      context.queryClient.ensureQueryData({
-        queryKey: ["activity-route", params.activityId],
-        queryFn: () => context.maps.activityRoute(params.activityId),
-        networkMode: "always",
-      }),
-      context.queryClient.ensureQueryData({
-        queryKey: ["map-pack"],
-        queryFn: () => context.maps.packStatus(),
-        networkMode: "always",
-      }),
     ]),
   pendingComponent: () => <p role="status">{m.activities_detail_loading()}</p>,
   errorComponent: ({ error }) => (

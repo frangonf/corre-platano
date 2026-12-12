@@ -41,16 +41,19 @@ pub fn remove_map_pack(maps: tauri::State<'_, MapPackService>) -> Result<bool, S
 }
 
 #[tauri::command]
-pub fn activity_route(
+pub async fn activity_route(
     library: tauri::State<'_, LibraryRuntime>,
     maps: tauri::State<'_, MapPackService>,
     activity_id: String,
 ) -> Result<Option<ActivityRoute>, String> {
-    let bounds = maps.bounds().map_err(|error| error.to_string())?;
-    library
-        .storage
-        .activity_route(&activity_id, bounds)
-        .map_err(|error| error.to_string())
+    let maps = maps.inner().clone();
+    super::read_library(&library, move |storage| {
+        let bounds = maps.bounds().map_err(|error| error.to_string())?;
+        storage
+            .activity_route(&activity_id, bounds)
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
