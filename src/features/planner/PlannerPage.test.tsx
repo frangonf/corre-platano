@@ -672,7 +672,7 @@ function openAgenda(status: "planned" | "completed" = "planned") {
   return { api, onChanged, actions, stale: () => rerender(view(4)) };
 }
 
-it("repeats only selected weeks across New Year, preserving steps and a zero target", async () => {
+it("repeats only selected weeks across New Year from the original plan revision", async () => {
   const { actions, api, onChanged } = openAgenda();
   const batch = vi.mocked(api.applyBatch);
   batch
@@ -699,19 +699,13 @@ it("repeats only selected weeks across New Year, preserving steps and a zero tar
     "2027-01-11",
     "2027-01-25",
   ]);
-  expect(changes[0]?.input).toEqual({
-    title: "Hills",
-    notes: "Grass",
-    sport: "running",
-    localDate: "2027-01-11",
-    localTime: "08:00",
-    targetRpe: 0,
-    blocks: [
-      {
-        repeatCount: 2,
-        steps: [{ role: "work", targetKind: "duration", targetValue: 600 }],
-      },
-    ],
+  expect(changes[0]).toEqual({
+    operation: "copyPlan",
+    input: {
+      sourcePlanId: "hill",
+      expectedRowRevision: 2,
+      localDate: "2027-01-11",
+    },
   });
 });
 it("requires confirmation for an occupied move and blocks stale edits", () => {

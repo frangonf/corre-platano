@@ -8,7 +8,9 @@ use corre_platano_lib::{
         records::{NewCoachRun, RunLimits, RunStatus},
         tools::ToolRuntime,
     },
-    planner::{NewPlan, StepRole, StepTargetKind, WorkoutBlockInput, WorkoutStepInput},
+    planner::{
+        NewPlan, PlannerBatchChange, StepRole, StepTargetKind, WorkoutBlockInput, WorkoutStepInput,
+    },
     storage::LibraryStorage,
 };
 use serde_json::{Value, json};
@@ -169,6 +171,18 @@ async fn accepted_coach_proposal_plan_remains_local_after_revoke() {
             "copy-plan",
         )
         .unwrap();
+    let repeat = storage
+        .apply_planner_batch(
+            "repeat-plan",
+            &[PlannerBatchChange::CopyPlan {
+                source_plan_id: accepted.id.clone(),
+                expected_row_revision: accepted.row_revision,
+                local_date: copy_day.clone(),
+            }],
+            copy.calendar_revision,
+        )
+        .unwrap();
+    assert_eq!(repeat.plans[0].title, accepted.title);
     let consent = storage
         .update_coach_consent(
             &[ConsentCategory::GoalsAndSchedule, ConsentCategory::Notes],
@@ -195,6 +209,7 @@ async fn accepted_coach_proposal_plan_remains_local_after_revoke() {
         assert!(emitted.contains(&owner.id));
         assert!(!emitted.contains(&accepted.id));
         assert!(!emitted.contains(&copy.plan.id));
+        assert!(!emitted.contains(&repeat.plans[0].id));
     }
     assert_eq!(
         storage
@@ -202,10 +217,10 @@ async fn accepted_coach_proposal_plan_remains_local_after_revoke() {
             .unwrap()
             .plans
             .len(),
-        3
+        4
     );
     storage
-        .undo_coach_proposal(&proposal.id, copy.calendar_revision, "undo-plan")
+        .undo_coach_proposal(&proposal.id, repeat.calendar_revision, "undo-plan")
         .unwrap();
     assert_eq!(
         storage.planner_calendar(&day, &day).unwrap().plans[0].id,
