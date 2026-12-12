@@ -46,12 +46,65 @@ async function open(
           weight: "100 900",
         }),
       );
+      let linkedKey: unknown;
       Object.assign(window, {
         isTauri: true,
         __TAURI_INTERNALS__: {
           transformCallback: () => 1,
           unregisterCallback: () => undefined,
           invoke: (name: string, args: Record<string, unknown>) => {
+            const calendar = data.planner_calendar;
+            const candidate = calendar.plans.find((p) => p.id === "recorded");
+            if (
+              name === "link_plan_actual" &&
+              candidate &&
+              args.planId === candidate.id &&
+              args.activityId === "run" &&
+              args.expectedPlanRevision === 1 &&
+              args.expectedCalendarRevision === 1 &&
+              args.idempotencyKey
+            ) {
+              linkedKey = args.idempotencyKey;
+              Object.assign(calendar.actualActivities[0], {
+                linkedPlanId: candidate.id,
+              });
+              Object.assign(candidate, {
+                status: "completed",
+                rowRevision: 2,
+                actualDurationSeconds: 2400,
+              });
+              calendar.calendarRevision = 2;
+              return Promise.resolve({ plan: candidate, calendarRevision: 2 });
+            }
+            if (
+              name === "undo_planner_mutation" &&
+              candidate &&
+              linkedKey &&
+              args.targetIdempotencyKey === linkedKey &&
+              args.expectedCalendarRevision === 2
+            ) {
+              Object.assign(calendar.actualActivities[0], {
+                linkedPlanId: null,
+              });
+              Object.assign(candidate, { status: "planned", rowRevision: 3 });
+              calendar.calendarRevision = 3;
+              return Promise.resolve({
+                calendarRevision: 3,
+                undoneIdempotencyKey: linkedKey,
+              });
+            }
+            if (
+              name === "update_activity_annotations" &&
+              args.activityId === "run" &&
+              args.expectedRowRevision === 1 &&
+              args.sessionRpe === 0
+            ) {
+              Object.assign(data.activity_detail.activity, {
+                rowRevision: 2,
+                sessionRpe: 0,
+              });
+              return Promise.resolve({ rowRevision: 2, datasetRevision: 2 });
+            }
             if (
               name === "accept_coach_proposal" &&
               args.proposalId === "proposal" &&
@@ -206,4 +259,29 @@ test("open a specific unrecorded plan from the week and review its options", asy
   await expect(panel).toHaveScreenshot("options.png");
   await panel.getByText(en.v_original).click();
   await expect(page.locator("#plan-early")).toBeFocused();
+});
+test("review a run against its plan, save zero effort and undo only the link", async ({
+  page,
+}) => {
+  await open(page, "/activities/run", "en", false, true);
+  const review = page.locator("#detail-notes");
+  const link = review.getByRole("button", {
+    name: /Link and mark complete · Morning run/,
+  });
+  await expect(link).toBeEnabled();
+  await expect(review).toHaveScreenshot("workout-review.png");
+  await link.click();
+  await expect(
+    review.getByText("Linked to Morning run", { exact: false }),
+  ).toBeVisible();
+  const effort = review.getByLabel(en.finish_effort);
+  await expect(effort).toHaveValue("");
+  await effort.selectOption("0");
+  await review.getByRole("button", { name: en.finish_save }).click();
+  await expect(
+    review.getByText(en.activities_notes_saved, { exact: true }),
+  ).toBeVisible();
+  await review.getByRole("button", { name: en.planner_undo_button }).click();
+  await expect(link).toBeEnabled();
+  await expect(effort).toHaveValue("0");
 });

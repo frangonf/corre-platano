@@ -2,6 +2,8 @@ import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
+import type { PlannerApi } from "@/lib/planner";
+import { WorkoutMatch } from "./WorkoutMatch";
 import { SessionEffort } from "./SessionEffort";
 import { ShareCard } from "./ShareCard";
 import { Insights } from "@/features/tracking/Insights";
@@ -49,6 +51,7 @@ export type ActivityDetailViewState = {
 };
 
 type ActivityDetailPageProps = {
+  planner?: PlannerApi;
   api: ActivityLibraryApi;
   activityId: string;
   view?: ActivityDetailViewState;
@@ -69,6 +72,7 @@ type ActivityDetailPageProps = {
 
 export function ActivityDetailPage({
   api,
+  planner,
   activityId,
   metricsApi,
   chartFactory,
@@ -175,6 +179,17 @@ export function ActivityDetailPage({
           </button>
         ))}
       </nav>
+      <div
+        id="detail-notes"
+        tabIndex={-1}
+        className="panel scroll-mt-20"
+        key={activityId}
+      >
+        {planner && selected.activity.duplicateStatus === "clear" && (
+          <WorkoutMatch planner={planner} activity={selected.activity} />
+        )}
+        <AnnotationEditor api={api} detail={selected} />
+      </div>
       {metricsApi ? (
         <ActivityAnalysis
           api={metricsApi}
@@ -222,9 +237,6 @@ export function ActivityDetailPage({
         metres={selected.activity.distanceM}
         seconds={selected.activity.timerSeconds}
       />
-      <div id="detail-notes" tabIndex={-1} className="scroll-mt-20">
-        <AnnotationEditor key={activityId} api={api} detail={selected} />
-      </div>
       <div id="detail-source" tabIndex={-1} className="scroll-mt-20 space-y-3">
         <FitSourceDetails detail={selected} />
         <SourceSelector api={api} detail={selected} />
@@ -948,28 +960,37 @@ function AnnotationEditor({
   });
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-      <h2 className="font-semibold">{m.activities_notes_title()}</h2>
-      <label className="mt-4 block text-sm font-medium" htmlFor="session-notes">
-        {m.activities_notes_label()}
-      </label>
-      <textarea
-        id="session-notes"
-        className="mt-2 min-h-28 w-full rounded-xl border border-white/15 bg-stone-950 p-3"
-        maxLength={10_000}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
+    <section>
       <SessionEffort
+        label={m.finish_effort()}
         id="session-rpe"
         value={sessionRpe}
-        onChange={(event) => setSessionRpe(event.target.value)}
+        disabled={mutation.isPending}
+        onChange={(event) => {
+          setSessionRpe(event.target.value);
+          mutation.reset();
+        }}
       />
+      <details open={Boolean(detail.activity.note)}>
+        <summary className="text-sm font-semibold text-stone-300">
+          {m.activities_notes_label()}
+        </summary>
+        <textarea
+          aria-label={m.activities_notes_label()}
+          id="session-notes"
+          className="mt-2 min-h-20 w-full rounded-xl border border-white/15 bg-stone-950 p-3"
+          maxLength={10_000}
+          disabled={mutation.isPending}
+          value={note}
+          onChange={(event) => {
+            setNote(event.target.value);
+            mutation.reset();
+          }}
+        />
+      </details>
       <div className="mt-4 flex items-center gap-3">
         <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-          {mutation.isPending
-            ? m.activities_notes_saving()
-            : m.activities_notes_save()}
+          {mutation.isPending ? m.activities_notes_saving() : m.finish_save()}
         </Button>
         {mutation.isSuccess ? (
           <p role="status">{m.activities_notes_saved()}</p>

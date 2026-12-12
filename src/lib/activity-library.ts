@@ -9,6 +9,7 @@ export type ImportJobStatus =
 export type ImportJobItem = {
   ordinal: number;
   sourceName: string;
+  activityIds?: string[];
   status: string;
   errorMessage?: string;
 };
