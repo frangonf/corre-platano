@@ -110,11 +110,14 @@ export function routeReplayElapsedSeconds(
   playbackElapsedMs: number,
   replayDurationMs = ROUTE_REPLAY_DURATION_MS,
 ): number {
-  const points = route.segments.flatMap((segment) => segment.points);
   const start =
-    route.startPosition?.elapsedSeconds ?? points[0]?.elapsedSeconds ?? 0;
-  const end =
-    route.endPosition?.elapsedSeconds ?? points.at(-1)?.elapsedSeconds ?? start;
+    route.startPosition?.elapsedSeconds ??
+    route.segments.find((s) => s.points.length)?.points[0]?.elapsedSeconds ??
+    0;
+  let last = route.endPosition;
+  for (let i = route.segments.length - 1; i >= 0 && !last; i--)
+    last = route.segments[i]!.points.at(-1) ?? null;
+  const end = last?.elapsedSeconds ?? start;
   if (replayDurationMs <= 0 || playbackElapsedMs >= replayDurationMs)
     return end;
   const progress = Math.max(0, playbackElapsedMs) / replayDurationMs;
@@ -231,6 +234,25 @@ export type RouteReplayFrame = {
   complete: boolean;
 };
 
+// The HUD only needs the last recorded point. Do not construct GeoJSON for it.
+export function replayPoint(route: ActivityRoute, elapsedSeconds: number) {
+  if (
+    route.gaps.some(
+      (gap) =>
+        elapsedSeconds > gap.startElapsedSeconds &&
+        elapsedSeconds < gap.endElapsedSeconds,
+    )
+  )
+    return;
+  for (let i = route.segments.length - 1; i >= 0; i--) {
+    const points = route.segments[i]!.points;
+    for (let j = points.length - 1; j >= 0; j--) {
+      const point = points[j]!;
+      if (point.elapsedSeconds <= elapsedSeconds) return point;
+    }
+  }
+}
+
 export function routeReplayFrame(
   route: ActivityRoute,
   elapsedSeconds: number,
@@ -258,16 +280,7 @@ export function routeReplayFrame(
           },
         ];
   });
-  const point = route.gaps.some(
-    (gap) =>
-      elapsedSeconds > gap.startElapsedSeconds &&
-      elapsedSeconds < gap.endElapsedSeconds,
-  )
-    ? undefined
-    : route.segments
-        .flatMap((segment) => segment.points)
-        .filter((candidate) => candidate.elapsedSeconds <= elapsedSeconds)
-        .at(-1);
+  const point = replayPoint(route, elapsedSeconds);
   return {
     features,
     point,

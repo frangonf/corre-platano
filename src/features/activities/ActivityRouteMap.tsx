@@ -13,7 +13,7 @@ import type { ChartTimeRange } from "@/lib/tauri-metrics";
 
 import { m } from "@/paraglide/messages.js";
 
-import { routeReplayFrame, terrainSampleAtElapsed } from "./activity-route-map";
+import { replayPoint, terrainSampleAtElapsed } from "./activity-route-map";
 import { formatDuration } from "./format";
 
 export type RouteColorMode = "solid" | "pace";
@@ -250,7 +250,7 @@ function RouteWithMap({
   const flyoverPoint =
     flyoverElapsedSeconds === undefined
       ? undefined
-      : routeReplayFrame(route, flyoverElapsedSeconds).point;
+      : replayPoint(route, flyoverElapsedSeconds);
   const routeStartElapsedSeconds = route.startPosition?.elapsedSeconds ?? 0;
   const routeEndElapsedSeconds =
     route.endPosition?.elapsedSeconds ?? routeStartElapsedSeconds;

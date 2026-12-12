@@ -16,6 +16,7 @@ import {
   routeReplayCameraFrame,
   routeReplayElapsedSeconds,
   routeReplayFrame,
+  replayPoint,
   routeSpeedColor,
   runnerMarkerElement,
   selectedRouteFeatures,
@@ -318,4 +319,28 @@ describe("activity route map projection", () => {
   it("defaults the runner marker to the production size constant", () => {
     expect(RUNNER_MARKER_SIZE_PX).toBe(44);
   });
+});
+it("reads replay endpoints without flattening points, even with empty segments", () => {
+  const empty = { ordinal: 9, points: [] };
+  const recorded = {
+    ...route,
+    segments: [empty, ...route.segments, empty],
+    startPosition: null,
+    endPosition: null,
+  };
+  expect(routeReplayElapsedSeconds(recorded, 0)).toBe(
+    route.segments[0]!.points[0]!.elapsedSeconds,
+  );
+  expect(routeReplayElapsedSeconds(recorded, 30000)).toBe(
+    route.segments.at(-1)!.points.at(-1)!.elapsedSeconds,
+  );
+  expect(replayPoint(recorded, -1)).toBeUndefined();
+  expect(replayPoint(recorded, 1)).toBe(route.segments[0]!.points[1]);
+  for (const gap of route.gaps)
+    expect(
+      replayPoint(
+        recorded,
+        (gap.startElapsedSeconds + gap.endElapsedSeconds) / 2,
+      ),
+    ).toBeUndefined();
 });
