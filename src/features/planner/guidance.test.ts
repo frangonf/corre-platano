@@ -30,6 +30,7 @@ it("handles delayed timer ticks and ignores stale clicks after completion", () =
   const done = advance(sequence, started, 21450, "tick");
   expect(done).toEqual({ elapsed: 0, last: null, laps: [10, 10] });
   expect(advance(sequence, done, 22200, "lap")).toBe(done);
+  expect(advance(sequence, done, 22200, "start")).toBe(done);
 });
 
 it("finishes exactly on target and ignores a late tick while paused", () => {
@@ -37,4 +38,25 @@ it("finishes exactly on target and ignores a late tick while paused", () => {
   const paused = advance([work], started, 5000, "pause");
   expect(advance([work], paused, 6000, "tick")).toEqual(paused);
   expect(advance([work], started, 10000, "tick").laps).toEqual([10]);
+  expect(advance([work], started, 10000, "lap")).toEqual({
+    elapsed: 0,
+    last: null,
+    laps: [10],
+  });
+});
+
+it("does not apply the same tap to a newly reached distance step", () => {
+  const pair = expandWorkout([{ id: "once", steps: [work, rest] }]);
+  expect(pair).toEqual([work, rest]);
+  const start = advance(pair, initial, 100, "start");
+  const early = advance(pair, start, 1100, "lap");
+  expect(early.laps).toEqual([]);
+  const distance = advance(pair, early, 10100, "lap");
+  expect(distance).toEqual({ elapsed: 0, last: 10100, laps: [10] });
+  expect(advance(pair, distance, 20100, "tick").laps).toEqual([10]);
+  expect(advance(pair, distance, 20100, "lap")).toEqual({
+    elapsed: 0,
+    last: null,
+    laps: [10, 10],
+  });
 });
