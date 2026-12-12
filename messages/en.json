@@ -1050,5 +1050,10 @@
   "ux_incoming": "New import",
   "ux_inspect": "Inspect workout",
   "ux_duplicate_hint": "Same workout keeps both files and counts the existing workout once. Keep both separate for distinct sessions.",
-  "ux_review_error": "Unable to review this match. Check the workouts and their notes before trying again."
+  "ux_review_error": "Unable to review this match. Check the workouts and their notes before trying again.",
+  "ux_today_partial": "Some training details couldn’t be loaded. Open Plan or Activities to retry.",
+  "ux_view_session": "View session",
+  "ux_latest": "Last activity",
+  "ux_week_progress": "Weekly goal progress",
+  "ux_plan_next": "Plan your next session"
 }

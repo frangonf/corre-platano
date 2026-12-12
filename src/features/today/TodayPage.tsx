@@ -1,7 +1,16 @@
 import { formatDecimal } from "@/lib/locale";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
+import { type ActivityListItem } from "@/lib/activity-library";
+import { achievementLabel, type TrackingDashboard } from "@/lib/tracking";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  ChevronRight,
+  Route,
+  Trophy,
+  Settings,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +31,9 @@ import {
 import { m } from "@/paraglide/messages.js";
 
 type TodayPageProps = {
+  dashboard?: TrackingDashboard | undefined;
+  latest?: ActivityListItem | undefined;
+  extrasUnavailable?: boolean;
   api: MetricsApi;
   method?: LoadMethod;
   upcomingPlans?: Plan[];
@@ -30,6 +42,9 @@ type TodayPageProps = {
 
 export function TodayPage({
   api,
+  dashboard,
+  latest,
+  extrasUnavailable,
   method = "hr-reserve-trimp",
   upcomingPlans = [],
   onMethodChange,
@@ -73,7 +88,19 @@ export function TodayPage({
     );
   }
 
-  const planned = upcomingPlans.filter((plan) => plan.status === "planned");
+  const next = upcomingPlans.find((plan) => plan.status === "planned");
+  const goal = dashboard?.goalProgress.find((g) => g.goal.cadence === "weekly");
+  const formatGoal =
+    goal?.goal.measure === "distance" ? formatDistance : formatDuration;
+  const period = recentActivities.data;
+  const best = period
+    ? dashboard?.achievements
+        .filter(
+          (a) =>
+            a.localDate >= period.startDate && a.localDate <= period.endDate,
+        )
+        .sort((a, b) => b.localDate.localeCompare(a.localDate))[0]
+    : undefined;
   const data = series.data;
   const current = data.rows.at(-1);
   const week = data.rows.slice(-7);
@@ -83,37 +110,144 @@ export function TodayPage({
 
   return (
     <section className="workspace-page">
-      <h1 className="text-5xl leading-none font-black sm:text-6xl">
-        {m.today_page_title()}
-      </h1>
-
-      {planned.length > 0 && (
-        <div className="mt-8 max-w-xl rounded-3xl border border-yellow-300/20 bg-yellow-300/[0.06] p-6">
-          <h2 className="text-lg font-bold">{m.today_upcoming_title()}</h2>
-          <div className="mt-3 space-y-3">
-            {planned.map((plan) => (
-              <Link
-                key={plan.id}
-                to="/plan"
-                search={{ planId: plan.id }}
-                className="block rounded-2xl border border-white/10 bg-stone-950/60 p-4"
-              >
-                <span className="font-semibold">
-                  {plan.title || m.common_activity()}
-                </span>
-                <span className="mt-1 block text-sm text-stone-400">
-                  {formatLocalDate(plan.localDate)} ·{" "}
-                  {plan.localTime || m.today_plan_any_time()}
-                  {plan.targetDurationSeconds
-                    ? ` · ${m.today_plan_duration_min({
-                        minutes: Math.round(plan.targetDurationSeconds / 60),
-                      })}`
-                    : ""}
-                </span>
-              </Link>
-            ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="page-title">{m.today_page_title()}</h1>
+        <Link
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-yellow-300"
+          to="/plan"
+          search={{ tab: "progress" }}
+        >
+          {m.planner_tab_progress()}
+          <ArrowUpRight aria-hidden="true" size={16} />
+        </Link>
+      </div>
+      {extrasUnavailable && (
+        <p role="status" className="mt-2 text-sm text-amber-200">
+          {m.ux_today_partial()}
+        </p>
+      )}
+      {next ? (
+        <Link
+          to="/plan"
+          search={{ planId: next.id }}
+          className="session-hero bg-brand relative isolate mt-3 overflow-hidden rounded-3xl p-5 text-stone-950 sm:p-7"
+        >
+          <div className="relative z-10 max-w-[72%]">
+            <div className="eyebrow flex flex-wrap items-center gap-1">
+              <CalendarDays size={16} aria-hidden="true" />
+              <span>{m.today_upcoming_title()}</span>
+            </div>
+            <p className="mt-1 text-sm">
+              {formatLocalDate(next.localDate)} ·{" "}
+              {next.localTime || m.today_plan_any_time()}
+            </p>
+            <h2 className="mt-3 text-3xl leading-tight font-black tracking-tight">
+              {next.title || formatSport(next.sport)}
+            </h2>
+            <p className="mt-1 font-medium">
+              {[
+                next.title ? formatSport(next.sport) : null,
+                next.targetDurationSeconds
+                  ? m.today_plan_duration_min({
+                      minutes: Math.round(next.targetDurationSeconds / 60),
+                    })
+                  : null,
+                next.targetDistanceM
+                  ? formatDistance(next.targetDistanceM)
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <span className="mt-4 inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl bg-stone-950 px-4 py-2 text-sm font-bold wrap-anywhere text-white">
+              {m.ux_view_session()}
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </span>
           </div>
-        </div>
+          <img
+            className="absolute right-0 bottom-5 w-[32%] max-w-48 -rotate-6"
+            alt=""
+            src="/brand/correplatano-mascot.webp"
+          />
+        </Link>
+      ) : latest && !extrasUnavailable ? (
+        <Link to="/plan" className="action-row mt-2">
+          <CalendarDays aria-hidden="true" className="text-yellow-300" />
+          {m.ux_plan_next()}
+          <ChevronRight className="ml-auto" aria-hidden="true" />
+        </Link>
+      ) : null}
+      {goal && (
+        <Link className="panel mt-5" to="/plan" search={{ tab: "progress" }}>
+          <p className="eyebrow text-stone-300">
+            {m.tracking_goal_summary_label({
+              sport: formatSport(goal.sport),
+              repeats: goal.goal.cadence,
+            })}
+          </p>
+          <p className="mt-2 text-xl font-bold">
+            {m.tracking_goal_progress_value({
+              value: formatGoal(goal.value),
+              target: formatGoal(goal.target),
+            })}
+          </p>
+          <progress
+            className="mt-3 block h-2 w-full overflow-hidden rounded-full accent-yellow-300"
+            aria-label={m.ux_week_progress()}
+            max={goal.target}
+            value={Math.min(goal.value, goal.target)}
+          />
+          {goal.missingActivityCount > 0 && (
+            <p className="mt-2 text-xs text-amber-200">
+              {m.tracking_goal_coverage_partial({
+                count: goal.missingActivityCount,
+                sport: formatSport(goal.sport),
+                measure:
+                  goal.goal.measure === "distance"
+                    ? m.common_measure_distance()
+                    : m.common_measure_duration(),
+              })}
+            </p>
+          )}
+        </Link>
+      )}
+      {latest && (
+        <>
+          <h2 className="mt-6 text-lg font-bold">{m.ux_latest()}</h2>
+          <Link
+            className="action-row"
+            to="/activities/$activityId"
+            params={{ activityId: latest.id }}
+          >
+            <Route aria-hidden="true" className="text-brand shrink-0" />
+            <span>
+              <strong>
+                {formatSport(latest.sport)} · {formatDistance(latest.distanceM)}
+              </strong>
+              <span className="block text-sm text-stone-300">
+                {formatLocalDate(latest.localDate)} ·{" "}
+                {formatDuration(latest.timerSeconds)}
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" className="ml-auto shrink-0" />
+          </Link>
+        </>
+      )}
+      {best && (
+        <Link
+          to="/activities/$activityId"
+          params={{ activityId: best.activityId }}
+          className="action-row"
+        >
+          <Trophy className="text-brand shrink-0" aria-hidden="true" />
+          <span>
+            {achievementLabel(best)}
+            <span className="block text-sm text-stone-300">
+              {formatSport(best.sport)} · {formatLocalDate(best.localDate)}
+            </span>
+          </span>
+          <ChevronRight className="ml-auto shrink-0" aria-hidden="true" />
+        </Link>
       )}
 
       {recentActivities.isError ? (
@@ -163,7 +297,7 @@ export function TodayPage({
           <div
             role="group"
             aria-label={m.today_load_method_group_label()}
-            className="mt-8 flex w-fit gap-2"
+            className="mt-8 flex max-w-full flex-wrap gap-2"
           >
             {(Object.keys(LOAD_METHOD_LABELS) as LoadMethod[]).map((option) => (
               <Button
@@ -241,7 +375,7 @@ export function TodayPage({
 
 function RecentActivityStats({ summary }: { summary: RecentActivitySummary }) {
   return (
-    <section className="mt-8 max-w-3xl rounded-3xl border border-white/10 bg-white/[0.035] p-6">
+    <section className="mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{m.today_recent_title()}</h2>
         <p className="text-sm text-stone-400">
@@ -260,10 +394,7 @@ function RecentActivityStats({ summary }: { summary: RecentActivitySummary }) {
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {summary.sports.map((sport) => (
-            <article
-              key={sport.sport}
-              className="rounded-2xl border border-white/10 bg-stone-950/50 p-4"
-            >
+            <article key={sport.sport} className="panel">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-bold">{formatSport(sport.sport)}</h3>
                 <span className="text-xs text-stone-400">
