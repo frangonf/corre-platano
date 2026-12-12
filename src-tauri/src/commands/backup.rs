@@ -8,7 +8,8 @@ use tauri_plugin_fs::{FilePath, FsExt as _, OpenOptions};
 
 use crate::{backup, library::LibraryRuntime};
 
-use crate::backup::MAX_ARCHIVE_BYTES;
+use crate::{backup::MAX_ARCHIVE_BYTES, encrypted};
+use age::secrecy::SecretString;
 const STAGING_MARKER: &str = ".corre-snapshot-staging";
 const STAGING_MARKER_CONTENTS: &[u8] = b"corre-platano snapshot staging v1\n";
 
@@ -190,7 +191,24 @@ pub async fn create_library_snapshot(
     library: tauri::State<'_, LibraryRuntime>,
     destination: FilePath,
 ) -> Result<(), String> {
-    write_archive(app, library, destination, backup::create_snapshot).await
+    write_archive(app, library, destination, backup::create_snapshot, None).await
+}
+
+#[tauri::command]
+pub async fn create_encrypted_snapshot(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    destination: FilePath,
+    passphrase: String,
+) -> Result<(), String> {
+    write_archive(
+        app,
+        library,
+        destination,
+        backup::create_snapshot,
+        Some(encrypted::secret(passphrase)?),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -199,7 +217,14 @@ pub async fn export_library(
     library: tauri::State<'_, LibraryRuntime>,
     destination: FilePath,
 ) -> Result<(), String> {
-    write_archive(app, library, destination, backup::create_readable_export).await
+    write_archive(
+        app,
+        library,
+        destination,
+        backup::create_readable_export,
+        None,
+    )
+    .await
 }
 
 async fn write_archive(
@@ -207,6 +232,7 @@ async fn write_archive(
     library: tauri::State<'_, LibraryRuntime>,
     destination: FilePath,
     create: fn(&crate::storage::LibraryStorage, &Path) -> Result<(), backup::BackupError>,
+    pass: Option<SecretString>,
 ) -> Result<(), String> {
     if library
         .imports
@@ -236,6 +262,9 @@ async fn write_archive(
     tauri::async_runtime::spawn_blocking(move || -> io::Result<()> {
         let _storage = storage;
         let mut input = fs::File::open(temporary.path().join("snapshot"))?;
+        if let Some(password) = pass {
+            return encrypted::seal(input, output, password);
+        }
         io::copy(&mut input, &mut output)?;
         output.flush()
     })
@@ -249,6 +278,25 @@ pub async fn restore_library_snapshot(
     app: tauri::AppHandle,
     library: tauri::State<'_, LibraryRuntime>,
     source: FilePath,
+) -> Result<(), String> {
+    restore(app, library, source, None).await
+}
+
+#[tauri::command]
+pub async fn restore_encrypted_snapshot(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    source: FilePath,
+    passphrase: String,
+) -> Result<(), String> {
+    restore(app, library, source, Some(encrypted::secret(passphrase)?)).await
+}
+
+async fn restore(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    source: FilePath,
+    pass: Option<SecretString>,
 ) -> Result<(), String> {
     let storage = library.storage.clone();
     tauri::async_runtime::spawn_blocking(move || storage.recover_pending_restore())
@@ -269,11 +317,13 @@ pub async fn restore_library_snapshot(
         .open(source, options)
         .map_err(|error| format!("could not read snapshot: {error}"))?;
     let staging_storage = library.storage.clone();
-    let temporary =
-        tauri::async_runtime::spawn_blocking(move || stage_snapshot(staging_storage.root(), input))
-            .await
-            .map_err(|error| format!("snapshot copy task failed: {error}"))?
-            .map_err(|error| format!("could not stage snapshot: {error}"))?;
+    let temporary = tauri::async_runtime::spawn_blocking(move || match pass {
+        Some(password) => stage_snapshot(staging_storage.root(), encrypted::open(input, password)?),
+        None => stage_snapshot(staging_storage.root(), input),
+    })
+    .await
+    .map_err(|error| format!("snapshot copy task failed: {error}"))?
+    .map_err(|error| format!("could not stage snapshot: {error}"))?;
 
     let storage = library.storage.clone();
     tauri::async_runtime::spawn_blocking(move || {

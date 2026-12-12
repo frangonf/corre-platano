@@ -5,6 +5,7 @@ pub mod backup;
 pub mod coach;
 pub mod commands;
 pub mod credentials;
+mod encrypted;
 pub mod import;
 mod inbox;
 mod insights;
@@ -99,6 +100,8 @@ pub fn run() {
             commands::activities::resolve_duplicate,
             commands::activities::select_activity_source,
             commands::activities::update_activity_annotations,
+            commands::backup::create_encrypted_snapshot,
+            commands::backup::restore_encrypted_snapshot,
             commands::backup::create_library_snapshot,
             commands::backup::export_library,
             commands::backup::restore_library_snapshot,

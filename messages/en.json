@@ -1179,5 +1179,14 @@
   "rd_language": "Language",
   "rd_english": "English",
   "rd_spanish": "Español",
-  "rd_galician": "Galego"
+  "rd_galician": "Galego",
+  "rd_encrypt": "Encrypted backup",
+  "rd_secret": "Passphrase",
+  "rd_repeat": "Repeat passphrase",
+  "rd_encrypted_help": "Use at least 12 characters. Keep this passphrase separately. If you lose it, the backup cannot be recovered.",
+  "rd_invalid_secret": "Enter at least 12 characters and check both entries match when creating a backup.",
+  "rd_encrypt_now": "Save encrypted backup",
+  "rd_decrypt": "Restore encrypted backup",
+  "rd_restore_help": "To restore, enter the passphrase once. A successful restore replaces this library.",
+  "rd_secret_failure": "Could not finish. Check the passphrase, backup file, available space and active imports."
 }

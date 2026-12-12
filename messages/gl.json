@@ -1169,5 +1169,14 @@
   "rd_language": "Idioma",
   "rd_english": "English",
   "rd_spanish": "Español",
-  "rd_galician": "Galego"
+  "rd_galician": "Galego",
+  "rd_encrypt": "Copia cifrada",
+  "rd_secret": "Contrasinal",
+  "rd_repeat": "Repite o contrasinal",
+  "rd_encrypted_help": "Usa polo menos 12 caracteres. Garda o contrasinal por separado. Sen el non poderás recuperar a copia.",
+  "rd_invalid_secret": "Introduce polo menos 12 caracteres e comproba que os contrasinais coincidan ao crear a copia.",
+  "rd_encrypt_now": "Gardar copia cifrada",
+  "rd_decrypt": "Restaurar copia cifrada",
+  "rd_restore_help": "Para restaurar, introduce o contrasinal unha vez. A restauración substituirá esta biblioteca.",
+  "rd_secret_failure": "Non se puido completar. Comproba o contrasinal, o ficheiro, o espazo dispoñible e as importacións activas."
 }

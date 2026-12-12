@@ -6,7 +6,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Link, useRouteContext, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { CoachApi } from "@/lib/coach";
@@ -19,8 +19,8 @@ import { MapPackManager } from "./MapPackManager";
 import { CoachSettings } from "./CoachSettings";
 
 type SettingsPageProps = {
-  createSnapshot: () => Promise<boolean>;
-  restoreSnapshot: () => Promise<boolean>;
+  createSnapshot: (passphrase?: string) => Promise<boolean>;
+  restoreSnapshot: (passphrase?: string) => Promise<boolean>;
   mapsApi: MapsApi;
   pickMapPack: () => Promise<string | null>;
   coachApi?: CoachApi;
@@ -39,7 +39,26 @@ export function SettingsPage({
   const [workspaceError, setWorkspaceError] = useState<string>();
 
   const [busy, setBusy] = useState(false);
-  async function handleSnapshot(action: "create" | "restore" | "export") {
+  const secret = useRef<HTMLInputElement>(null);
+  const repeated = useRef<HTMLInputElement>(null);
+  function encrypted(action: "create" | "restore") {
+    const pass = secret.current?.value ?? "";
+    if (
+      Array.from(pass.trim()).length < 12 ||
+      (action === "create" && pass !== repeated.current?.value)
+    ) {
+      setWorkspaceStatus(m.rd_invalid_secret());
+      setWorkspaceError(undefined);
+      return;
+    }
+    if (secret.current) secret.current.value = "";
+    if (repeated.current) repeated.current.value = "";
+    void handleSnapshot(action, pass);
+  }
+  async function handleSnapshot(
+    action: "create" | "restore" | "export",
+    passphrase?: string,
+  ) {
     setBusy(true);
     setWorkspaceError(undefined);
     setWorkspaceStatus(m.settings_workspace_busy());
@@ -47,8 +66,8 @@ export function SettingsPage({
       const changed = await (action === "export"
         ? exportLibrary()
         : action === "create"
-          ? createSnapshot()
-          : restoreSnapshot());
+          ? createSnapshot(passphrase)
+          : restoreSnapshot(passphrase));
       if (!changed) {
         setWorkspaceStatus(m.settings_workspace_cancelled());
         setWorkspaceError(undefined);
@@ -67,7 +86,8 @@ export function SettingsPage({
       }
     } catch (error) {
       setWorkspaceStatus(m.common_error_generic());
-      setWorkspaceError(String(error));
+      setWorkspaceError(passphrase === undefined ? String(error) : undefined);
+      if (passphrase !== undefined) setWorkspaceStatus(m.rd_secret_failure());
     } finally {
       setBusy(false);
     }
@@ -112,10 +132,46 @@ export function SettingsPage({
                 )}
               </div>
             )}
+            <details className="panel space-y-3 border-yellow-300/50">
+              <summary className="text-brand font-bold">
+                {m.rd_encrypt()}
+              </summary>
+              <p className="text-sm">{m.rd_encrypted_help()}</p>
+              <fieldset disabled={busy} className="grid min-w-0 gap-3">
+                <label>
+                  {m.rd_secret()}
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    ref={secret}
+                    maxLength={256}
+                    className="block w-full rounded-xl bg-stone-950 px-3"
+                  />
+                </label>
+                <label>
+                  {m.rd_repeat()}
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    ref={repeated}
+                    maxLength={256}
+                    className="block w-full rounded-xl bg-stone-950 px-3"
+                  />
+                </label>
+                <Button onClick={() => encrypted("create")}>
+                  {m.rd_encrypt_now()}
+                </Button>
+                <p className="text-sm text-amber-100">{m.rd_restore_help()}</p>
+                <Button variant="outline" onClick={() => encrypted("restore")}>
+                  {m.rd_decrypt()}
+                </Button>
+              </fieldset>
+            </details>
             <div className="panel space-y-3">
               <h2 className="font-bold">{m.ux_recovery_copy()}</h2>
               <p className="text-sm text-stone-300">{m.ux_recovery_hint()}</p>
               <Button
+                variant="outline"
                 className="w-full"
                 disabled={busy}
                 onClick={() => void handleSnapshot("create")}
