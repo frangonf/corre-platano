@@ -36,3 +36,31 @@ it("withholds a move if the next week is booked", () => {
     day: undefined,
   });
 });
+
+it("ignores today and linked plans when choosing the most recent missed session", () => {
+  const actual = {
+    activityId: "finished",
+    localDate: "2026-02-28",
+    sport: "running",
+  };
+  const calendar: PlannerCalendar = {
+    calendarRevision: 1,
+    templates: [],
+    manualActivities: [],
+    actualActivities: [{ ...actual, origin: "fit", linkedPlanId: "03" }],
+    plans: ["01", "02", "03", "04"].map((day) => ({
+      id: day,
+      rowRevision: 1,
+      status: "planned" as const,
+      localDate: "2026-03-" + day,
+      sport: "running",
+      blocks: [],
+      actuals: day === "03" ? [actual] : [],
+      missingDurationCount: day === "03" ? 1 : 0,
+      missingDistanceCount: day === "03" ? 1 : 0,
+      comparisonMethodVersion: "1",
+      comparisonDefinition: "",
+    })),
+  };
+  expect(reschedule(calendar, "2026-03-04")?.plan.localDate).toBe("2026-03-02");
+});
