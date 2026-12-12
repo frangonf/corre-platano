@@ -4,6 +4,7 @@
 //! ≥ 95% common speed+HR coverage, no timer pauses. No automatic segment
 //! suggestion: the owner selects the segment (whole session by default).
 
+use super::MetricIssue;
 use super::timeline::{ChannelInterval, Timeline};
 use super::{
     EFFICIENCY_METHOD, EFFICIENCY_VERSION, MetricCoverage, MetricOrigin, MetricProvenance,
@@ -175,31 +176,30 @@ pub fn efficiency_factor(
     let segment = segment.unwrap_or_else(|| whole_session_segment(session));
     let segment_seconds = (segment.end_timestamp - segment.start_timestamp) as f64;
     if segment_seconds < MIN_SEGMENT_SECONDS {
-        return builder.unavailable(format!(
-            "segment shorter than the 20 minute minimum ({segment_seconds:.0} s)"
-        ));
+        return builder.unavailable(MetricIssue::ShortSegment {
+            seconds: segment_seconds,
+        });
     }
     if !timeline.resolved {
-        return builder.unavailable("no resolved running timeline for this session");
+        return builder.unavailable(MetricIssue::NoTimeline);
     }
     if !segment_contains_no_pause(timeline, segment) {
-        return builder.unavailable("segment contains timer pauses");
+        return builder.unavailable(MetricIssue::Paused);
     }
     let Some(averages) = segment_averages(timeline, segment) else {
-        return builder.unavailable("no common speed and heart-rate intervals in the segment");
+        return builder.unavailable(MetricIssue::NoOverlap);
     };
     let coverage = MetricCoverage {
         covered_seconds: averages.covered_seconds,
         total_seconds: segment_seconds,
     };
     if coverage.ratio() < MIN_COMMON_COVERAGE {
-        return builder.unavailable(format!(
-            "common speed/HR coverage {:.1}% below the 95% gate",
-            coverage.ratio() * 100.0
-        ));
+        return builder.unavailable(MetricIssue::LowCoverage {
+            percent: coverage.ratio() * 100.0,
+        });
     }
     if averages.mean_hr_bpm <= 0.0 {
-        return builder.unavailable("non-positive mean heart rate in the segment");
+        return builder.unavailable(MetricIssue::InvalidHeartRate);
     }
     let mut flags = Vec::new();
     if timeline.assumed_unpaused {
@@ -234,10 +234,10 @@ pub fn cardiac_cost(
         ),
     );
     let Some(distance_m) = identified_distance_m.filter(|value| *value > 0.0) else {
-        return builder.unavailable("no identified positive distance for this session");
+        return builder.unavailable(MetricIssue::MissingDistance);
     };
     if !timeline.resolved {
-        return builder.unavailable("no resolved running timeline for this session");
+        return builder.unavailable(MetricIssue::NoTimeline);
     }
     let beats: f64 = timeline
         .hr_intervals
@@ -252,7 +252,7 @@ pub fn cardiac_cost(
         })
         .sum();
     if beats <= 0.0 {
-        return builder.unavailable("no accepted heart-rate intervals for this session");
+        return builder.unavailable(MetricIssue::NoHeartRate);
     }
     let covered: f64 = timeline
         .hr_intervals
@@ -294,9 +294,9 @@ pub fn decoupling(
     let segment = segment.unwrap_or_else(|| whole_session_segment(session));
     let segment_seconds = (segment.end_timestamp - segment.start_timestamp) as f64;
     if segment_seconds < MIN_SEGMENT_SECONDS {
-        return builder.unavailable(format!(
-            "segment shorter than the 20 minute minimum ({segment_seconds:.0} s)"
-        ));
+        return builder.unavailable(MetricIssue::ShortSegment {
+            seconds: segment_seconds,
+        });
     }
     let midpoint = segment.start_timestamp + (segment.end_timestamp - segment.start_timestamp) / 2;
     let halves = [
@@ -313,28 +313,26 @@ pub fn decoupling(
     let mut covered_seconds = 0.0;
     for (index, half) in halves.iter().enumerate() {
         let Some(averages) = segment_averages(timeline, *half) else {
-            return builder
-                .unavailable("a segment half has no common speed and heart-rate intervals");
+            return builder.unavailable(MetricIssue::HalfMissing);
         };
         let coverage = MetricCoverage {
             covered_seconds: averages.covered_seconds,
             total_seconds: (half.end_timestamp - half.start_timestamp) as f64,
         };
         if coverage.ratio() < MIN_COMMON_COVERAGE {
-            return builder
-                .unavailable("a segment half is below the 95% common speed/HR coverage gate");
+            return builder.unavailable(MetricIssue::HalfCoverage);
         }
         if averages.mean_hr_bpm <= 0.0 {
-            return builder.unavailable("non-positive mean heart rate in a segment half");
+            return builder.unavailable(MetricIssue::HalfHeartRate);
         }
         covered_seconds += averages.covered_seconds;
         efficiencies[index] = averages.mean_speed_m_per_min / averages.mean_hr_bpm;
     }
     if !segment_contains_no_pause(timeline, segment) {
-        return builder.unavailable("segment contains timer pauses");
+        return builder.unavailable(MetricIssue::Paused);
     }
     if efficiencies[0] <= 0.0 {
-        return builder.unavailable("non-positive first-half efficiency");
+        return builder.unavailable(MetricIssue::FirstEfficiency);
     }
     let mut flags = Vec::new();
     if timeline.assumed_unpaused {
@@ -369,7 +367,7 @@ pub fn fastest_recorded_lap(session: &MetricSession, laps: &[super::LapRecord]) 
         ),
     );
     if session.sport != "running" {
-        return builder.unavailable("recorded lap bests are running-scoped");
+        return builder.unavailable(MetricIssue::RunningOnly);
     }
     let best = laps
         .iter()
@@ -382,7 +380,7 @@ pub fn fastest_recorded_lap(session: &MetricSession, laps: &[super::LapRecord]) 
         });
     match best {
         Some(lap) => builder.value(lap.avg_speed_mps.unwrap_or(0.0), None, Vec::new()),
-        None => builder.unavailable("no recorded lap with average speed and duration"),
+        None => builder.unavailable(MetricIssue::NoLap),
     }
 }
 
@@ -409,7 +407,7 @@ pub fn duration_efforts(
         ),
     );
     let Some(reconstruction) = reconstruction.filter(|result| result.eligible_for_records) else {
-        return vec![builder.unavailable("distance reconstruction is not eligible for records")];
+        return vec![builder.unavailable(MetricIssue::RecordsIneligible)];
     };
     let mut flags = if reconstruction.recorded_samples {
         Vec::new()
@@ -431,9 +429,7 @@ pub fn duration_efforts(
                     }),
                     flags.clone(),
                 ),
-                None => builder.unavailable(format!(
-                    "no continuous reconstructed window of {duration:.0} s"
-                )),
+                None => builder.unavailable(MetricIssue::NoWindow { seconds: *duration }),
             },
         )
         .collect()

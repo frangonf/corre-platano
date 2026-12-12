@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { createHashHistory, createRouter } from "@tanstack/react-router";
 
 import { WorkspaceError } from "./features/layout/WorkspaceError";
@@ -14,7 +15,7 @@ export function createAppRouter(context: AppRouterContext) {
     context,
     defaultPreload: "intent",
     scrollRestoration: true,
-    defaultPendingComponent: () => <p role="status">Loading…</p>,
+    defaultPendingComponent: () => <p role="status">{m.common_loading()}</p>,
     defaultErrorComponent: WorkspaceError,
   });
 }

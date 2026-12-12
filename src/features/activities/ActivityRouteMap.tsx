@@ -1,3 +1,4 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,8 @@ import type {
   TerrainPackManifest,
 } from "@/lib/maps";
 import type { ChartTimeRange } from "@/lib/tauri-metrics";
+
+import { m } from "@/paraglide/messages.js";
 
 import { routeReplayFrame, terrainSampleAtElapsed } from "./activity-route-map";
 import { formatDuration } from "./format";
@@ -88,7 +91,8 @@ export function ActivityRouteMap({
   const lapsRef = useRef(laps);
   const packRef = useRef(pack);
   const terrainPackRef = useRef(terrainPack);
-  const [status, setStatus] = useState("Opening offline route map…");
+  const [status, setStatus] = useState(m.map_status_opening());
+  const [mapErrorDetail, setMapErrorDetail] = useState<string>();
   const [colorMode, setColorMode] = useState<RouteColorMode>("solid");
   const [replayStatus, setReplayStatus] = useState<RouteReplayStatus>("idle");
   const [replayElapsedSeconds, setReplayElapsedSeconds] = useState<number>();
@@ -128,7 +132,7 @@ export function ActivityRouteMap({
   useEffect(() => {
     const element = containerRef.current;
     if (!element || !hasRoute) return;
-    setStatus("Opening offline route map…");
+    setStatus(m.map_status_opening());
     const mountedRoute = routeRef.current;
     const mountedLaps = lapsRef.current;
     const mountedPack = packRef.current;
@@ -139,8 +143,13 @@ export function ActivityRouteMap({
       mountedLaps,
       mountedPack,
       () =>
-        setStatus(mountedPack ? "Offline map ready" : "Route-only map ready"),
-      (message) => setStatus(`Map unavailable: ${message}`),
+        setStatus(
+          mountedPack ? m.map_status_pack_ready() : m.map_status_route_only(),
+        ),
+      (message) => {
+        setMapErrorDetail(message);
+        setStatus(m.map_status_unavailable());
+      },
       (nextStatus, elapsedSeconds) => {
         setReplayStatus(nextStatus);
         setReplayElapsedSeconds(elapsedSeconds);
@@ -227,13 +236,9 @@ export function ActivityRouteMap({
   if (!hasRoute) {
     return (
       <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-        <p className="text-xs font-semibold tracking-[0.14em] text-lime-200 uppercase">
-          S6 offline route
-        </p>
-        <h2 className="mt-1 text-xl font-bold">Activity map</h2>
+        <h2 className="text-xl font-bold">{m.map_activity_title()}</h2>
         <p className="mt-2 text-sm leading-6 text-stone-400">
-          No recorded GPS route is available for this activity. No position is
-          estimated from speed, time, or nearby samples.
+          {m.map_empty_message()}
         </p>
       </section>
     );
@@ -241,15 +246,12 @@ export function ActivityRouteMap({
 
   return (
     <section
-      aria-label="Activity map"
+      aria-label={m.map_activity_title()}
       className="-mx-6 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:-mx-10 sm:rounded-3xl sm:p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-[0.14em] text-lime-200 uppercase">
-            S6 offline route
-          </p>
-          <h2 className="mt-1 text-xl font-bold">Activity map</h2>
+          <h2 className="text-xl font-bold">{m.map_activity_title()}</h2>
           <p className="mt-1 text-sm leading-6 text-stone-400">
             {coverageMessage(route, pack)}
           </p>
@@ -257,10 +259,10 @@ export function ActivityRouteMap({
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            aria-label="Open full-screen flyover"
+            aria-label={m.map_flyover_open_label()}
             onClick={() => setFullScreen(true)}
           >
-            Flyover
+            {m.map_flyover_button()}
           </Button>
           <Button
             variant="outline"
@@ -270,14 +272,14 @@ export function ActivityRouteMap({
               mapRef.current?.fitRoute();
             }}
           >
-            Fit route to view
+            {m.map_fit_route_button()}
           </Button>
         </div>
       </header>
 
       <div
         role={fullScreen ? "dialog" : undefined}
-        aria-label={fullScreen ? "Activity flyover" : undefined}
+        aria-label={fullScreen ? m.map_flyover_dialog_label() : undefined}
         aria-modal={fullScreen ? true : undefined}
         className={
           fullScreen
@@ -289,7 +291,7 @@ export function ActivityRouteMap({
           <div
             ref={containerRef}
             role="img"
-            aria-label="Recorded activity route map"
+            aria-label={m.map_route_label()}
             className={
               fullScreen
                 ? "h-full w-full overflow-hidden bg-stone-900"
@@ -300,23 +302,24 @@ export function ActivityRouteMap({
             <>
               <div className="absolute top-4 left-4 z-10 grid grid-cols-2 gap-2 rounded-2xl bg-stone-950/80 p-2 shadow-lg backdrop-blur sm:grid-cols-4">
                 <FlyoverValue
-                  label="Flyover elapsed time"
+                  id="flyover-elapsed"
+                  label={m.map_flyover_elapsed()}
                   value={formatDuration(flyoverElapsedSeconds)}
                 />
                 <FlyoverValue
-                  label="Flyover recorded pace"
+                  label={m.map_flyover_pace()}
                   value={formatRecordedPace(flyoverPoint?.recordedSpeedMps)}
                 />
                 {terrainProfile ? (
                   <>
                     <FlyoverValue
-                      label="Flyover FIT altitude"
+                      label={m.map_elevation_fit_altitude()}
                       value={formatElevation(
                         terrainSample?.recordedFitAltitudeM ?? null,
                       )}
                     />
                     <FlyoverValue
-                      label="Flyover CNIG terrain"
+                      label={m.map_elevation_terrain()}
                       value={formatElevation(
                         terrainSample?.terrainElevationM ?? null,
                       )}
@@ -327,10 +330,10 @@ export function ActivityRouteMap({
               <Button
                 className="absolute top-36 right-4 z-10 shadow-lg"
                 variant="outline"
-                aria-label="Close full-screen flyover"
+                aria-label={m.map_flyover_close_label()}
                 onClick={() => setFullScreen(false)}
               >
-                Close
+                {m.map_flyover_close_button()}
               </Button>
               <div className="absolute right-24 bottom-4 left-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl bg-stone-950/80 p-2 shadow-lg backdrop-blur">
                 <input
@@ -340,7 +343,7 @@ export function ActivityRouteMap({
                   max="1"
                   step="0.001"
                   value={flyoverProgress}
-                  aria-label="Flyover progress"
+                  aria-label={m.map_flyover_progress_label()}
                   onInput={(event) =>
                     mapRef.current?.seekReplayFraction(
                       Number(event.currentTarget.value),
@@ -352,26 +355,32 @@ export function ActivityRouteMap({
                     key={mode}
                     className="h-9 px-3"
                     variant={replayCameraMode === mode ? "default" : "outline"}
-                    aria-label={`${mode === "follow" ? "Follow" : "Overview"} camera`}
+                    aria-label={
+                      mode === "follow"
+                        ? m.map_camera_follow_label()
+                        : m.map_camera_overview_label()
+                    }
                     aria-pressed={replayCameraMode === mode}
                     onClick={() => {
                       setReplayCameraMode(mode);
                       mapRef.current?.setReplayCameraMode(mode);
                     }}
                   >
-                    {mode === "follow" ? "Follow" : "Overview"}
+                    {mode === "follow"
+                      ? m.map_camera_follow()
+                      : m.map_camera_overview()}
                   </Button>
                 ))}
                 <Button
                   className="h-9 px-3"
                   variant="outline"
-                  aria-label="Re-center replay camera"
+                  aria-label={m.map_camera_recenter_label()}
                   onClick={() => {
                     setReplayCameraMode("follow");
                     mapRef.current?.recenterReplay();
                   }}
                 >
-                  Re-center
+                  {m.map_camera_recenter()}
                 </Button>
                 {[0.5, 1, 2].map((speed) => (
                   <Button
@@ -384,13 +393,14 @@ export function ActivityRouteMap({
                       mapRef.current?.setReplaySpeed(speed);
                     }}
                   >
-                    {speed}×
+                    {m.map_replay_speed_value({ speed })}
                   </Button>
                 ))}
               </div>
             </>
           ) : null}
           <Button
+            id="route-replay-play"
             className="absolute right-3 bottom-7 z-10 shadow-lg select-none"
             aria-label={replayControlLabel(replayStatus)}
             onClick={() => {
@@ -404,10 +414,10 @@ export function ActivityRouteMap({
         {pack || terrainPack ? (
           <div
             role="group"
-            aria-label="Map data attribution"
+            aria-label={m.map_attribution_label()}
             className="ml-auto flex w-fit max-w-full flex-wrap justify-end gap-x-2 gap-y-0.5 px-2 py-1 text-right text-xs leading-tight text-stone-300"
           >
-            {pack ? <span>© OpenStreetMap · ODbL</span> : null}
+            {pack ? <span>{m.map_attribution_osm()}</span> : null}
             {terrainPack ? (
               <span>
                 {terrainPack.attribution
@@ -419,7 +429,7 @@ export function ActivityRouteMap({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  scne.es
+                  {m.map_attribution_source_link()}
                 </a>
               </span>
             ) : null}
@@ -433,7 +443,7 @@ export function ActivityRouteMap({
           aria-pressed={colorMode === "solid"}
           onClick={() => setColorMode("solid")}
         >
-          Use solid route color
+          {m.map_color_solid_button()}
         </Button>
         {hasRecordedPace ? (
           <Button
@@ -441,43 +451,56 @@ export function ActivityRouteMap({
             aria-pressed={colorMode === "pace"}
             onClick={() => setColorMode("pace")}
           >
-            Color route by recorded pace
+            {m.map_color_pace_button()}
           </Button>
         ) : null}
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-stone-400">Replay camera</span>
+        <span className="text-xs text-stone-400">
+          {m.map_replay_camera_label()}
+        </span>
         {(["overview", "follow"] as const).map((mode) => (
           <Button
             key={mode}
             className="h-9 px-3"
             variant={replayCameraMode === mode ? "default" : "outline"}
-            aria-label={`${mode === "follow" ? "Follow" : "Overview"} camera`}
+            aria-label={
+              mode === "follow"
+                ? m.map_camera_follow_label()
+                : m.map_camera_overview_label()
+            }
             aria-pressed={replayCameraMode === mode}
             onClick={() => {
               setReplayCameraMode(mode);
               mapRef.current?.setReplayCameraMode(mode);
             }}
           >
-            {mode === "follow" ? "Follow" : "Overview"}
+            {mode === "follow"
+              ? m.map_camera_follow()
+              : m.map_camera_overview()}
           </Button>
         ))}
         <Button
           className="h-9 px-3"
           variant="outline"
-          aria-label="Re-center replay camera"
+          aria-label={m.map_camera_recenter_label()}
           onClick={() => {
             setReplayCameraMode("follow");
             mapRef.current?.recenterReplay();
           }}
         >
-          Re-center
+          {m.map_camera_recenter()}
         </Button>
       </div>
 
-      <div className="mt-2 flex items-center gap-2" aria-label="Replay speed">
-        <span className="text-xs text-stone-400">Replay speed</span>
+      <div
+        className="mt-2 flex items-center gap-2"
+        aria-label={m.map_replay_speed_label()}
+      >
+        <span className="text-xs text-stone-400">
+          {m.map_replay_speed_label()}
+        </span>
         {[0.5, 1, 2].map((speed) => (
           <Button
             key={speed}
@@ -489,7 +512,7 @@ export function ActivityRouteMap({
               mapRef.current?.setReplaySpeed(speed);
             }}
           >
-            {speed}×
+            {m.map_replay_speed_value({ speed })}
           </Button>
         ))}
       </div>
@@ -499,64 +522,89 @@ export function ActivityRouteMap({
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-400">
         <span>{status}</span>
         <span>
-          {route.displayPositionCount.toLocaleString()} recorded GPS positions
+          {m.map_position_count({ count: route.displayPositionCount })}
         </span>
-        <span>
-          {route.gaps.length} recorded route gap
-          {route.gaps.length === 1 ? "" : "s"}
-        </span>
-        <span>{route.methodVersion}</span>
-        {terrainPack ? <span>Offline 3D terrain ready</span> : null}
+        <span>{m.map_gap_count({ count: route.gaps.length })}</span>
+        {terrainPack ? <span>{m.map_terrain_ready()}</span> : null}
         {route.downsampled ? (
           <span>
-            Display-only route: {route.displayPositionCount.toLocaleString()} of{" "}
-            {route.sourcePositionCount.toLocaleString()} populated positions
+            {m.map_positions_display({
+              display:
+                route.displayPositionCount.toLocaleString(formattingLocale()),
+              total:
+                route.sourcePositionCount.toLocaleString(formattingLocale()),
+            })}
           </span>
         ) : null}
       </div>
-      <p className="mt-2 text-xs text-stone-500">
-        Markers identify the first and last recorded GPS positions; they may not
-        be the exact session boundaries. Recorded FIT lap markers appear as you
-        zoom in.
-      </p>
+      <p className="mt-2 text-xs text-stone-500">{m.map_markers_note()}</p>
+      <details className="mt-2 text-xs text-stone-500">
+        <summary className="cursor-pointer">
+          {m.common_technical_details()}
+        </summary>
+        <div className="mt-2 space-y-1">
+          <p>
+            {m.map_technical_method({
+              method: route.method,
+              version: route.methodVersion,
+            })}
+          </p>
+          {route.coverage === "partial" ? (
+            <p>{m.map_technical_fallback_partial()}</p>
+          ) : null}
+          {route.coverage === "outside" ? (
+            <p>{m.map_technical_fallback_outside()}</p>
+          ) : null}
+          {terrainProfile ? (
+            <p>
+              {m.map_terrain_technical_definition()}{" "}
+              {m.map_technical_method({
+                method: terrainProfile.method,
+                version: terrainProfile.methodVersion,
+              })}
+            </p>
+          ) : null}
+          {mapErrorDetail ? (
+            <pre className="whitespace-pre-wrap">{mapErrorDetail}</pre>
+          ) : null}
+        </div>
+      </details>
       {terrainSample ? (
         <div
           className="mt-3 grid grid-cols-3 gap-2"
-          aria-label="Recorded point elevation comparison"
+          aria-label={m.map_elevation_comparison_label()}
         >
           <ElevationValue
-            label="FIT altitude"
+            label={m.map_elevation_fit_altitude()}
             value={terrainSample.recordedFitAltitudeM}
           />
           <ElevationValue
-            label="CNIG terrain"
+            label={m.map_elevation_terrain()}
             value={terrainSample.terrainElevationM}
           />
           <ElevationValue
-            label="FIT − terrain"
+            label={m.map_elevation_difference()}
             value={terrainSample.differenceM}
             diagnostic
           />
         </div>
       ) : null}
-      {terrainPack ? (
-        <p className="mt-1 text-xs text-stone-500">
-          Terrain elevation is independent from recorded FIT altitude.
-          {terrainProfile
-            ? ` ${terrainProfile.method} (${terrainProfile.methodVersion}).`
-            : ""}
-        </p>
-      ) : null}
     </section>
   );
 }
 
-function FlyoverValue({ label, value }: { label: string; value: string }) {
+function FlyoverValue({
+  label,
+  value,
+  id,
+}: {
+  label: string;
+  value: string;
+  id?: string | undefined;
+}) {
   return (
-    <div aria-label={label} className="min-w-16 px-2 py-1">
-      <p className="text-[10px] tracking-wide text-stone-300 uppercase">
-        {label.replace("Flyover ", "")}
-      </p>
+    <div id={id} aria-label={label} className="min-w-16 px-2 py-1">
+      <p className="text-[10px] tracking-wide text-stone-300">{label}</p>
       <p className="text-sm font-bold text-white">{value}</p>
     </div>
   );
@@ -565,13 +613,17 @@ function FlyoverValue({ label, value }: { label: string; value: string }) {
 function formatRecordedPace(speedMps: number | null | undefined): string {
   if (speedMps === null || speedMps === undefined || speedMps <= 0) return "—";
   const secondsPerKilometre = Math.round(1_000 / speedMps);
-  return `${Math.floor(secondsPerKilometre / 60)}:${String(
-    secondsPerKilometre % 60,
-  ).padStart(2, "0")} /km`;
+  return m.common_pace({
+    value: `${Math.floor(secondsPerKilometre / 60)}:${String(
+      secondsPerKilometre % 60,
+    ).padStart(2, "0")}`,
+  });
 }
 
 function formatElevation(value: number | null): string {
-  return value === null ? "—" : `${value.toFixed(1)} m`;
+  return value === null
+    ? "—"
+    : m.common_metres({ value: formatDecimal(value, 1) });
 }
 
 function ElevationValue({
@@ -585,31 +637,33 @@ function ElevationValue({
 }) {
   return (
     <div className="rounded-xl border border-white/10 bg-stone-950/40 p-2">
-      <p className="text-[0.65rem] tracking-wide text-stone-500 uppercase">
-        {label}
-      </p>
+      <p className="text-[0.65rem] tracking-wide text-stone-500">{label}</p>
       <p className="mt-1 text-sm font-bold">
-        {value === null ? "Unavailable" : `${value.toFixed(1)} m`}
+        {value === null
+          ? m.map_value_unavailable()
+          : m.common_metres({ value: formatDecimal(value, 1) })}
       </p>
       {diagnostic ? (
-        <p className="text-[0.65rem] text-stone-500">Diagnostic only</p>
+        <p className="text-[0.65rem] text-stone-500">
+          {m.map_diagnostic_note()}
+        </p>
       ) : null}
     </div>
   );
 }
 
 function replayControlLabel(status: RouteReplayStatus): string {
-  if (status === "playing") return "Pause route replay";
-  if (status === "complete") return "Replay route replay";
-  if (status === "paused") return "Resume route replay";
-  return "Play route replay";
+  if (status === "playing") return m.map_replay_control_label_playing();
+  if (status === "complete") return m.map_replay_control_label_complete();
+  if (status === "paused") return m.map_replay_control_label_paused();
+  return m.map_replay_control_label_idle();
 }
 
 function replayControlText(status: RouteReplayStatus): string {
-  if (status === "playing") return "Pause";
-  if (status === "complete") return "Replay";
-  if (status === "paused") return "Resume";
-  return "Play";
+  if (status === "playing") return m.map_replay_control_text_playing();
+  if (status === "complete") return m.map_replay_control_text_complete();
+  if (status === "paused") return m.map_replay_control_text_paused();
+  return m.map_replay_control_text_idle();
 }
 
 function coverageMessage(
@@ -617,30 +671,30 @@ function coverageMessage(
   pack: MapPackManifest | null,
 ): string {
   if (!pack || route.coverage === "noPack") {
-    return "Route only — no offline Galicia map is installed. Add the prepared pack in Settings for labels and geographic context.";
+    return m.map_coverage_no_pack();
   }
   if (route.coverage === "partial") {
-    return "Part of this route is outside the active Galicia pack; recorded geometry remains visible without basemap context there.";
+    return m.map_coverage_partial();
   }
   if (route.coverage === "outside") {
-    return "This route is outside the Galicia pack; recorded geometry remains available as a route-only fallback.";
+    return m.map_coverage_outside();
   }
-  return "The route, labels, and geographic context are loaded from local device storage.";
+  return m.map_coverage_full();
 }
 
 function PaceLegend() {
   return (
     <ul
       role="list"
-      aria-label="Recorded pace colors"
+      aria-label={m.map_legend_label()}
       className="mt-3 grid grid-cols-2 gap-2 text-xs text-stone-300 sm:grid-cols-5"
     >
       {[
-        ["#22c55e", "≤ 4:30 /km"],
-        ["#a3e635", "4:31–5:30 /km"],
-        ["#facc15", "5:31–6:30 /km"],
-        ["#fb923c", "> 6:30 /km"],
-        ["#78716c", "Pace unavailable"],
+        ["#22c55e", m.map_legend_pace_under_430()],
+        ["#a3e635", m.map_legend_pace_431_530()],
+        ["#facc15", m.map_legend_pace_531_630()],
+        ["#fb923c", m.map_legend_pace_over_630()],
+        ["#78716c", m.map_legend_pace_unavailable()],
       ].map(([color, label]) => (
         <li key={label} className="flex items-center gap-2">
           <span

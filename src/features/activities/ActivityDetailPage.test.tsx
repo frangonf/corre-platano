@@ -14,6 +14,7 @@ import type {
   ActivityChartFactoryOptions,
   MetricsApi,
 } from "@/lib/tauri-metrics";
+import { m } from "@/paraglide/messages.js";
 
 import type { ActivityLibraryApi } from "./ActivitiesPage";
 import { ActivityDetailPage } from "./ActivityDetailPage";
@@ -189,29 +190,56 @@ describe("activity detail", () => {
       await screen.findByRole("heading", { name: "Running" }),
     ).toBeVisible();
     expect(screen.getByText("Fictional Trail Watch")).toBeVisible();
-    expect(screen.getByText("Start time")).toBeVisible();
+    expect(screen.getByText(m.activities_summary_start_time())).toBeVisible();
     expect(screen.getByText("10:15")).toBeVisible();
-    expect(screen.getByText("Timer time")).toBeVisible();
+    expect(screen.getByText(m.activities_summary_timer_time())).toBeVisible();
     expect(screen.getAllByText("40:00")).toHaveLength(2);
-    expect(screen.getByText("8 recorded laps")).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Recorded lap pace comparison" }),
+      screen.getByText(m.activities_recorded_laps_count({ count: 8 })),
     ).toBeVisible();
-    expect(screen.getByText("Lap 2 · 5:20/km · 145 bpm")).toBeVisible();
-    expect(screen.getByText(/partial laps remain listed below/)).toBeVisible();
+    expect(
+      screen.getByRole("img", { name: m.activities_lap_comparison_label() }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.activities_lap_pace_row({
+          number: 2,
+          pace: "5:20/km",
+          heartRate: 145,
+        }),
+      ),
+    ).toBeVisible();
     expect(screen.queryByText(/street/i)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: "FIT source details" }),
+      screen.getByRole("region", { name: m.activities_source_title() }),
     ).toBeVisible();
     expect(screen.getByText("fictional-run.fit")).toBeVisible();
     expect(screen.getByText("Fictional Devices")).toBeVisible();
-    expect(screen.getByText("FIT offset +02:00")).toBeVisible();
-    expect(screen.getByText("Heart rate · 2,390 / 2,401")).toBeVisible();
-    expect(screen.getByText("Stride length · 2,388 / 2,401")).toBeVisible();
+    fireEvent.click(screen.getByText(m.common_technical_details()));
     expect(
-      screen.queryByText("GPS positions · 2,300 / 2,401"),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Unavailable", { selector: "span" })).toBeVisible();
+      screen.getByText(m.activities_local_time_fit_offset({ value: "+02:00" })),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.activities_coverage_row({
+          label: m.activities_channel_heart_rate(),
+          count: "2,390",
+          total: "2,401",
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.activities_coverage_row({
+          label: m.activities_channel_stride_length(),
+          count: "2,388",
+          total: "2,401",
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.activities_value_unavailable(), { selector: "span" }),
+    ).toBeVisible();
   });
 
   it("allows every FIT source property to wrap within the details card", async () => {
@@ -222,7 +250,7 @@ describe("activity detail", () => {
     renderPage(api);
 
     const details = await screen.findByRole("region", {
-      name: "FIT source details",
+      name: m.activities_source_title(),
     });
     const properties = details.querySelector("dl");
     expect(properties).toHaveClass("min-w-0");
@@ -244,7 +272,9 @@ describe("activity detail", () => {
     };
     renderPage(api);
 
-    expect(await screen.findByText("Moving time")).toBeVisible();
+    expect(
+      await screen.findByText(m.activities_summary_moving_time()),
+    ).toBeVisible();
     expect(screen.getByText("30:00")).toBeVisible();
   });
 
@@ -261,9 +291,36 @@ describe("activity detail", () => {
     renderPage(api);
 
     const comparison = await screen.findByRole("img", {
-      name: "Recorded lap pace comparison",
+      name: m.activities_lap_comparison_label(),
     });
-    expect(within(comparison).queryByText(/Lap 8/)).not.toBeInTheDocument();
+    expect(
+      within(comparison).queryByText(
+        new RegExp(m.activities_lap_number({ number: 8 })),
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a non-positive lap speed out of the pace formatting", async () => {
+    const api: ActivityLibraryApi = {
+      ...emptyApi(),
+      activityDetail: vi.fn().mockResolvedValue({
+        ...fictionalDetail,
+        laps: fictionalDetail.laps.map((lap) =>
+          lap.ordinal === 0
+            ? { ...lap, avgSpeedMps: 0, avgHeartRateBpm: null }
+            : lap,
+        ),
+      }),
+    };
+    renderPage(api);
+
+    await screen.findByRole("heading", { name: "Running" });
+    expect(screen.queryByText(/Infinity|NaN/)).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText(m.activities_value_unavailable(), {
+        selector: "span",
+      }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("loads the production chart projection alongside the activity detail", async () => {
@@ -283,7 +340,7 @@ describe("activity detail", () => {
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
     expect(
-      await screen.findByRole("region", { name: "Activity chart" }),
+      await screen.findByRole("region", { name: m.chart_activity_title() }),
     ).toBeVisible();
     expect(metricsApi.activityChartData).toHaveBeenCalledWith(
       fictionalActivity.id,
@@ -308,17 +365,31 @@ describe("activity detail", () => {
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
     expect(
-      await screen.findByRole("heading", { name: "Metric charts" }),
-    ).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Pace chart" })).toBeVisible();
-    expect(
-      screen.getByRole("heading", { name: "Heart rate chart" }),
+      await screen.findByRole("heading", { name: m.chart_metrics_title() }),
     ).toBeVisible();
     expect(
-      screen.getByRole("heading", { name: "Elevation chart" }),
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({ name: m.chart_channel_pace() }),
+      }),
     ).toBeVisible();
     expect(
-      screen.getByRole("heading", { name: "Cadence chart" }),
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({
+          name: m.chart_channel_heart_rate(),
+        }),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({
+          name: m.chart_channel_elevation(),
+        }),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        name: m.chart_channel_chart_title({ name: m.chart_channel_cadence() }),
+      }),
     ).toBeVisible();
   });
 
@@ -362,7 +433,9 @@ describe("activity detail", () => {
     );
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
-    const lap = await screen.findByRole("button", { name: /Select lap 1/i });
+    const lap = await screen.findByRole("button", {
+      name: m.activities_select_lap({ number: 1 }),
+    });
     fireEvent.click(lap);
 
     expect(lap).toHaveAttribute("aria-pressed", "true");
@@ -434,11 +507,11 @@ describe("activity detail", () => {
     );
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
-    await screen.findByRole("button", { name: "Analyze selected segment" });
+    await screen.findByRole("button", { name: m.chart_analyze_button() });
     expect(metricsApi.activitySegmentMetrics).not.toHaveBeenCalled();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Analyze selected segment" }),
+      await screen.findByRole("button", { name: m.chart_analyze_button() }),
     );
 
     await waitFor(() => {
@@ -448,9 +521,13 @@ describe("activity detail", () => {
       );
     });
     expect(
-      await screen.findByRole("region", { name: "Selected segment metrics" }),
+      await screen.findByRole("region", {
+        name: m.activities_segment_title(),
+      }),
     ).toBeVisible();
-    expect(screen.getByText("Efficiency factor")).toBeVisible();
+    expect(
+      screen.getByText(m.activities_metric_efficiency_factor()),
+    ).toBeVisible();
   });
 
   it("keeps chart scrubbing, selected laps, and the route map synchronized", async () => {
@@ -556,14 +633,18 @@ describe("activity detail", () => {
     );
 
     expect(
-      await screen.findByRole("region", { name: "Activity map" }),
+      await screen.findByRole("region", { name: m.map_activity_title() }),
     ).toBeVisible();
     await waitFor(() => {
       expect(mapHandle.update).toHaveBeenLastCalledWith(
         expect.objectContaining({ scrubElapsedSeconds: 1 }),
       );
     });
-    fireEvent.click(screen.getByRole("button", { name: "Select lap 1" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.activities_select_lap({ number: 1 }),
+      }),
+    );
     await waitFor(() => {
       expect(mapHandle.update).toHaveBeenLastCalledWith(
         expect.objectContaining({ selectedLapOrdinal: 0 }),
@@ -579,7 +660,9 @@ describe("activity detail", () => {
     };
     renderPage(api, "fit:missing:0");
 
-    expect(await screen.findByText("Activity is unavailable.")).toBeVisible();
+    expect(
+      await screen.findByText(m.activities_detail_unavailable()),
+    ).toBeVisible();
   });
 
   it("switches among linked sources explicitly", async () => {
@@ -610,9 +693,12 @@ describe("activity detail", () => {
     };
     renderPage(api);
 
-    fireEvent.change(await screen.findByLabelText("Activity data source"), {
-      target: { value: "alternative:0" },
-    });
+    fireEvent.change(
+      await screen.findByLabelText(m.activities_source_select_label()),
+      {
+        target: { value: "alternative:0" },
+      },
+    );
 
     await waitFor(() => {
       expect(selectActivitySource).toHaveBeenCalledWith({
@@ -640,14 +726,14 @@ describe("activity detail", () => {
     };
     renderPage(api);
 
-    fireEvent.change(await screen.findByLabelText("Session notes"), {
+    fireEvent.change(await screen.findByLabelText(m.activities_notes_label()), {
       target: { value: "Felt smooth" },
     });
-    fireEvent.change(screen.getByLabelText("Session RPE (CR-10)"), {
+    fireEvent.change(screen.getByLabelText(m.activities_rpe_label()), {
       target: { value: "6" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Save activity notes" }),
+      screen.getByRole("button", { name: m.activities_notes_save() }),
     );
 
     await waitFor(() => {

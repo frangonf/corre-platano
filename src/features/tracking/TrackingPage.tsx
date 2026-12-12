@@ -1,3 +1,6 @@
+import { achievementLabel } from "@/lib/tracking";
+import { formatDecimal, formattingLocale } from "@/lib/locale";
+import { formatSport, sportName } from "@/features/activities/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Footprints, Route, Target, Trophy } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -5,12 +8,14 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 import type { ActivityListItem } from "@/lib/activity-library";
+import { formatLocalDateWithYear } from "@/lib/date";
 import type {
   Achievement,
   GoalProgress,
   SavedComparison,
   TrackingApi,
 } from "@/lib/tracking";
+import { m } from "@/paraglide/messages.js";
 
 export type TrackingPageProps = {
   api: TrackingApi;
@@ -28,17 +33,22 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
   if (dashboard.isPending) {
     return (
       <p role="status" className="py-16">
-        Loading progress…
+        {m.tracking_dashboard_loading()}
       </p>
     );
   }
   if (dashboard.isError) {
     return (
       <section className="py-16">
-        <h1 className="text-3xl font-black">Progress</h1>
-        <p className="mt-3 text-stone-400">
-          Could not load tracking: {String(dashboard.error)}
-        </p>
+        <h1 className="text-3xl font-black">{m.tracking_page_title()}</h1>
+        <h2 className="mt-2 text-lg font-semibold">
+          {m.tracking_dashboard_load_error()}
+        </h2>
+        <p className="mt-2 text-stone-400">{m.common_error_generic()}</p>
+        <details className="mt-2 text-sm text-stone-500">
+          <summary>{m.common_technical_details()}</summary>
+          <pre>{String(dashboard.error)}</pre>
+        </details>
       </section>
     );
   }
@@ -46,26 +56,16 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
   const data = dashboard.data;
   return (
     <section className="py-12 sm:py-16">
-      <p className="text-sm font-semibold tracking-[0.18em] text-yellow-300 uppercase">
-        Your season
-      </p>
-      <h1 className="mt-2 text-5xl leading-none font-black tracking-[-0.055em] sm:text-6xl">
-        Progress
+      <h1 className="text-5xl leading-none font-black tracking-[-0.055em] sm:text-6xl">
+        {m.tracking_page_title()}
       </h1>
       <p className="mt-4 max-w-2xl text-stone-400">
-        Recorded training only. Running and walking stay separate, and every
-        result keeps its definition.
+        {m.tracking_import_coverage_note()}
       </p>
 
-      <TrackingSection
-        icon={Target}
-        title="Goals"
-        subtitle="Calendar progress from imported activities"
-      >
+      <TrackingSection icon={Target} title={m.tracking_goals_title()}>
         {data.goalProgress.length === 0 ? (
-          <EmptyState>
-            No goals yet. Add one below to start tracking a calendar period.
-          </EmptyState>
+          <EmptyState>{m.tracking_goals_empty()}</EmptyState>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {data.goalProgress.map((goal) => (
@@ -75,16 +75,9 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
         )}
       </TrackingSection>
 
-      <TrackingSection
-        icon={Trophy}
-        title="Achievements"
-        subtitle="Personal bests, not streak pressure"
-      >
+      <TrackingSection icon={Trophy} title={m.tracking_achievements_title()}>
         {data.achievements.length === 0 ? (
-          <EmptyState>
-            No eligible achievements yet. Missing or ineligible distance never
-            becomes a record.
-          </EmptyState>
+          <EmptyState>{m.tracking_achievements_empty()}</EmptyState>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {data.achievements.map((achievement) => (
@@ -97,35 +90,24 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
         )}
       </TrackingSection>
 
-      <TrackingSection
-        icon={Award}
-        title="Saved comparisons"
-        subtitle="Selected activities with stable source IDs"
-      >
+      <TrackingSection icon={Award} title={m.tracking_comparisons_title()}>
         <ComparisonGrid comparisons={data.savedComparisons} />
       </TrackingSection>
 
-      <TrackingSection
-        icon={Route}
-        title="Manual route groups"
-        subtitle="Owner-named groups; no automatic GPS matching"
-      >
+      <TrackingSection icon={Route} title={m.tracking_route_groups_title()}>
         <CollectionGrid
           collections={data.routeGroups}
-          empty="No manual route groups yet."
+          empty={m.tracking_route_groups_empty()}
         />
       </TrackingSection>
 
       <TrackingSection
         icon={Footprints}
-        title="Shoes"
-        subtitle="Recorded kilometres assigned to each shoe"
+        title={m.tracking_shoes_title()}
+        subtitle={m.tracking_shoes_subtitle()}
       >
         {data.shoes.length === 0 ? (
-          <EmptyState>
-            No shoes yet. Add one below and optionally make it the default for
-            new imports.
-          </EmptyState>
+          <EmptyState>{m.tracking_shoes_empty()}</EmptyState>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {data.shoes.map((usage) => (
@@ -144,22 +126,30 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
                       </p>
                     ) : null}
                   </div>
-                  {usage.isDefault ? <Tag>Default for new imports</Tag> : null}
+                  {usage.isDefault ? (
+                    <Tag>{m.tracking_shoe_default_tag()}</Tag>
+                  ) : null}
                 </div>
                 <p className="mt-5 text-3xl font-black">
                   {formatDistance(usage.distanceM)}
                 </p>
                 <p className="mt-1 text-sm text-stone-400">
-                  {formatDistance(usage.distanceM)} · {usage.activityCount}{" "}
-                  {usage.activityCount === 1 ? "activity" : "activities"}
+                  {m.tracking_shoe_usage_summary({
+                    distance: formatDistance(usage.distanceM),
+                    count: usage.activityCount,
+                  })}
                 </p>
-                <p className="mt-3 text-xs leading-5 text-stone-500">
-                  {usage.definition} · {usage.methodVersion}
-                </p>
+                <TechnicalDetails
+                  definition={usage.definition}
+                  version={usage.methodVersion}
+                />
                 {usage.reminderReached ? (
                   <p className="mt-4 rounded-2xl bg-yellow-300/10 px-4 py-3 text-sm text-yellow-200">
-                    Your usage reminder has been reached. Mileage describes use,
-                    not remaining shoe life.
+                    {m.tracking_shoe_reminder_reached({
+                      distance: formatDistance(
+                        usage.shoe.reminderDistanceM ?? usage.distanceM,
+                      ),
+                    })}
                   </p>
                 ) : null}
               </article>
@@ -193,40 +183,66 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
           style={{
             background: `radial-gradient(circle, rgb(28 25 23) 58%, transparent 60%), conic-gradient(rgb(253 224 71) ${Math.min(percentage, 100)}%, rgb(68 64 60) 0)`,
           }}
-          aria-label={`${percentage}% goal progress`}
+          aria-label={m.tracking_goal_progress_ring_label({ percentage })}
         >
           <strong>{percentage}%</strong>
         </div>
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wide text-yellow-300 uppercase">
-            {progress.sport} · {progress.goal.cadence}
+            {m.tracking_goal_summary_label({
+              sport: sportName(progress.sport),
+              repeats: progress.goal.cadence,
+            })}
           </p>
           <h3 className="mt-1 text-xl font-bold">
-            {unitValue(progress.value)} of {unitValue(progress.target)}
+            {m.tracking_goal_progress_value({
+              value: unitValue(progress.value),
+              target: unitValue(progress.target),
+            })}
           </h3>
           <p className="mt-1 text-xs text-stone-500">
-            {progress.periodStart} – {progress.periodEnd}
+            {m.tracking_goal_period_range({
+              start: formatLocalDateWithYear(progress.periodStart),
+              end: formatLocalDateWithYear(progress.periodEnd),
+            })}
           </p>
         </div>
       </div>
       <p className="mt-4 text-sm text-stone-300">
         {progress.missingActivityCount === 0
-          ? `All imported ${progress.sport} activities in this period have recorded ${progress.goal.measure}. Imports may not represent complete training history.`
-          : `Partial imported data — ${progress.missingActivityCount} ${progress.sport} ${progress.missingActivityCount === 1 ? "activity lacks" : "activities lack"} recorded ${progress.goal.measure}. Imports may not represent complete training history.`}
+          ? m.tracking_goal_coverage_complete({
+              sport: sportName(progress.sport),
+              measure:
+                progress.goal.measure === "distance"
+                  ? m.common_measure_distance()
+                  : m.common_measure_duration(),
+            })
+          : m.tracking_goal_coverage_partial({
+              count: progress.missingActivityCount,
+              sport: sportName(progress.sport),
+              measure:
+                progress.goal.measure === "distance"
+                  ? m.common_measure_distance()
+                  : m.common_measure_duration(),
+            })}
       </p>
-      <p className="mt-3 text-xs leading-5 text-stone-500">
-        {progress.definition} · {progress.methodVersion}
-      </p>
+      <TechnicalDetails
+        definition={progress.definition}
+        version={progress.methodVersion}
+      />
       <details className="mt-4 border-t border-white/10 pt-3">
         <summary className="cursor-pointer text-sm font-semibold text-stone-300">
-          Period history
+          {m.tracking_goal_history_summary()}
         </summary>
         <ul className="mt-3 space-y-2 text-xs text-stone-400">
           {progress.history.map((period) => (
             <li key={period.periodStart} className="flex justify-between gap-4">
-              <span>{period.periodStart}</span>
+              <span>{formatLocalDateWithYear(period.periodStart)}</span>
               <span>
-                {unitValue(period.value)} / {unitValue(period.target)}
+                {m.tracking_goal_history_row({
+                  value: unitValue(period.value),
+                  target: unitValue(period.target),
+                })}
               </span>
             </li>
           ))}
@@ -239,31 +255,26 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
 function AchievementCard({ achievement }: { achievement: Achievement }) {
   return (
     <article className="rounded-3xl border border-yellow-300/20 bg-yellow-300/[0.04] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold tracking-wide text-yellow-300 uppercase">
-            🍌 Nice work · {achievement.sport}
-          </p>
-          <h3 className="mt-2 text-xl font-bold">{achievement.label}</h3>
-        </div>
-        <Tag>{achievement.origin}</Tag>
-      </div>
+      <p className="text-xs font-semibold tracking-wide text-yellow-300 uppercase">
+        {m.tracking_achievement_kicker({ sport: sportName(achievement.sport) })}
+      </p>
+      <h3 className="mt-2 text-xl font-bold">
+        {achievementLabel(achievement)}
+      </h3>
       <p className="mt-3 text-3xl font-black">
         {formatAchievement(achievement)}
       </p>
-      <p className="mt-3 text-sm leading-6 text-stone-400">
-        {achievement.definition}
-      </p>
-      <p className="mt-3 text-xs break-all text-stone-500">
-        {achievement.methodVersion}
-      </p>
+      <TechnicalDetails
+        definition={achievement.definition}
+        version={achievement.methodVersion}
+      />
     </article>
   );
 }
 
 function ComparisonGrid({ comparisons }: { comparisons: SavedComparison[] }) {
   if (comparisons.length === 0) {
-    return <EmptyState>No saved activity comparisons yet.</EmptyState>;
+    return <EmptyState>{m.tracking_comparisons_empty()}</EmptyState>;
   }
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -274,7 +285,7 @@ function ComparisonGrid({ comparisons }: { comparisons: SavedComparison[] }) {
         >
           <h3 className="text-xl font-bold">{comparison.name}</h3>
           <p className="mt-1 text-sm text-stone-400">
-            Compared with the first selected activity
+            {m.tracking_comparison_note()}
           </p>
           <ul className="mt-4 divide-y divide-white/10 text-sm">
             {comparison.activities.map((activity, index) => {
@@ -285,31 +296,43 @@ function ComparisonGrid({ comparisons }: { comparisons: SavedComparison[] }) {
                 <li key={activity.id} className="py-3">
                   <div className="flex justify-between gap-4">
                     <span className="capitalize">
-                      {activity.sport} · {activity.localDate}
+                      {m.tracking_activity_summary({
+                        sport: sportName(activity.sport),
+                        date: formatLocalDateWithYear(activity.localDate),
+                      })}
                     </span>
                     <span className="text-stone-300">
-                      {index === 0 ? "Reference activity" : "Compared"}
+                      {index === 0
+                        ? m.tracking_comparison_role_reference()
+                        : m.tracking_comparison_role_compared()}
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-stone-400">
-                    Distance{" "}
-                    {metrics?.distanceM == null
-                      ? "unavailable"
-                      : formatDistance(metrics.distanceM)}{" "}
-                    · Time{" "}
-                    {metrics?.timerSeconds == null
-                      ? "unavailable"
-                      : formatDuration(metrics.timerSeconds)}{" "}
-                    · Pace{" "}
-                    {metrics?.paceSecondsPerKm == null
-                      ? "unavailable"
-                      : formatPace(metrics.paceSecondsPerKm)}
+                    {[
+                      metrics?.distanceM == null
+                        ? m.common_distance_unavailable()
+                        : m.tracking_comparison_distance_value({
+                            value: formatDistance(metrics.distanceM),
+                          }),
+                      metrics?.timerSeconds == null
+                        ? m.common_time_unavailable()
+                        : m.tracking_comparison_time_value({
+                            value: formatDuration(metrics.timerSeconds),
+                          }),
+                      metrics?.paceSecondsPerKm == null
+                        ? m.tracking_comparison_pace_unavailable()
+                        : m.tracking_comparison_pace_value({
+                            value: formatPace(metrics.paceSecondsPerKm),
+                          }),
+                    ].join(" · ")}
                   </p>
                   {index > 0 && metrics ? (
                     <p className="mt-1 text-xs text-stone-500">
-                      Δ distance {formatSignedDistance(metrics.distanceDeltaM)}{" "}
-                      · time {formatSignedDuration(metrics.timerDeltaSeconds)} ·
-                      pace {formatSignedPace(metrics.paceDeltaSecondsPerKm)}
+                      {m.tracking_comparison_delta_row({
+                        distance: formatSignedDistance(metrics.distanceDeltaM),
+                        time: formatSignedDuration(metrics.timerDeltaSeconds),
+                        pace: formatSignedPace(metrics.paceDeltaSecondsPerKm),
+                      })}
                     </p>
                   ) : null}
                 </li>
@@ -343,18 +366,22 @@ function CollectionGrid({
         >
           <h3 className="text-xl font-bold">{collection.name}</h3>
           <p className="mt-1 text-sm text-stone-400">
-            {collection.activities.length}{" "}
-            {collection.activities.length === 1 ? "activity" : "activities"}
+            {m.tracking_collection_activity_count({
+              count: collection.activities.length,
+            })}
           </p>
           <ul className="mt-4 divide-y divide-white/10 text-sm">
             {collection.activities.map((activity) => (
               <li key={activity.id} className="flex justify-between gap-4 py-3">
                 <span className="capitalize">
-                  {activity.sport} · {activity.localDate}
+                  {m.tracking_activity_summary({
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
+                  })}
                 </span>
                 <span className="text-stone-300">
                   {activity.distanceM == null
-                    ? "Distance unavailable"
+                    ? m.common_distance_unavailable()
                     : formatDistance(activity.distanceM)}
                 </span>
               </li>
@@ -548,14 +575,16 @@ function TrackingManager({
   return (
     <details className="mt-12 rounded-3xl border border-yellow-300/20 bg-yellow-300/[0.03] p-5">
       <summary className="cursor-pointer text-lg font-bold">
-        Manage tracking
+        {m.tracking_manager_summary()}
       </summary>
       <form
         onSubmit={submitGoal}
         className="mt-6 grid gap-4 rounded-2xl border border-white/10 p-4 sm:grid-cols-2"
       >
-        <h2 className="text-lg font-bold sm:col-span-2">Add a goal</h2>
-        <Field label="Goal sport">
+        <h2 className="text-lg font-bold sm:col-span-2">
+          {m.tracking_goal_form_title()}
+        </h2>
+        <Field label={m.tracking_goal_sport_label()}>
           <select
             value={sport}
             onChange={(event) => setSport(event.target.value)}
@@ -563,12 +592,12 @@ function TrackingManager({
           >
             {sportOptions.map((option) => (
               <option key={option} value={option} className="capitalize">
-                {option.charAt(0).toUpperCase() + option.slice(1)}
+                {formatSport(option)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Goal cadence">
+        <Field label={m.tracking_goal_repeats_label()}>
           <select
             value={cadence}
             onChange={(event) =>
@@ -576,12 +605,14 @@ function TrackingManager({
             }
             className={inputClass}
           >
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="annual">Annual</option>
+            <option value="weekly">{m.tracking_repeats_option_weekly()}</option>
+            <option value="monthly">
+              {m.tracking_repeats_option_monthly()}
+            </option>
+            <option value="annual">{m.tracking_repeats_option_annual()}</option>
           </select>
         </Field>
-        <Field label="Goal measure">
+        <Field label={m.tracking_goal_measure_label()}>
           <select
             value={measure}
             onChange={(event) =>
@@ -589,11 +620,15 @@ function TrackingManager({
             }
             className={inputClass}
           >
-            <option value="distance">Distance (km)</option>
-            <option value="duration">Duration (minutes)</option>
+            <option value="distance">
+              {m.tracking_measure_option_distance()}
+            </option>
+            <option value="duration">
+              {m.tracking_measure_option_duration()}
+            </option>
           </select>
         </Field>
-        <Field label="Goal target">
+        <Field label={m.tracking_goal_target_label()}>
           <input
             value={target}
             onChange={(event) => setTarget(event.target.value)}
@@ -610,21 +645,30 @@ function TrackingManager({
           disabled={createGoal.isPending}
           className="w-fit sm:col-span-2"
         >
-          {createGoal.isPending ? "Adding…" : "Add goal"}
+          {createGoal.isPending
+            ? m.tracking_add_pending()
+            : m.tracking_goal_add_button()}
         </Button>
         {createGoal.isError ? (
-          <p role="alert" className="text-sm text-red-300 sm:col-span-2">
-            {String(createGoal.error)}
-          </p>
+          <div role="alert" className="text-sm text-red-300 sm:col-span-2">
+            <p>{m.common_error_generic()}</p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre className="whitespace-pre-wrap">
+                {String(createGoal.error)}
+              </pre>
+            </details>
+          </div>
         ) : null}
       </form>
 
       {data.goalProgress.length > 0 ? (
         <div className="mt-4 rounded-2xl border border-white/10 p-4">
-          <h2 className="text-lg font-bold">Goal lifecycle</h2>
+          <h2 className="text-lg font-bold">
+            {m.tracking_goal_lifecycle_title()}
+          </h2>
           <p className="mt-1 text-xs text-stone-500">
-            A revision starts on its effective date; earlier period targets
-            remain unchanged.
+            {m.tracking_goal_lifecycle_hint()}
           </p>
           <div className="mt-3 space-y-3">
             {data.goalProgress.map((progress) => (
@@ -658,11 +702,13 @@ function TrackingManager({
         onSubmit={submitComparison}
         className="mt-4 rounded-2xl border border-white/10 p-4"
       >
-        <h2 className="text-lg font-bold">Save an activity comparison</h2>
+        <h2 className="text-lg font-bold">
+          {m.tracking_comparison_form_title()}
+        </h2>
         <p className="mt-1 text-xs text-stone-500">
-          Choose two to four activities. Missing values stay explicit.
+          {m.tracking_comparison_form_hint()}
         </p>
-        <Field label="Comparison name">
+        <Field label={m.tracking_comparison_name_label()}>
           <input
             value={comparisonName}
             onChange={(event) => setComparisonName(event.target.value)}
@@ -673,7 +719,7 @@ function TrackingManager({
         <ActivityChoices
           activities={activities}
           selected={comparisonActivities}
-          purpose="comparison"
+          purpose={m.tracking_purpose_comparison()}
           onToggle={toggleComparison}
         />
         <Button
@@ -683,7 +729,7 @@ function TrackingManager({
           }
           className="mt-4"
         >
-          Save comparison
+          {m.tracking_comparison_save_button()}
         </Button>
       </form>
 
@@ -691,11 +737,13 @@ function TrackingManager({
         onSubmit={submitRouteGroup}
         className="mt-4 rounded-2xl border border-white/10 p-4"
       >
-        <h2 className="text-lg font-bold">Create a manual route group</h2>
+        <h2 className="text-lg font-bold">
+          {m.tracking_route_group_form_title()}
+        </h2>
         <p className="mt-1 text-xs text-stone-500">
-          Choose any activities yourself. GPS geometry is not used for matching.
+          {m.tracking_route_group_form_hint()}
         </p>
-        <Field label="Route group name">
+        <Field label={m.tracking_route_group_name_label()}>
           <input
             value={routeName}
             onChange={(event) => setRouteName(event.target.value)}
@@ -706,7 +754,7 @@ function TrackingManager({
         <ActivityChoices
           activities={activities}
           selected={routeActivities}
-          purpose="route group"
+          purpose={m.tracking_purpose_route_group()}
           onToggle={toggleRoute}
         />
         <Button
@@ -714,7 +762,7 @@ function TrackingManager({
           disabled={createRouteGroup.isPending || routeActivities.length === 0}
           className="mt-4"
         >
-          Save route group
+          {m.tracking_route_group_save_button()}
         </Button>
       </form>
 
@@ -723,13 +771,12 @@ function TrackingManager({
         className="mt-4 grid gap-4 rounded-2xl border border-white/10 p-4 sm:grid-cols-2"
       >
         <div className="sm:col-span-2">
-          <h2 className="text-lg font-bold">Add a shoe</h2>
+          <h2 className="text-lg font-bold">{m.tracking_shoe_form_title()}</h2>
           <p className="mt-1 text-xs text-stone-500">
-            Usage starts at 0 km and only assigned recorded activity distance is
-            added.
+            {m.tracking_shoe_form_hint()}
           </p>
         </div>
-        <Field label="Shoe name">
+        <Field label={m.tracking_shoe_name_label()}>
           <input
             value={shoeName}
             onChange={(event) => setShoeName(event.target.value)}
@@ -737,21 +784,21 @@ function TrackingManager({
             className={inputClass}
           />
         </Field>
-        <Field label="Brand (optional)">
+        <Field label={m.tracking_shoe_brand_label()}>
           <input
             value={shoeBrand}
             onChange={(event) => setShoeBrand(event.target.value)}
             className={inputClass}
           />
         </Field>
-        <Field label="Model (optional)">
+        <Field label={m.tracking_shoe_model_label()}>
           <input
             value={shoeModel}
             onChange={(event) => setShoeModel(event.target.value)}
             className={inputClass}
           />
         </Field>
-        <Field label="Usage reminder (km)">
+        <Field label={m.tracking_shoe_reminder_label()}>
           <input
             value={shoeReminder}
             onChange={(event) => setShoeReminder(event.target.value)}
@@ -767,13 +814,17 @@ function TrackingManager({
           disabled={createShoe.isPending}
           className="w-fit sm:col-span-2"
         >
-          {createShoe.isPending ? "Adding…" : "Add shoe"}
+          {createShoe.isPending
+            ? m.tracking_add_pending()
+            : m.tracking_shoe_add_button()}
         </Button>
       </form>
 
       {data.shoes.length > 0 ? (
         <div className="mt-4 rounded-2xl border border-white/10 p-4">
-          <h2 className="text-lg font-bold">Shoe profile</h2>
+          <h2 className="text-lg font-bold">
+            {m.tracking_shoe_profile_title()}
+          </h2>
           <ul className="mt-3 space-y-3">
             {data.shoes.map((usage) => (
               <li
@@ -784,8 +835,8 @@ function TrackingManager({
                   <strong>{usage.shoe.name}</strong>
                   <p className="text-xs text-stone-500">
                     {usage.isDefault
-                      ? "Current import default"
-                      : "Not the import default"}
+                      ? m.tracking_shoe_default_current()
+                      : m.tracking_shoe_not_default()}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -800,8 +851,12 @@ function TrackingManager({
                       }
                     >
                       {usage.isDefault
-                        ? `Clear ${usage.shoe.name} as default`
-                        : `Use ${usage.shoe.name} by default`}
+                        ? m.tracking_shoe_clear_default_button({
+                            name: usage.shoe.name,
+                          })
+                        : m.tracking_shoe_set_default_button({
+                            name: usage.shoe.name,
+                          })}
                     </Button>
                   ) : null}
                   {!usage.shoe.archived ? (
@@ -814,7 +869,7 @@ function TrackingManager({
                         })
                       }
                     >
-                      Archive
+                      {m.tracking_shoe_archive_button()}
                     </Button>
                   ) : null}
                 </div>
@@ -826,9 +881,11 @@ function TrackingManager({
 
       {activities.length > 0 ? (
         <div className="mt-4 rounded-2xl border border-white/10 p-4">
-          <h2 className="text-lg font-bold">Activity shoes</h2>
+          <h2 className="text-lg font-bold">
+            {m.tracking_activity_shoes_title()}
+          </h2>
           <p className="mt-1 text-xs text-stone-500">
-            Assignments can be changed without modifying imported FIT data.
+            {m.tracking_activity_shoes_hint()}
           </p>
           <ul className="mt-3 space-y-3">
             {activities.map((activity) => (
@@ -837,17 +894,27 @@ function TrackingManager({
                 className="grid gap-2 rounded-xl bg-white/[0.03] p-3 sm:grid-cols-[1fr_14rem_auto] sm:items-end"
               >
                 <span className="self-center text-sm capitalize">
-                  {activity.sport} · {activity.localDate} ·{" "}
-                  {activity.distanceM == null
-                    ? "distance unavailable"
-                    : formatDistance(activity.distanceM)}
+                  {m.tracking_activity_summary_distance({
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
+                    distance:
+                      activity.distanceM == null
+                        ? m.common_distance_unavailable()
+                        : formatDistance(activity.distanceM),
+                  })}
                 </span>
                 <label className="text-xs text-stone-400">
                   <span className="sr-only">
-                    Shoe for {activity.sport} on {activity.localDate}
+                    {m.tracking_shoe_assign_label({
+                      sport: sportName(activity.sport),
+                      date: formatLocalDateWithYear(activity.localDate),
+                    })}
                   </span>
                   <select
-                    aria-label={`Shoe for ${activity.sport} on ${activity.localDate}`}
+                    aria-label={m.tracking_shoe_assign_label({
+                      sport: sportName(activity.sport),
+                      date: formatLocalDateWithYear(activity.localDate),
+                    })}
                     value={data.activityShoeIds[activity.id] ?? ""}
                     onChange={(event) =>
                       assignShoe.mutate({
@@ -857,7 +924,7 @@ function TrackingManager({
                     }
                     className={inputClass}
                   >
-                    <option value="">No shoe</option>
+                    <option value="">{m.tracking_shoe_none_option()}</option>
                     {data.shoes
                       .filter((usage) => !usage.shoe.archived)
                       .map((usage) => (
@@ -871,10 +938,13 @@ function TrackingManager({
                   type="button"
                   variant="outline"
                   className="border-red-300/30 text-red-200"
-                  aria-label={`Remove ${activity.sport} on ${activity.localDate}`}
+                  aria-label={m.tracking_activity_remove_label({
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
+                  })}
                   onClick={() => removeActivity.mutate(activity.id)}
                 >
-                  Remove
+                  {m.tracking_activity_remove_button()}
                 </Button>
               </li>
             ))}
@@ -884,10 +954,11 @@ function TrackingManager({
 
       {data.removedActivities.length > 0 ? (
         <div className="mt-4 rounded-2xl border border-white/10 p-4">
-          <h2 className="text-lg font-bold">Removed activities</h2>
+          <h2 className="text-lg font-bold">
+            {m.tracking_removed_activities_title()}
+          </h2>
           <p className="mt-1 text-xs text-stone-500">
-            Removed workouts do not count toward goals, records or shoes. Their
-            original FIT remains local.
+            {m.tracking_removed_activities_note()}
           </p>
           <ul className="mt-3 space-y-2">
             {data.removedActivities.map((activity) => (
@@ -896,15 +967,21 @@ function TrackingManager({
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.03] p-3"
               >
                 <span className="text-sm capitalize">
-                  {activity.sport} · {activity.localDate}
+                  {m.tracking_activity_summary({
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
+                  })}
                 </span>
                 <Button
                   type="button"
                   variant="outline"
-                  aria-label={`Restore ${activity.sport} on ${activity.localDate}`}
+                  aria-label={m.tracking_activity_restore_label({
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
+                  })}
                   onClick={() => restoreActivity.mutate(activity.id)}
                 >
-                  Restore
+                  {m.tracking_activity_restore_button()}
                 </Button>
               </li>
             ))}
@@ -931,7 +1008,14 @@ function GoalManagementRow({
   const [revisionDate, setRevisionDate] = useState(
     effectiveDate > earliestDate ? effectiveDate : earliestDate,
   );
-  const description = `${progress.sport} ${progress.goal.cadence} ${progress.goal.measure}`;
+  const description = m.tracking_goal_description({
+    sport: sportName(progress.sport),
+    repeats: progress.goal.cadence,
+    measure:
+      progress.goal.measure === "distance"
+        ? m.common_measure_distance()
+        : m.common_measure_duration(),
+  });
   return (
     <form
       className="grid gap-3 rounded-xl bg-white/[0.03] p-3 sm:grid-cols-[1fr_10rem_auto_auto] sm:items-end"
@@ -945,7 +1029,7 @@ function GoalManagementRow({
       <div className="self-center">
         <p className="text-sm font-semibold capitalize">{description}</p>
         <label className="mt-1 block text-xs text-stone-500">
-          Revision date
+          {m.tracking_goal_revision_date_label()}
           <input
             type="date"
             min={earliestDate}
@@ -955,7 +1039,7 @@ function GoalManagementRow({
           />
         </label>
       </div>
-      <Field label={`Revised target for ${description}`}>
+      <Field label={m.tracking_goal_revised_target_label({ description })}>
         <input
           value={target}
           onChange={(event) => setTarget(event.target.value)}
@@ -969,18 +1053,18 @@ function GoalManagementRow({
       <Button
         type="submit"
         variant="outline"
-        aria-label={`Revise ${description} goal`}
+        aria-label={m.tracking_goal_revise_label({ description })}
       >
-        Revise
+        {m.tracking_goal_revise_button()}
       </Button>
       <Button
         type="button"
         variant="outline"
         className="border-red-300/30 text-red-200"
         onClick={onArchive}
-        aria-label={`Archive ${description} goal`}
+        aria-label={m.tracking_goal_archive_label({ description })}
       >
-        Archive
+        {m.tracking_goal_archive_button()}
       </Button>
     </form>
   );
@@ -999,7 +1083,9 @@ function ActivityChoices({
 }) {
   return (
     <fieldset className="mt-4 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
-      <legend className="sr-only">Activities for {purpose}</legend>
+      <legend className="sr-only">
+        {m.tracking_activity_chooser_legend({ purpose })}
+      </legend>
       {activities.map((activity) => (
         <label
           key={activity.id}
@@ -1009,13 +1095,21 @@ function ActivityChoices({
             type="checkbox"
             checked={selected.includes(activity.id)}
             onChange={() => onToggle(activity.id)}
-            aria-label={`Select ${activity.sport} on ${activity.localDate} for ${purpose}`}
+            aria-label={m.tracking_activity_select_label({
+              sport: sportName(activity.sport),
+              date: formatLocalDateWithYear(activity.localDate),
+              purpose,
+            })}
           />
           <span className="min-w-0 capitalize">
-            {activity.sport} · {activity.localDate} ·{" "}
-            {activity.distanceM == null
-              ? "distance unavailable"
-              : formatDistance(activity.distanceM)}
+            {m.tracking_activity_summary_distance({
+              sport: sportName(activity.sport),
+              date: formatLocalDateWithYear(activity.localDate),
+              distance:
+                activity.distanceM == null
+                  ? m.common_distance_unavailable()
+                  : formatDistance(activity.distanceM),
+            })}
           </span>
         </label>
       ))}
@@ -1043,7 +1137,7 @@ function TrackingSection({
 }: {
   icon: typeof Target;
   title: string;
-  subtitle: string;
+  subtitle?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -1054,7 +1148,9 @@ function TrackingSection({
         </span>
         <div>
           <h2 className="text-2xl font-black">{title}</h2>
-          <p className="text-sm text-stone-500">{subtitle}</p>
+          {subtitle ? (
+            <p className="text-sm text-stone-500">{subtitle}</p>
+          ) : null}
         </div>
       </div>
       {children}
@@ -1078,6 +1174,24 @@ function Tag({ children }: { children: ReactNode }) {
   );
 }
 
+function TechnicalDetails({
+  definition,
+  version,
+}: {
+  definition: string;
+  version: string;
+}) {
+  return (
+    <details className="mt-3 text-xs text-stone-500">
+      <summary className="cursor-pointer">
+        {m.common_technical_details()}
+      </summary>
+      <p className="mt-2">{definition}</p>
+      <p className="mt-1 break-all">{version}</p>
+    </details>
+  );
+}
+
 function nextDate(date: string): string {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + 1);
@@ -1085,36 +1199,49 @@ function nextDate(date: string): string {
 }
 
 function formatDistance(metres: number): string {
-  return `${(metres / 1_000).toFixed(2)} km`;
+  return m.common_distance_km({ value: formatDecimal(metres / 1000, 2) });
 }
 
 function formatDuration(seconds: number): string {
   const hours = Math.floor(seconds / 3_600);
   const minutes = Math.round((seconds % 3_600) / 60);
-  return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
+  return hours > 0
+    ? m.common_hours_minutes({ hours, minutes })
+    : m.common_minutes({ value: minutes });
 }
 
 function formatPace(seconds: number): string {
   const rounded = Math.round(seconds);
-  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")} /km`;
+  return m.common_pace({
+    value: `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`,
+  });
 }
 
 function signed(value: number): string {
-  return value > 0 ? `+${value}` : String(value);
+  return value.toLocaleString(formattingLocale(), {
+    useGrouping: false,
+    signDisplay: "exceptZero",
+  });
 }
 
 function formatSignedDistance(value: number | null): string {
   return value == null
-    ? "unavailable"
-    : `${signed(Number((value / 1_000).toFixed(2)))} km`;
+    ? m.tracking_comparison_value_unavailable()
+    : m.common_distance_km({
+        value: signed(Number((value / 1_000).toFixed(2))),
+      });
 }
 
 function formatSignedDuration(value: number | null): string {
-  return value == null ? "unavailable" : `${signed(Math.round(value))} s`;
+  return value == null
+    ? m.tracking_comparison_value_unavailable()
+    : m.common_seconds({ value: signed(Math.round(value)) });
 }
 
 function formatSignedPace(value: number | null): string {
-  return value == null ? "unavailable" : `${signed(Math.round(value))} s/km`;
+  return value == null
+    ? m.tracking_comparison_value_unavailable()
+    : m.common_seconds_per_km({ value: signed(Math.round(value)) });
 }
 
 function formatAchievement(achievement: Achievement): string {

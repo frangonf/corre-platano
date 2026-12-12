@@ -1,9 +1,12 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { formatLocalDateWithYear } from "@/lib/date";
 import type { ActivityLap, ActivityLibraryApi } from "@/lib/activity-library";
 import type { MapsApi } from "@/lib/maps";
+import { m } from "@/paraglide/messages.js";
 
 import type {
   ActivityChartFactory,
@@ -14,7 +17,11 @@ import type {
   MetricsApi,
   MetricResult,
 } from "@/lib/tauri-metrics";
-import { DEFAULT_CHART_MAX_POINTS } from "@/lib/tauri-metrics";
+import {
+  DEFAULT_CHART_MAX_POINTS,
+  metricLabel,
+  metricReason,
+} from "@/lib/tauri-metrics";
 
 import { ActivityChart } from "./ActivityChart";
 import {
@@ -23,7 +30,12 @@ import {
 } from "./ActivityRouteMap";
 import { ActivityMetricCharts } from "./ActivityMetricCharts";
 import { ActivityMetricsCard, ActivitySummary } from "./ActivityMetricsCard";
-import { formatDistance, formatDuration, formatSport } from "./format";
+import {
+  formatDistance,
+  formatDuration,
+  formatSport,
+  metricUnit,
+} from "./format";
 import { activityDetailOptions, activityKeys } from "./queries";
 
 export type ActivityDetailViewState = {
@@ -73,44 +85,54 @@ export function ActivityDetailPage({
   const selectedLapOrdinal = view ? view.lapOrdinal : localSelectedLapOrdinal;
 
   if (detail.isPending) {
-    return <p role="status">Loading activity…</p>;
+    return <p role="status">{m.activities_detail_loading()}</p>;
   }
   if (detail.isError || detail.data === null) {
     return (
       <section>
-        <h2>Could not load activity</h2>
-        <p role="alert">
-          {detail.isError ? String(detail.error) : "Activity is unavailable."}
-        </p>
+        <h2>{m.activities_detail_load_error()}</h2>
+        {detail.isError ? (
+          <>
+            <p role="alert">{m.common_error_generic()}</p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre>{String(detail.error)}</pre>
+            </details>
+          </>
+        ) : (
+          <p role="alert">{m.activities_detail_unavailable()}</p>
+        )}
       </section>
     );
   }
   const selected = detail.data;
   return (
-    <section aria-label="Activity detail" className="space-y-6">
+    <section aria-label={m.activities_detail_label()} className="space-y-6">
       <header>
-        <p className="text-sm text-yellow-300">{selected.activity.localDate}</p>
+        <p className="text-sm text-yellow-300">
+          {formatLocalDateWithYear(selected.activity.localDate)}
+        </p>
         <h1 className="text-3xl font-black">
           {formatSport(selected.activity.sport)}
         </h1>
         <dl className="mt-4 grid max-w-xl grid-cols-2 gap-3">
           <SummaryFact
-            label="Distance"
+            label={m.activities_summary_distance()}
             value={formatDistance(selected.activity.distanceM)}
           />
           <SummaryFact
-            label="Elapsed time"
+            label={m.activities_summary_elapsed_time()}
             value={formatDuration(
               selected.activity.elapsedSeconds ??
                 selected.activity.timerSeconds,
             )}
           />
           <SummaryFact
-            label="Timer time"
+            label={m.activities_summary_timer_time()}
             value={formatDuration(selected.activity.timerSeconds)}
           />
           <SummaryFact
-            label="Start time"
+            label={m.activities_summary_start_time()}
             value={formatSourceStartTime(
               selected.activity.startTimeUtc,
               selected.source.localDateSource,
@@ -118,7 +140,7 @@ export function ActivityDetailPage({
           />
           {selected.activity.movingSeconds != null ? (
             <SummaryFact
-              label="Moving time"
+              label={m.activities_summary_moving_time()}
               value={formatDuration(selected.activity.movingSeconds)}
             />
           ) : null}
@@ -177,7 +199,7 @@ function formatSourceStartTime(
       typeof timezone === "string"
     ) {
       try {
-        return new Intl.DateTimeFormat("en-GB", {
+        return new Intl.DateTimeFormat(formattingLocale(), {
           hour: "2-digit",
           minute: "2-digit",
           hour12: false,
@@ -188,7 +210,9 @@ function formatSourceStartTime(
       }
     }
   }
-  return `${new Date(timestampUtc * 1_000).toISOString().slice(11, 16)} UTC`;
+  return m.activities_start_time_utc({
+    value: `${new Date(timestampUtc * 1_000).toISOString().slice(11, 16)}`,
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -198,9 +222,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function SummaryFact({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-      <dt className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
-        {label}
-      </dt>
+      <dt className="text-xs font-semibold text-stone-400">{label}</dt>
       <dd className="mt-1 text-lg font-black">{value}</dd>
     </div>
   );
@@ -215,55 +237,73 @@ function FitSourceDetails({
 }) {
   const source = detail.source;
   const coverage = [
-    ["Heart rate", detail.nonNullHeartRateCount],
-    ["Speed", detail.nonNullSpeedCount],
-    ["Cadence", detail.nonNullCadenceCount],
-    ["Altitude", detail.nonNullAltitudeCount],
-    ["Stride length", detail.nonNullStepLengthCount],
+    [m.activities_channel_heart_rate(), detail.nonNullHeartRateCount],
+    [m.activities_channel_speed(), detail.nonNullSpeedCount],
+    [m.activities_channel_cadence(), detail.nonNullCadenceCount],
+    [m.activities_channel_altitude(), detail.nonNullAltitudeCount],
+    [m.activities_channel_stride_length(), detail.nonNullStepLengthCount],
   ] as const;
   return (
     <section
-      aria-label="FIT source details"
+      aria-label={m.activities_source_title()}
       className="rounded-3xl border border-white/10 bg-white/[0.035] p-5"
     >
-      <h2 className="font-semibold">FIT source details</h2>
+      <h2 className="font-semibold">{m.activities_source_title()}</h2>
       <p className="mt-2 text-lg font-bold">
-        {source.productName ?? source.manufacturer ?? "FIT source"}
+        {source.productName ??
+          source.manufacturer ??
+          m.activities_source_name_fallback()}
       </p>
       <dl className="mt-3 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
         {source.sourceName ? (
-          <SourceProperty label="Original file">
+          <SourceProperty label={m.activities_source_file_label()}>
             {source.sourceName}
           </SourceProperty>
         ) : null}
         {source.manufacturer ? (
-          <SourceProperty label="Manufacturer">
+          <SourceProperty label={m.activities_source_manufacturer_label()}>
             {source.manufacturer}
           </SourceProperty>
         ) : null}
-        <SourceProperty label="Source size">
-          {source.bytes.toLocaleString()} bytes
-        </SourceProperty>
-        <SourceProperty label="Parser">{source.parserVersion}</SourceProperty>
-        <SourceProperty label="Source session">
-          {source.sourceSessionId}
-        </SourceProperty>
-        <SourceProperty label="Original SHA-256">
-          {source.sha256}
-        </SourceProperty>
-        <SourceProperty label="Local-time source">
-          {formatLocalDateSource(source.localDateSource)}
-        </SourceProperty>
       </dl>
-      <h3 className="mt-4 text-sm font-semibold">Recorded channel coverage</h3>
-      <ul className="mt-2 grid gap-1 text-xs text-stone-400 sm:grid-cols-2">
-        {coverage.map(([label, count]) => (
-          <li key={label}>
-            {label} · {count.toLocaleString()} /{" "}
-            {detail.sampleCount.toLocaleString()}
-          </li>
-        ))}
-      </ul>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-semibold">
+          {m.common_technical_details()}
+        </summary>
+        <dl className="mt-3 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
+          <SourceProperty label={m.activities_source_size_label()}>
+            {m.activities_source_size_value({
+              value: source.bytes.toLocaleString(formattingLocale()),
+            })}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_parser_label()}>
+            {source.parserVersion}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_session_label()}>
+            {source.sourceSessionId}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_hash_label()}>
+            {source.sha256}
+          </SourceProperty>
+          <SourceProperty label={m.activities_source_local_time_label()}>
+            {formatLocalDateSource(source.localDateSource)}
+          </SourceProperty>
+        </dl>
+        <h3 className="mt-4 text-sm font-semibold">
+          {m.activities_coverage_title()}
+        </h3>
+        <ul className="mt-2 grid gap-1 text-xs text-stone-400 sm:grid-cols-2">
+          {coverage.map(([label, count]) => (
+            <li key={label}>
+              {m.activities_coverage_row({
+                label,
+                count: count.toLocaleString(formattingLocale()),
+                total: detail.sampleCount.toLocaleString(formattingLocale()),
+              })}
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }
@@ -284,20 +324,22 @@ function SourceProperty({
 }
 
 function formatLocalDateSource(source: unknown): string {
-  if (!isRecord(source)) return "Unavailable";
+  if (!isRecord(source)) return m.activities_value_unavailable();
   if (source.kind === "fitOffset" && typeof source.offsetMinutes === "number") {
     const minutes = source.offsetMinutes;
     const sign = minutes >= 0 ? "+" : "−";
     const absolute = Math.abs(minutes);
-    return `FIT offset ${sign}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
+    return m.activities_local_time_fit_offset({
+      value: `${sign}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`,
+    });
   }
   if (
     source.kind === "libraryTimezone" &&
     typeof source.timezone === "string"
   ) {
-    return `Library timezone ${source.timezone}`;
+    return m.activities_local_time_timezone({ timezone: source.timezone });
   }
-  return "Unavailable";
+  return m.activities_value_unavailable();
 }
 
 function LapList({
@@ -310,8 +352,10 @@ function LapList({
   onSelectLap: (ordinal: number) => void;
 }) {
   return (
-    <section aria-label="Recorded laps">
-      <h2 className="text-lg font-bold">{laps.length} recorded laps</h2>
+    <section aria-label={m.activities_laps_label()}>
+      <h2 className="text-lg font-bold">
+        {m.activities_recorded_laps_count({ count: laps.length })}
+      </h2>
       <LapComparison laps={laps} />
       <ol className="mt-3 space-y-2">
         {laps.map((lap) => {
@@ -320,16 +364,22 @@ function LapList({
             <li key={lap.ordinal}>
               <button
                 type="button"
-                aria-label={`${selected ? "Deselect" : "Select"} lap ${lap.ordinal + 1}`}
+                aria-label={
+                  selected
+                    ? m.activities_deselect_lap({ number: lap.ordinal + 1 })
+                    : m.activities_select_lap({ number: lap.ordinal + 1 })
+                }
                 aria-pressed={selected}
                 onClick={() => onSelectLap(lap.ordinal)}
                 className={`grid min-h-14 w-full grid-cols-2 gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none sm:flex sm:items-center sm:justify-between ${
                   selected
-                    ? "border-lime-300/60 bg-lime-300/10 text-lime-50"
+                    ? "border-yellow-300/60 bg-yellow-300/10 text-yellow-50"
                     : "border-white/10 hover:bg-white/5"
                 }`}
               >
-                <span className="font-medium">Lap {lap.ordinal + 1}</span>
+                <span className="font-medium">
+                  {m.activities_lap_number({ number: lap.ordinal + 1 })}
+                </span>
                 <span>{formatDistance(lap.distanceM)}</span>
                 <span>{formatDuration(lap.timerSeconds)}</span>
                 <span>{formatLapSources(lap)}</span>
@@ -360,62 +410,66 @@ function LapComparison({ laps }: { laps: ActivityLap[] }) {
   });
   if (comparable.length < 2) return null;
   const maximumSpeed = Math.max(...comparable.map((item) => item.speed));
-  const hasPartialLap = laps.some(
-    (lap) =>
-      lap.distanceM != null &&
-      maximumDistance > 0 &&
-      lap.distanceM < maximumDistance * 0.9,
-  );
 
   return (
     <div className="mt-3 rounded-3xl border border-white/10 bg-white/[0.035] p-4">
-      <h3 className="text-sm font-semibold">Lap pace comparison</h3>
+      <h3 className="text-sm font-semibold">
+        {m.activities_lap_comparison_title()}
+      </h3>
       <div
         role="img"
-        aria-label="Recorded lap pace comparison"
+        aria-label={m.activities_lap_comparison_label()}
         className="mt-3 space-y-2"
       >
         {comparable.map(({ lap, speed, paceSeconds }) => (
           <div key={lap.ordinal}>
             <p className="text-xs text-stone-300">
-              Lap {lap.ordinal + 1} · {formatCompactPace(paceSeconds)}
               {lap.avgHeartRateBpm != null
-                ? ` · ${lap.avgHeartRateBpm} bpm`
-                : ""}
+                ? m.activities_lap_pace_row({
+                    number: lap.ordinal + 1,
+                    pace: formatCompactPace(paceSeconds),
+                    heartRate: lap.avgHeartRateBpm,
+                  })
+                : m.activities_lap_pace_row_no_heart_rate({
+                    number: lap.ordinal + 1,
+                    pace: formatCompactPace(paceSeconds),
+                  })}
             </p>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/5">
               <span
-                className="block h-full rounded-full bg-lime-300"
+                className="block h-full rounded-full bg-stone-400"
                 style={{ width: `${(speed / maximumSpeed) * 100}%` }}
               />
             </div>
           </div>
         ))}
       </div>
-      {hasPartialLap ? (
-        <p className="mt-3 text-xs text-stone-500">
-          Short partial laps remain listed below and are not treated as full-lap
-          comparisons.
-        </p>
-      ) : null}
     </div>
   );
 }
 
 function formatCompactPace(secondsPerKm: number): string {
   const rounded = Math.round(secondsPerKm);
-  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}/km`;
+  return m.common_pace_compact({
+    value: `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`,
+  });
 }
 
 function formatLapSources(lap: ActivityLap): string {
   const values = [];
-  if (lap.avgSpeedMps != null && Number.isFinite(lap.avgSpeedMps)) {
-    values.push(`${lap.avgSpeedMps.toFixed(2)} m/s`);
+  if (
+    lap.avgSpeedMps != null &&
+    Number.isFinite(lap.avgSpeedMps) &&
+    lap.avgSpeedMps > 0
+  ) {
+    values.push(formatCompactPace(1_000 / lap.avgSpeedMps));
   }
   if (lap.avgHeartRateBpm != null && Number.isFinite(lap.avgHeartRateBpm)) {
-    values.push(`${lap.avgHeartRateBpm} bpm`);
+    values.push(`${lap.avgHeartRateBpm} ${m.activities_unit_bpm()}`);
   }
-  return values.length > 0 ? values.join(" · ") : "Unavailable";
+  return values.length > 0
+    ? values.join(" · ")
+    : m.activities_value_unavailable();
 }
 
 function ActivityAnalysis({
@@ -552,12 +606,18 @@ function ActivityAnalysis({
       {mapsApi ? (
         route.isPending || pack.isPending ? (
           <p role="status" className="text-sm text-stone-400">
-            Loading activity map…
+            {m.activities_map_loading()}
           </p>
         ) : route.isError || pack.isError ? (
-          <p role="alert" className="text-sm text-amber-200">
-            Activity map is unavailable: {String(route.error ?? pack.error)}
-          </p>
+          <>
+            <p role="alert" className="text-sm text-amber-200">
+              {m.common_error_generic()}
+            </p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre>{String(route.error ?? pack.error)}</pre>
+            </details>
+          </>
         ) : route.data ? (
           <ActivityRouteMap
             route={route.data}
@@ -575,17 +635,17 @@ function ActivityAnalysis({
           />
         ) : (
           <p className="text-sm text-stone-400">
-            No recorded route is available for this activity.
+            {m.activities_route_unavailable()}
           </p>
         )
       ) : null}
       {chart.isPending ? (
         <p role="status" className="text-sm text-stone-400">
-          Loading activity chart…
+          {m.activities_chart_loading()}
         </p>
       ) : chart.isError || chart.data === null ? (
         <p className="text-sm text-stone-400">
-          Chart data is unavailable for this activity.
+          {m.activities_chart_unavailable()}
         </p>
       ) : (
         <ActivityChart
@@ -625,34 +685,39 @@ function SegmentAnalysis({
   if (query.isPending) {
     return (
       <p role="status" className="text-sm text-stone-400">
-        Analyzing the selected segment…
+        {m.activities_segment_loading()}
       </p>
     );
   }
   if (query.isError) {
     return (
-      <p role="alert" className="text-sm text-amber-200">
-        Could not analyze the selected segment: {String(query.error)}
-      </p>
+      <>
+        <p role="alert" className="text-sm text-amber-200">
+          {m.common_error_generic()}
+        </p>
+        <details>
+          <summary>{m.common_technical_details()}</summary>
+          <pre>{String(query.error)}</pre>
+        </details>
+      </>
     );
   }
   if (query.data === null) {
     return (
       <p className="text-sm text-stone-400">
-        The selected segment is unavailable for this activity.
+        {m.activities_segment_unavailable()}
       </p>
     );
   }
   const report = query.data;
   return (
     <section
-      aria-label="Selected segment metrics"
+      aria-label={m.activities_segment_title()}
       className="rounded-3xl border border-yellow-300/20 bg-yellow-300/5 p-5"
     >
-      <h2 className="text-lg font-bold">Selected segment metrics</h2>
+      <h2 className="text-lg font-bold">{m.activities_segment_title()}</h2>
       <p className="mt-1 text-sm text-stone-400">
         {formatDuration(report.endElapsedSeconds - report.startElapsedSeconds)}
-        {" · "}calculated from the original samples
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <SegmentMetric result={report.efficiencyFactor} />
@@ -666,31 +731,41 @@ function SegmentMetric({ result }: { result: MetricResult }) {
   return (
     <article className="rounded-2xl border border-white/10 bg-stone-950/30 p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold">{result.label}</h3>
+        <h3 className="text-sm font-semibold">{metricLabel(result)}</h3>
         <p className="text-lg font-black">
           {result.value === null
-            ? "Unavailable"
+            ? m.activities_value_unavailable()
             : result.unit === "%"
-              ? `${result.value.toFixed(1)}%`
-              : `${result.value.toFixed(2)} ${result.unit}`}
+              ? `${formatDecimal(result.value, 1)}%`
+              : `${formatDecimal(result.value, 2)} ${metricUnit(result.unit)}`}
         </p>
       </div>
-      <p className="mt-1 text-xs text-stone-500">
-        {result.provenance.method} v{result.provenance.methodVersion}
-      </p>
-      {result.coverage ? (
-        <p className="mt-1 text-xs text-stone-400">
-          {(
-            (result.coverage.coveredSeconds /
-              Math.max(result.coverage.totalSeconds, 1)) *
-            100
-          ).toFixed(1)}
-          % common coverage
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs font-semibold text-stone-500">
+          {m.common_technical_details()}
+        </summary>
+        <p className="mt-1 text-xs text-stone-500">
+          {m.activities_method_version({
+            method: result.provenance.method,
+            version: result.provenance.methodVersion,
+          })}
         </p>
-      ) : null}
+        {result.coverage ? (
+          <p className="mt-1 text-xs text-stone-400">
+            {m.activities_metric_common_coverage({
+              value: formatDecimal(
+                (result.coverage.coveredSeconds /
+                  Math.max(result.coverage.totalSeconds, 1)) *
+                  100,
+                1,
+              ),
+            })}
+          </p>
+        ) : null}
+      </details>
       {result.unavailableReason ? (
         <p className="mt-2 text-xs leading-5 text-stone-500">
-          {result.unavailableReason}
+          {metricReason(result)}
         </p>
       ) : null}
     </article>
@@ -741,10 +816,10 @@ function SourceSelector({
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
       <label className="block font-semibold" htmlFor="activity-data-source">
-        Activity data source
+        {m.activities_source_select_label()}
       </label>
       <p className="mt-1 text-sm text-stone-400">
-        Select one complete source. Measurements are never blended.
+        {m.activities_source_select_hint()}
       </p>
       <select
         id="activity-data-source"
@@ -759,7 +834,9 @@ function SourceSelector({
           </option>
         ))}
       </select>
-      {mutation.isError ? <p role="alert">Could not switch source.</p> : null}
+      {mutation.isError ? (
+        <p role="alert">{m.activities_source_switch_error()}</p>
+      ) : null}
     </section>
   );
 }
@@ -806,9 +883,9 @@ function AnnotationEditor({
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-      <h2 className="font-semibold">Your activity notes</h2>
+      <h2 className="font-semibold">{m.activities_notes_title()}</h2>
       <label className="mt-4 block text-sm font-medium" htmlFor="session-notes">
-        Session notes
+        {m.activities_notes_label()}
       </label>
       <textarea
         id="session-notes"
@@ -818,7 +895,7 @@ function AnnotationEditor({
         onChange={(event) => setNote(event.target.value)}
       />
       <label className="mt-4 block text-sm font-medium" htmlFor="session-rpe">
-        Session RPE (CR-10)
+        {m.activities_rpe_label()}
       </label>
       <select
         id="session-rpe"
@@ -826,7 +903,7 @@ function AnnotationEditor({
         value={sessionRpe}
         onChange={(event) => setSessionRpe(event.target.value)}
       >
-        <option value="">Not recorded</option>
+        <option value="">{m.activities_rpe_not_recorded()}</option>
         {Array.from({ length: 11 }, (_, value) => (
           <option key={value} value={value}>
             {value}
@@ -835,11 +912,21 @@ function AnnotationEditor({
       </select>
       <div className="mt-4 flex items-center gap-3">
         <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-          {mutation.isPending ? "Saving…" : "Save activity notes"}
+          {mutation.isPending
+            ? m.activities_notes_saving()
+            : m.activities_notes_save()}
         </Button>
-        {mutation.isSuccess ? <p role="status">Saved</p> : null}
+        {mutation.isSuccess ? (
+          <p role="status">{m.activities_notes_saved()}</p>
+        ) : null}
         {mutation.isError ? (
-          <p role="alert">Could not save: {String(mutation.error)}</p>
+          <>
+            <p role="alert">{m.common_error_generic()}</p>
+            <details>
+              <summary>{m.common_technical_details()}</summary>
+              <pre>{String(mutation.error)}</pre>
+            </details>
+          </>
         ) : null}
       </div>
     </section>

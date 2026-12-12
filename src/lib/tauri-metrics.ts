@@ -1,4 +1,8 @@
+import { formatDecimal } from "@/lib/locale";
+
 import { invoke } from "@tauri-apps/api/core";
+
+import { m } from "@/paraglide/messages.js";
 
 export type MetricOrigin = "recorded" | "calculated" | "estimated";
 
@@ -32,6 +36,7 @@ export type MetricResult = {
   coverage: MetricCoverage | null;
   qualityFlags: MetricQualityFlag[];
   unavailableReason: string | null;
+  issue?: MetricIssue | null;
 };
 
 export type ZoneBucket = {
@@ -282,12 +287,102 @@ export const tauriMetrics: MetricsApi = {
 };
 
 export const LOAD_METHOD_LABELS: Record<LoadMethod, string> = {
-  "hr-reserve-trimp": "HR TRIMP",
-  "session-rpe": "Session RPE",
+  "hr-reserve-trimp": m.today_load_method_hr_reserve_trimp(),
+  "session-rpe": m.today_load_method_session_rpe(),
 };
 
 export const DAY_KIND_LABELS: Record<DayKind, string> = {
-  no_entry: "No entry",
-  known_partial: "Partial",
-  full: "Full",
+  no_entry: m.today_day_kind_no_entry(),
+  known_partial: m.today_day_kind_known_partial(),
+  full: m.today_day_kind_full(),
 };
+
+/** Registry headings for the Rust metric identifiers. */
+export const METRIC_LABELS: Record<string, () => string> = {
+  average_cadence: m.activities_metric_average_cadence,
+  average_pace: m.activities_metric_average_pace,
+  cardiac_cost: m.activities_metric_cardiac_cost,
+  duration_effort: m.activities_metric_duration_effort,
+  efficiency_factor: m.activities_metric_efficiency_factor,
+  fastest_recorded_lap: m.activities_metric_fastest_recorded_lap,
+  gap_pace: m.activities_metric_gap_pace,
+  grade: m.activities_metric_grade,
+  hr_decoupling: m.activities_metric_hr_decoupling,
+  hr_reserve_trimp: m.activities_metric_hr_reserve_trimp,
+  reconstructed_distance: m.activities_metric_reconstructed_distance,
+  session_rpe_load: m.activities_metric_session_rpe_load,
+};
+
+/** A future metric must not leak its backend heading into the UI. */
+export function metricLabel(
+  result: Pick<MetricResult, "label" | "metric">,
+): string {
+  return METRIC_LABELS[result.metric]?.() ?? m.activities_metric_unknown();
+}
+
+const ISSUE_LABELS = {
+  no_reconstruction: m.activities_reason_no_reconstruction,
+  grade_ineligible: m.activities_reason_grade_ineligible,
+  no_altitude: m.activities_reason_no_altitude,
+  gap_ineligible: m.activities_reason_gap_ineligible,
+  no_grade: m.activities_reason_no_grade,
+  invalid_energy: m.activities_reason_invalid_energy,
+  no_distance: m.activities_reason_no_distance,
+  no_time: m.activities_reason_no_time,
+  invalid_speed: m.activities_reason_invalid_speed,
+  no_timeline: m.activities_reason_no_timeline,
+  paused: m.activities_reason_paused,
+  no_overlap: m.activities_reason_no_overlap,
+  invalid_heart_rate: m.activities_reason_invalid_heart_rate,
+  missing_distance: m.activities_reason_missing_distance,
+  no_heart_rate: m.activities_reason_no_heart_rate,
+  half_missing: m.activities_reason_half_missing,
+  half_coverage: m.activities_reason_half_coverage,
+  half_heart_rate: m.activities_reason_half_heart_rate,
+  first_efficiency: m.activities_reason_first_efficiency,
+  running_only: m.activities_reason_running_only,
+  no_lap: m.activities_reason_no_lap,
+  records_ineligible: m.activities_reason_records_ineligible,
+  no_cadence_unit: m.activities_reason_no_cadence_unit,
+  no_cadence: m.activities_reason_no_cadence,
+  cadence_sport: m.activities_reason_cadence_sport,
+  no_profile: m.activities_reason_no_profile,
+  profile_range: m.activities_reason_profile_range,
+  no_rpe: m.activities_reason_no_rpe,
+  no_duration: m.activities_reason_no_duration,
+  pace_distance: m.activities_reason_pace_distance,
+  pace_time: m.activities_reason_pace_time,
+} as const;
+
+type MetricIssue =
+  | { code: keyof typeof ISSUE_LABELS }
+  | { code: "short_segment"; seconds: number }
+  | { code: "low_coverage"; percent: number }
+  | { code: "no_window"; seconds: number }
+  | { code: "residual"; session: number; lap: number };
+
+export function metricReason(result: MetricResult): string {
+  const issue = result.issue;
+  if (!issue) return m.activities_reason_unknown();
+  switch (issue.code) {
+    case "short_segment":
+      return m.activities_reason_short_segment({
+        seconds: formatDecimal(issue.seconds, 0),
+      });
+    case "low_coverage":
+      return m.activities_reason_low_coverage({
+        percent: formatDecimal(issue.percent, 1),
+      });
+    case "no_window":
+      return m.activities_reason_no_window({
+        seconds: formatDecimal(issue.seconds, 0),
+      });
+    case "residual":
+      return m.activities_reason_residual({
+        session: formatDecimal(issue.session, 1, true),
+        lap: formatDecimal(issue.lap, 1, true),
+      });
+    default:
+      return ISSUE_LABELS[issue.code]?.() ?? m.activities_reason_unknown();
+  }
+}

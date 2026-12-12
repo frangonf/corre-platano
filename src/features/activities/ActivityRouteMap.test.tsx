@@ -15,6 +15,8 @@ import type {
   TerrainPackManifest,
 } from "@/lib/maps";
 
+import { m } from "@/paraglide/messages.js";
+
 import {
   ActivityRouteMap,
   type ActivityRouteMapFactory,
@@ -158,7 +160,7 @@ describe("activity route map", () => {
       />,
     );
 
-    expect(screen.getByText(/No recorded GPS route/)).toBeVisible();
+    expect(screen.getByText(m.map_empty_message())).toBeVisible();
     expect(factory).not.toHaveBeenCalled();
   });
 
@@ -173,14 +175,17 @@ describe("activity route map", () => {
       />,
     );
 
+    expect(screen.getByText(m.map_coverage_no_pack())).toBeVisible();
+    expect(screen.getByText(m.map_gap_count({ count: 1 }))).toBeVisible();
     expect(
-      screen.getByText(/Route only.*no offline Galicia map/i),
-    ).toBeVisible();
-    expect(screen.getByText(/1 recorded route gap/)).toBeVisible();
-    expect(screen.getByText(/activity-route\/v1/)).toBeVisible();
-    expect(
-      screen.getByText(/Recorded FIT lap markers appear as you zoom in/),
-    ).toBeVisible();
+      screen.getByText(
+        m.map_technical_method({
+          method: route.method,
+          version: route.methodVersion,
+        }),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(m.map_markers_note())).toBeVisible();
     expect(factory).toHaveBeenCalledWith(
       expect.any(HTMLElement),
       route,
@@ -205,16 +210,28 @@ describe("activity route map", () => {
     );
 
     expect(handle.playReplay).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Play route replay" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.map_replay_control_label_idle(),
+      }),
+    );
     expect(handle.playReplay).toHaveBeenCalledOnce();
 
     const onReplayChange = vi.mocked(factory).mock.calls[0]?.[6];
     expect(onReplayChange).toBeTypeOf("function");
     act(() => onReplayChange?.("playing", 0));
-    fireEvent.click(screen.getByRole("button", { name: "Pause route replay" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.map_replay_control_label_playing(),
+      }),
+    );
     expect(handle.pauseReplay).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("button", { name: "2×" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.map_replay_speed_value({ speed: 2 }),
+      }),
+    );
     expect(handle.setReplaySpeed).toHaveBeenCalledWith(2);
   });
 
@@ -231,25 +248,31 @@ describe("activity route map", () => {
       />,
     );
 
-    const credits = screen.getByRole("group", { name: "Map data attribution" });
-    expect(credits).toHaveTextContent("© OpenStreetMap · ODbL");
+    const credits = screen.getByRole("group", {
+      name: m.map_attribution_label(),
+    });
+    expect(credits).toHaveTextContent(m.map_attribution_osm());
     expect(credits).toHaveTextContent(
       "Obra derivada de CNIG MDT25 (WCS 2026-09-16) · CC BY 4.0 scne.es",
     );
     expect(
-      within(credits).getByRole("link", { name: "scne.es" }),
+      within(credits).getByRole("link", {
+        name: m.map_attribution_source_link(),
+      }),
     ).toHaveAttribute("href", "https://www.scne.es/");
     expect(within(credits).getAllByRole("link")).toHaveLength(1);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Open full-screen flyover" }),
+      screen.getByRole("button", { name: m.map_flyover_open_label() }),
     );
-    const player = screen.getByRole("dialog", { name: "Activity flyover" });
+    const player = screen.getByRole("dialog", {
+      name: m.map_flyover_dialog_label(),
+    });
     expect(player).toBeVisible();
     expect(
-      within(player).getByRole("group", { name: "Map data attribution" }),
+      within(player).getByRole("group", { name: m.map_attribution_label() }),
     ).toBe(credits);
-    expect(screen.getByLabelText("Flyover elapsed time")).toHaveTextContent(
+    expect(screen.getByLabelText(m.map_flyover_elapsed())).toHaveTextContent(
       "0:01",
     );
     expect(document.body.style.overflow).toBe("hidden");
@@ -258,18 +281,18 @@ describe("activity route map", () => {
     expect(handle.recenterReplay).toHaveBeenCalled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(
-      screen.queryByRole("dialog", { name: "Activity flyover" }),
+      screen.queryByRole("dialog", { name: m.map_flyover_dialog_label() }),
     ).not.toBeInTheDocument();
     expect(handle.setCinematicMode).toHaveBeenLastCalledWith(false);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Open full-screen flyover" }),
+      screen.getByRole("button", { name: m.map_flyover_open_label() }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Close full-screen flyover" }),
+      screen.getByRole("button", { name: m.map_flyover_close_label() }),
     );
     expect(
-      screen.queryByRole("dialog", { name: "Activity flyover" }),
+      screen.queryByRole("dialog", { name: m.map_flyover_dialog_label() }),
     ).not.toBeInTheDocument();
     expect(factory).toHaveBeenCalledOnce();
   });
@@ -289,7 +312,7 @@ describe("activity route map", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Open full-screen flyover" }),
+      screen.getByRole("button", { name: m.map_flyover_open_label() }),
     );
     expect(onFlyoverOpenChange).toHaveBeenCalledWith(true);
 
@@ -304,7 +327,7 @@ describe("activity route map", () => {
       />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Close full-screen flyover" }),
+      screen.getByRole("button", { name: m.map_flyover_close_label() }),
     );
     expect(onFlyoverOpenChange).toHaveBeenLastCalledWith(false);
   });
@@ -343,31 +366,40 @@ describe("activity route map", () => {
     const onReplayChange = vi.mocked(factory).mock.calls[0]?.[6];
     act(() => onReplayChange?.("playing", 0.5));
     fireEvent.click(
-      screen.getByRole("button", { name: "Open full-screen flyover" }),
+      screen.getByRole("button", { name: m.map_flyover_open_label() }),
     );
 
     const player = within(
-      screen.getByRole("dialog", { name: "Activity flyover" }),
+      screen.getByRole("dialog", { name: m.map_flyover_dialog_label() }),
     );
-    expect(player.getByRole("button", { name: "Follow camera" })).toBeVisible();
     expect(
-      player.getByRole("button", { name: "Re-center replay camera" }),
+      player.getByRole("button", { name: m.map_camera_follow_label() }),
     ).toBeVisible();
-    expect(player.getByRole("button", { name: "2×" })).toBeVisible();
-    fireEvent.input(player.getByRole("slider", { name: "Flyover progress" }), {
-      target: { value: "0.5" },
-    });
+    expect(
+      player.getByRole("button", { name: m.map_camera_recenter_label() }),
+    ).toBeVisible();
+    expect(
+      player.getByRole("button", {
+        name: m.map_replay_speed_value({ speed: 2 }),
+      }),
+    ).toBeVisible();
+    fireEvent.input(
+      player.getByRole("slider", { name: m.map_flyover_progress_label() }),
+      {
+        target: { value: "0.5" },
+      },
+    );
     expect(handle.seekReplayFraction).toHaveBeenCalledWith(0.5);
-    expect(player.getByLabelText("Flyover elapsed time")).toHaveTextContent(
+    expect(player.getByLabelText(m.map_flyover_elapsed())).toHaveTextContent(
       "0:01",
     );
-    expect(player.getByLabelText("Flyover recorded pace")).toHaveTextContent(
+    expect(player.getByLabelText(m.map_flyover_pace())).toHaveTextContent(
       "5:33 /km",
     );
-    expect(player.getByLabelText("Flyover FIT altitude")).toHaveTextContent(
-      "—",
-    );
-    expect(player.getByLabelText("Flyover CNIG terrain")).toHaveTextContent(
+    expect(
+      player.getByLabelText(m.map_elevation_fit_altitude()),
+    ).toHaveTextContent("—");
+    expect(player.getByLabelText(m.map_elevation_terrain())).toHaveTextContent(
       "123.4 m",
     );
   });
@@ -391,7 +423,7 @@ describe("activity route map", () => {
         />,
       );
       expect(
-        screen.getByRole("button", { name: "Overview camera" }),
+        screen.getByRole("button", { name: m.map_camera_overview_label() }),
       ).toHaveAttribute("aria-pressed", "true");
     } finally {
       window.matchMedia = originalMatchMedia;
@@ -410,14 +442,18 @@ describe("activity route map", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Follow camera" }),
+      screen.getByRole("button", { name: m.map_camera_follow_label() }),
     ).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Overview camera" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.map_camera_overview_label() }),
+    );
     expect(handle.setReplayCameraMode).toHaveBeenCalledWith("overview");
-    fireEvent.click(screen.getByRole("button", { name: "Follow camera" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.map_camera_follow_label() }),
+    );
     expect(handle.setReplayCameraMode).toHaveBeenCalledWith("follow");
     fireEvent.click(
-      screen.getByRole("button", { name: "Re-center replay camera" }),
+      screen.getByRole("button", { name: m.map_camera_recenter_label() }),
     );
     expect(handle.recenterReplay).toHaveBeenCalledOnce();
   });
@@ -437,7 +473,7 @@ describe("activity route map", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Color route by recorded pace" }),
+      screen.getByRole("button", { name: m.map_color_pace_button() }),
     );
     await waitFor(() => {
       expect(handle.update).toHaveBeenLastCalledWith({
@@ -448,7 +484,7 @@ describe("activity route map", () => {
       });
     });
     expect(
-      screen.getByRole("list", { name: "Recorded pace colors" }),
+      screen.getByRole("list", { name: m.map_legend_label() }),
     ).toBeVisible();
 
     view.rerender(
@@ -470,7 +506,9 @@ describe("activity route map", () => {
       selectedRange: undefined,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Fit route to view" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.map_fit_route_button() }),
+    );
     expect(handle.fitRoute).toHaveBeenCalledOnce();
   });
 
@@ -484,7 +522,7 @@ describe("activity route map", () => {
         mapFactory={partialFactory.factory}
       />,
     );
-    expect(screen.getByText(/part of this route is outside/i)).toBeVisible();
+    expect(screen.getByText(m.map_coverage_partial())).toBeVisible();
 
     view.rerender(
       <ActivityRouteMap
@@ -494,6 +532,6 @@ describe("activity route map", () => {
         mapFactory={partialFactory.factory}
       />,
     );
-    expect(screen.getByText(/outside the Galicia pack/i)).toBeVisible();
+    expect(screen.getByText(m.map_coverage_outside())).toBeVisible();
   });
 });

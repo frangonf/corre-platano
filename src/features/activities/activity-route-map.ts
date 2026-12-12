@@ -1,3 +1,5 @@
+import { formatDecimal } from "@/lib/locale";
+import { m } from "@/paraglide/messages.js";
 import type { ActivityLap } from "@/lib/activity-library";
 import type {
   ActivityRoute,
@@ -19,7 +21,7 @@ export const RUNNER_MARKER_SIZE_PX = 44;
  */
 export function runnerMarkerElement(sizePx: number): HTMLDivElement {
   const element = document.createElement("div");
-  element.setAttribute("aria-label", "Recorded route replay position");
+  element.setAttribute("aria-label", m.map_replay_marker());
   element.style.width = `${sizePx}px`;
   element.style.height = `${sizePx}px`;
   element.style.pointerEvents = "none";
@@ -301,7 +303,7 @@ export function lapMarkerCandidates(
         lapOrdinal: lap.ordinal,
         label: hasCompleteDistance
           ? formatLapDistance(cumulativeDistanceM)
-          : `Lap ${lap.ordinal + 1}`,
+          : m.activities_lap_number({ number: lap.ordinal + 1 }),
         point,
       },
     ];
@@ -394,8 +396,8 @@ function formatLapDistance(distanceM: number): string {
   const kilometres = distanceM / 1_000;
   const rounded = Math.round(kilometres);
   return Math.abs(kilometres - rounded) < 0.05
-    ? `${rounded} km`
-    : `${kilometres.toFixed(1)} km`;
+    ? m.common_distance_km({ value: rounded })
+    : m.common_distance_km({ value: formatDecimal(kilometres, 1) });
 }
 
 function pointDistanceM(from: RoutePoint, to: RoutePoint): number {

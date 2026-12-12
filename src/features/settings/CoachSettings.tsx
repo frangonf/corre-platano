@@ -8,6 +8,7 @@ import {
   type ConsentCategory,
   tauriCoach,
 } from "@/lib/coach";
+import { m } from "@/paraglide/messages.js";
 
 import { coachConfigQuery, coachKeys } from "@/features/coach/queries";
 
@@ -19,12 +20,24 @@ const TOGGLEABLE: ConsentCategory[] = [
   "notes",
 ];
 
+/** Registry messages for the Rust key-test codes. */
+const COACH_KEY_TEST_MESSAGES: Record<string, () => string> = {
+  invalidCredential: m.settings_coach_key_test_invalid_credential,
+  modelUnavailable: m.settings_coach_key_test_model_unavailable,
+  offline: m.settings_coach_key_test_offline,
+  ok: m.settings_coach_key_test_ok,
+  providerProtocol: m.settings_coach_key_test_provider_protocol,
+  rateLimited: m.settings_coach_key_test_rate_limited,
+  timeout: m.settings_coach_key_test_timeout,
+};
+
 export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
   const queryClient = useQueryClient();
   const configQuery = useQuery(coachConfigQuery(api));
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string>();
+  const [errorDetail, setErrorDetail] = useState<string>();
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: coachKeys.all });
@@ -34,10 +47,12 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
     try {
       await api.saveKey(key);
       setKey("");
-      setStatus("OpenCode Go key stored in platform secure storage.");
+      setStatus(m.settings_coach_key_saved());
+      setErrorDetail(undefined);
       await invalidate();
     } catch (error) {
-      setStatus(`Saving the key failed: ${String(error)}`);
+      setStatus(m.common_error_generic());
+      setErrorDetail(String(error));
     } finally {
       setBusy(false);
     }
@@ -45,12 +60,20 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
 
   async function testKey() {
     setBusy(true);
-    setStatus("Testing the stored key with a minimal request…");
+    setStatus(m.settings_coach_key_testing());
     try {
       const result = await api.testKey();
-      setStatus(result.message);
+      const mapped = COACH_KEY_TEST_MESSAGES[result.code]?.();
+      setStatus(mapped ?? m.common_error_generic());
+      // The provider-protocol message carries the HTTP status for diagnostics.
+      setErrorDetail(
+        mapped === undefined || result.code === "providerProtocol"
+          ? result.message
+          : undefined,
+      );
     } catch (error) {
-      setStatus(`Testing the key failed: ${String(error)}`);
+      setStatus(m.common_error_generic());
+      setErrorDetail(String(error));
     } finally {
       setBusy(false);
     }
@@ -60,10 +83,12 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
     setBusy(true);
     try {
       await api.deleteKey();
-      setStatus("Key removed. Local conversations remain readable.");
+      setStatus(m.settings_coach_key_removed());
+      setErrorDetail(undefined);
       await invalidate();
     } catch (error) {
-      setStatus(`Removing the key failed: ${String(error)}`);
+      setStatus(m.common_error_generic());
+      setErrorDetail(String(error));
     } finally {
       setBusy(false);
     }
@@ -76,16 +101,19 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
       ? config.enabledCategories.filter((value) => value !== category)
       : [...config.enabledCategories, category];
     if (next.length === 0) {
-      setStatus("At least one data category must remain enabled.");
+      setStatus(m.settings_coach_category_error());
+      setErrorDetail(undefined);
       return;
     }
     setBusy(true);
     try {
       await api.updateConsent(next, config.consentRevision);
-      setStatus("Shared data categories updated.");
+      setStatus(m.settings_coach_categories_updated());
+      setErrorDetail(undefined);
       await invalidate();
     } catch (error) {
-      setStatus(`Updating categories failed: ${String(error)}`);
+      setStatus(m.common_error_generic());
+      setErrorDetail(String(error));
     } finally {
       setBusy(false);
     }
@@ -95,13 +123,11 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
   return (
     <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
       <p className="text-sm leading-6 text-stone-400">
-        The coach uses OpenCode Go with <code>deepseek-v4-flash</code>. Your key
-        is stored in platform secure storage, never in the database, WebView
-        storage, logs, or backups.
+        {m.settings_coach_model_note()}
       </p>
 
       <label className="mt-4 block text-sm font-medium" htmlFor="coach-key">
-        OpenCode Go API key
+        {m.settings_coach_key_label()}
       </label>
       <input
         id="coach-key"
@@ -111,38 +137,38 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
         value={key}
         onChange={(event) => setKey(event.target.value)}
         className="mt-2 h-11 w-full rounded-xl border border-white/15 bg-stone-900 px-3 text-stone-50"
-        placeholder="OpenCode key"
+        placeholder={m.settings_coach_key_placeholder()}
       />
       <div className="mt-3 flex flex-wrap gap-3">
         <Button disabled={busy || !key.trim()} onClick={() => void saveKey()}>
-          Save key
+          {m.settings_coach_key_save_button()}
         </Button>
         <Button
           variant="outline"
           disabled={busy || config?.keyConfigured !== true}
           onClick={() => void testKey()}
         >
-          Test key
+          {m.settings_coach_key_test_button()}
         </Button>
         <Button
           variant="outline"
           disabled={busy || config?.keyConfigured !== true}
           onClick={() => void removeKey()}
         >
-          Remove
+          {m.settings_coach_key_remove_button()}
         </Button>
       </div>
 
-      <h3 className="mt-6 text-sm font-semibold tracking-wide text-stone-400 uppercase">
-        Shared data categories
+      <h3 className="mt-6 text-sm font-semibold text-stone-400">
+        {m.settings_coach_categories_heading()}
       </h3>
-      <ul className="mt-2 space-y-2">
+      <ul className="mt-2 divide-y divide-stone-800">
         {TOGGLEABLE.map((category) => {
           const enabled = config?.enabledCategories.includes(category) ?? false;
           const details = CONSENT_CATEGORY_LABELS[category];
           return (
             <li key={category}>
-              <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-stone-900/60 p-3">
+              <label className="flex items-start gap-3 p-3">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -165,25 +191,21 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
         })}
       </ul>
       <p className="mt-3 text-xs text-stone-500">
-        Route geometry is not automatically included. Your prompts and any notes
-        you choose to share are sent to OpenCode Go. Revoking a category also
-        excludes dependent historical messages and tool results from future
-        requests.
-      </p>
-
-      <p className="mt-3 text-xs text-stone-500">
-        After the privacy upgrade, older assistant messages remain visible but
-        are omitted from new provider context. Your own messages may still be
-        shared in future requests. Older plans with unknown origins stay in your
-        calendar and are not shared with the coach.
+        {m.settings_coach_sharing_note()}
       </p>
 
       <p role="status" className="mt-3 text-sm break-words text-stone-400">
         {status ??
           (config?.keyConfigured
-            ? "A key is configured."
-            : "No key configured yet.")}
+            ? m.settings_coach_key_configured()
+            : m.settings_coach_key_missing())}
       </p>
+      {errorDetail ? (
+        <details className="mt-2 text-xs text-stone-500">
+          <summary>{m.common_technical_details()}</summary>
+          <pre className="whitespace-pre-wrap">{errorDetail}</pre>
+        </details>
+      ) : null}
     </div>
   );
 }

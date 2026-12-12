@@ -1,3 +1,4 @@
+import { metricUnit } from "./format";
 import { useEffect, useRef } from "react";
 
 import type {
@@ -6,6 +7,8 @@ import type {
   ChartChannel,
   ChartHistogram,
 } from "@/lib/tauri-metrics";
+
+import { m } from "@/paraglide/messages.js";
 
 import { mountUPlotMetricAreaChart } from "./uplot-activity-chart";
 
@@ -17,12 +20,12 @@ const CHANNELS: ChartChannel[] = [
   "stride_length",
 ];
 
-const TITLES: Record<ChartChannel, string> = {
-  pace: "Pace",
-  heart_rate: "Heart rate",
-  elevation: "Elevation",
-  cadence: "Cadence",
-  stride_length: "Stride length",
+const TITLES: Record<ChartChannel, () => string> = {
+  pace: m.chart_channel_pace,
+  heart_rate: m.chart_channel_heart_rate,
+  elevation: m.chart_channel_elevation,
+  cadence: m.chart_channel_cadence,
+  stride_length: m.chart_channel_stride_length,
 };
 
 type ActivityMetricChartsProps = {
@@ -42,20 +45,25 @@ export function ActivityMetricCharts({
   }
 
   return (
-    <section aria-label="Metric charts" className="space-y-4">
+    <section aria-label={m.chart_metrics_title()} className="space-y-4">
       <header>
-        <h2 className="text-lg font-bold">Metric charts</h2>
-        <p className="mt-1 text-sm text-stone-400">
-          Each retained channel is shown independently on the elapsed timeline.
-        </p>
+        <h2 className="text-lg font-bold">{m.chart_metrics_title()}</h2>
       </header>
+      <details className="text-xs text-stone-500">
+        <summary className="cursor-pointer">
+          {m.common_technical_details()}
+        </summary>
+        <p className="mt-2">{m.chart_metrics_definition()}</p>
+      </details>
       <div className="space-y-4">
         {channels.map((channel) => (
           <article
             key={channel}
             className="rounded-3xl border border-white/10 bg-white/[0.035] p-4"
           >
-            <h3 className="text-base font-bold">{TITLES[channel]} chart</h3>
+            <h3 className="text-base font-bold">
+              {m.chart_channel_chart_title({ name: TITLES[channel]() })}
+            </h3>
             <dl className="mt-3 grid grid-cols-2 gap-3">
               {summariesForChannel(data, channel).map((summary) => (
                 <div
@@ -81,17 +89,13 @@ export function ActivityMetricCharts({
       </div>
       {data.histograms.length > 0 ? (
         <section
-          aria-label="Running dynamics distributions"
+          aria-label={m.chart_distributions_title()}
           className="space-y-3"
         >
           <header>
             <h2 className="text-lg font-bold">
-              Running dynamics distributions
+              {m.chart_distributions_title()}
             </h2>
-            <p className="mt-1 text-sm text-stone-400">
-              Full-source accepted active time; missing values and pauses are
-              excluded.
-            </p>
           </header>
           <div className="grid gap-4 sm:grid-cols-2">
             {data.histograms.map((histogram) => (
@@ -129,7 +133,7 @@ function MetricAreaChart({
     <div
       ref={containerRef}
       role="img"
-      aria-label={`${TITLES[channel]} area chart`}
+      aria-label={m.chart_area_chart_label({ name: TITLES[channel]() })}
       className="mt-4 h-52 overflow-hidden rounded-2xl bg-stone-950/50"
     />
   );
@@ -143,19 +147,30 @@ function HistogramCard({ histogram }: { histogram: ChartHistogram }) {
   const color = histogram.channel === "stride_length" ? "#c084fc" : "#fb923c";
   return (
     <article className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
-      <h3 className="font-bold">{TITLES[histogram.channel]} histogram</h3>
+      <h3 className="font-bold">
+        {m.chart_histogram_title({ name: TITLES[histogram.channel]() })}
+      </h3>
       <p className="mt-1 text-xs text-stone-400">
-        Accepted time {formatHistogramDuration(histogram.acceptedSeconds)}
+        {m.chart_histogram_total_time({
+          duration: formatHistogramDuration(histogram.acceptedSeconds),
+        })}
       </p>
       <div
         role="img"
-        aria-label={`${TITLES[histogram.channel]} histogram`}
+        aria-label={m.chart_histogram_title({
+          name: TITLES[histogram.channel](),
+        })}
         className="mt-4 flex h-36 items-end gap-1 rounded-2xl bg-stone-950/50 px-3 pt-3"
       >
         {histogram.bins.map((bin) => (
           <span
             key={`${bin.lowerBound}-${bin.upperBound}`}
-            title={`${formatNumber(bin.lowerBound)}–${formatNumber(bin.upperBound)} ${histogram.unit}: ${formatHistogramDuration(bin.seconds)}`}
+            title={m.chart_histogram_bin_tooltip({
+              lower: formatNumber(bin.lowerBound),
+              upper: formatNumber(bin.upperBound),
+              unit: metricUnit(histogram.unit),
+              duration: formatHistogramDuration(bin.seconds),
+            })}
             className="min-h-0 flex-1 rounded-t-sm"
             style={{
               backgroundColor: color,
@@ -166,13 +181,20 @@ function HistogramCard({ histogram }: { histogram: ChartHistogram }) {
       </div>
       <div className="mt-2 flex justify-between text-[11px] text-stone-500">
         <span>
-          {formatNumber(histogram.bins[0]?.lowerBound ?? 0)} {histogram.unit}
+          {formatNumber(histogram.bins[0]?.lowerBound ?? 0)}{" "}
+          {metricUnit(histogram.unit)}
         </span>
         <span>
           {formatNumber(histogram.bins.at(-1)?.upperBound ?? 0)}{" "}
-          {histogram.unit}
+          {metricUnit(histogram.unit)}
         </span>
       </div>
+      <details className="mt-2 text-xs text-stone-500">
+        <summary className="cursor-pointer">
+          {m.common_technical_details()}
+        </summary>
+        <p className="mt-2">{m.chart_histogram_definition()}</p>
+      </details>
     </article>
   );
 }
@@ -204,13 +226,10 @@ function CadenceStrideScatter({ data }: { data: ActivityChartData }) {
 
   return (
     <article className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
-      <h3 className="font-bold">Cadence and stride length</h3>
-      <p className="mt-1 text-xs text-stone-400">
-        Display-only relationship from paired retained chart points.
-      </p>
+      <h3 className="font-bold">{m.chart_scatter_title()}</h3>
       <svg
         role="img"
-        aria-label="Cadence and stride length relationship"
+        aria-label={m.chart_scatter_label()}
         viewBox="0 0 320 180"
         className="mt-3 w-full rounded-2xl bg-stone-950/50"
       >
@@ -227,12 +246,20 @@ function CadenceStrideScatter({ data }: { data: ActivityChartData }) {
           />
         ))}
         <text x="169" y="175" textAnchor="middle" fill="#a8a29e" fontSize="10">
-          Cadence · {data.cadenceUnit ?? "source units"}
+          {m.chart_scale_cadence({
+            unit: metricUnit(data.cadenceUnit),
+          })}
         </text>
         <text x="4" y="14" fill="#a8a29e" fontSize="10">
-          cm
+          {m.chart_unit_cm()}
         </text>
       </svg>
+      <details className="mt-2 text-xs text-stone-500">
+        <summary className="cursor-pointer">
+          {m.common_technical_details()}
+        </summary>
+        <p className="mt-2">{m.chart_scatter_definition()}</p>
+      </details>
     </article>
   );
 }
@@ -253,23 +280,35 @@ function summariesForChannel(
 
   if (channel === "pace") {
     return [
-      { label: "Mean pace", value: formatPace(summary.mean) },
-      { label: "Fastest pace", value: formatPace(summary.minimum) },
+      { label: m.chart_summary_mean_pace(), value: formatPace(summary.mean) },
+      {
+        label: m.chart_summary_fastest_pace(),
+        value: formatPace(summary.minimum),
+      },
     ];
   }
 
   const unit =
     channel === "cadence"
-      ? (data.cadenceUnit ?? "source units")
+      ? metricUnit(data.cadenceUnit)
       : channel === "heart_rate"
-        ? "bpm"
+        ? m.chart_unit_bpm()
         : channel === "stride_length"
-          ? "cm"
-          : "m";
+          ? m.chart_unit_cm()
+          : m.chart_unit_m();
   return [
-    { label: "Min", value: `${formatNumber(summary.minimum)} ${unit}` },
-    { label: "Mean", value: `${formatNumber(summary.mean)} ${unit}` },
-    { label: "Max", value: `${formatNumber(summary.maximum)} ${unit}` },
+    {
+      label: m.chart_summary_min(),
+      value: `${formatNumber(summary.minimum)} ${unit}`,
+    },
+    {
+      label: m.chart_summary_mean(),
+      value: `${formatNumber(summary.mean)} ${unit}`,
+    },
+    {
+      label: m.chart_summary_max(),
+      value: `${formatNumber(summary.maximum)} ${unit}`,
+    },
   ];
 }
 
@@ -300,7 +339,9 @@ function channelValue(
 
 function formatPace(secondsPerKm: number): string {
   const seconds = Math.round(secondsPerKm);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} /km`;
+  return m.common_pace({
+    value: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
+  });
 }
 
 function formatNumber(value: number): string {

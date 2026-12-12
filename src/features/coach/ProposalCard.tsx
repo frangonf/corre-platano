@@ -1,10 +1,15 @@
+import { sportName } from "@/features/activities/format";
+import type { ReactNode } from "react";
+
+import { formatLocalDateWithYear } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import type { CoachProposal, CoachProposalChange } from "@/lib/coach";
+import { m } from "@/paraglide/messages.js";
 
 type ProposalCardProps = {
   proposal: CoachProposal;
   busy?: boolean | undefined;
-  error?: string | undefined;
+  error?: ReactNode | undefined;
   onAccept?: (() => void) | undefined;
   onReject?: (() => void) | undefined;
   onUndo?: (() => void) | undefined;
@@ -25,13 +30,16 @@ function parseJson(value?: string | null): Record<string, unknown> | undefined {
 function changeSummary(change: CoachProposalChange): string {
   const after = parseJson(change.afterJson);
   const before = parseJson(change.beforeJson);
-  const sport = typeof after?.sport === "string" ? after.sport : "session";
+  const sport =
+    typeof after?.sport === "string"
+      ? sportName(after.sport)
+      : m.coach_proposal_change_sport_fallback();
   const date =
     typeof after?.localDate === "string"
-      ? after.localDate
+      ? formatLocalDateWithYear(after.localDate)
       : typeof before?.localDate === "string"
-        ? before.localDate
-        : "unscheduled";
+        ? formatLocalDateWithYear(before.localDate)
+        : m.coach_proposal_change_date_fallback();
   const title =
     typeof after?.title === "string"
       ? after.title
@@ -41,27 +49,29 @@ function changeSummary(change: CoachProposalChange): string {
   const target = [date, sport, title].filter(Boolean).join(" · ");
   switch (change.operation) {
     case "create":
-      return `Create ${target}`;
+      return m.coach_proposal_change_create({ target });
     case "update":
-      return `Update ${target}`;
+      return m.coach_proposal_change_update({ target });
     case "move": {
       const fromDate =
         typeof before?.localDate === "string"
-          ? before.localDate
-          : "current date";
-      return `Move ${sport} from ${fromDate} to ${date}`;
+          ? formatLocalDateWithYear(before.localDate)
+          : m.coach_proposal_change_from_date_fallback();
+      return m.coach_proposal_change_move({ sport, fromDate, toDate: date });
     }
     case "delete":
-      return `Delete ${target}`;
+      return m.coach_proposal_change_delete({ target });
   }
 }
 
-const STATUS_LABELS: Record<CoachProposal["status"], string> = {
-  pending: "Awaiting your review",
-  accepted: "Accepted",
-  rejected: "Rejected",
-  abandoned: "Abandoned",
-  undone: "Undone",
+const STATUS_LABELS: Record<
+  Exclude<CoachProposal["status"], "pending">,
+  () => string
+> = {
+  accepted: m.coach_proposal_status_accepted,
+  rejected: m.coach_proposal_status_rejected,
+  abandoned: m.coach_proposal_status_abandoned,
+  undone: m.coach_proposal_status_undone,
 };
 
 export function ProposalCard({
@@ -76,19 +86,21 @@ export function ProposalCard({
   const accepted = proposal.status === "accepted";
   return (
     <section
-      aria-label="Planner proposal"
+      aria-label={m.coach_proposal_label()}
       className="rounded-2xl border border-yellow-300/30 bg-yellow-300/[0.06] p-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-yellow-100">
-          Proposed plan changes
+          {m.coach_proposal_heading()}
         </h3>
-        <span
-          className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-stone-300"
-          data-status={proposal.status}
-        >
-          {STATUS_LABELS[proposal.status]}
-        </span>
+        {proposal.status !== "pending" ? (
+          <span
+            className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-stone-300"
+            data-status={proposal.status}
+          >
+            {STATUS_LABELS[proposal.status]()}
+          </span>
+        ) : null}
       </header>
       <p className="mt-2 text-sm leading-6 text-stone-200">
         {proposal.rationale}
@@ -109,43 +121,23 @@ export function ProposalCard({
         ))}
       </ul>
       <p className="mt-3 text-xs text-stone-500">
-        Preview only. Accepting applies all changes atomically against calendar
-        revision {proposal.baseCalendarRevision}; undo preserves unrelated later
-        edits.
+        {m.coach_proposal_preview_note()}
       </p>
-      {error ? (
-        <p role="alert" className="mt-2 text-xs text-red-300">
-          {error}
-        </p>
-      ) : null}
+      {error ? <div className="mt-2">{error}</div> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {pending ? (
           <>
-            <Button
-              disabled={busy}
-              onClick={onAccept}
-              aria-label="Accept proposal"
-            >
-              Accept
+            <Button disabled={busy} onClick={onAccept}>
+              {m.coach_proposal_accept()}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={onReject}
-              aria-label="Reject proposal"
-            >
-              Reject
+            <Button variant="outline" disabled={busy} onClick={onReject}>
+              {m.coach_proposal_reject()}
             </Button>
           </>
         ) : null}
         {accepted ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={onUndo}
-            aria-label="Undo proposal"
-          >
-            Undo changes
+          <Button variant="outline" disabled={busy} onClick={onUndo}>
+            {m.coach_proposal_undo()}
           </Button>
         ) : null}
       </div>

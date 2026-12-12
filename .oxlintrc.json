@@ -11,7 +11,13 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["ci/**", "dist/**", "src-tauri/gen/**", "target/**"],
+  "ignorePatterns": [
+    "ci/**",
+    "dist/**",
+    "src-tauri/gen/**",
+    "src/paraglide/**",
+    "target/**"
+  ],
   "rules": {
     "constructor-super": "error",
     "for-direction": "error",

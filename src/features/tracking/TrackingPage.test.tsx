@@ -3,8 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ActivityListItem } from "@/lib/activity-library";
+import { formatLocalDateWithYear } from "@/lib/date";
 import type { TrackingApi, TrackingDashboard } from "@/lib/tracking";
+import { m } from "@/paraglide/messages.js";
 
+import { achievementLabel } from "@/lib/tracking";
 import { TrackingPage } from "./TrackingPage";
 
 const activity: ActivityListItem = {
@@ -57,6 +60,7 @@ const dashboard: TrackingDashboard = {
     {
       key: "source-lap:running:1000",
       kind: "sourceLap",
+      target: 1000,
       label: "Fastest recorded 1 km lap",
       activityId: activity.id,
       localDate: activity.localDate,
@@ -109,6 +113,13 @@ const dashboard: TrackingDashboard = {
   activityShoeIds: { "activity-1": "shoe-1" },
 };
 
+const goalDescription = () =>
+  m.tracking_goal_description({
+    sport: "running",
+    repeats: "weekly",
+    measure: "distance",
+  });
+
 function api(): TrackingApi {
   return {
     dashboard: vi.fn().mockResolvedValue(dashboard),
@@ -127,6 +138,20 @@ function api(): TrackingApi {
 }
 
 describe("tracking page", () => {
+  it("formats achievement standards without reading the server label", () => {
+    expect(achievementLabel({ kind: "sourceLap", target: 400 })).toBe(
+      m.tracking_achievement_lap({ distance: "400 m" }),
+    );
+    expect(
+      achievementLabel({ kind: "rollingDistance", target: 1609.344 }),
+    ).toBe(
+      m.tracking_achievement_rolling({ distance: m.tracking_distance_mile() }),
+    );
+    expect(achievementLabel({ kind: "durationEffort", target: 300 })).toBe(
+      m.tracking_achievement_duration({ duration: "5 min" }),
+    );
+  });
+
   it("creates a metric goal from owner-friendly kilometre input", async () => {
     const tracking = api();
     tracking.createGoal = vi
@@ -145,11 +170,13 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
-    fireEvent.change(screen.getByLabelText("Goal target"), {
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
+    fireEvent.change(screen.getByLabelText(m.tracking_goal_target_label()), {
       target: { value: "20" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add goal" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.tracking_goal_add_button() }),
+    );
 
     await waitFor(() => {
       expect(tracking.createGoal).toHaveBeenCalledWith(
@@ -163,6 +190,38 @@ describe("tracking page", () => {
         expect.anything(),
       );
     });
+  });
+
+  it("distinguishes annual goals by year in the current range and history", async () => {
+    const tracking = api();
+    const data = structuredClone(dashboard);
+    const progress = data.goalProgress[0]!;
+    progress.goal.cadence = "annual";
+    progress.periodStart = "2025-01-01";
+    progress.periodEnd = "2025-12-31";
+    progress.history = [2024, 2025].map((year) => ({
+      ...progress.history[0]!,
+      periodStart: `${year}-01-01`,
+      periodEnd: `${year}-12-31`,
+    }));
+    vi.mocked(tracking.dashboard).mockResolvedValue(data);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TrackingPage api={tracking} activities={[]} onDate="2025-04-12" />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText(
+        m.tracking_goal_period_range({
+          start: "1 Jan 2025",
+          end: "31 Dec 2025",
+        }),
+      ),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText(m.tracking_goal_history_summary()));
+    expect(screen.getByText("1 Jan 2024")).toBeVisible();
+    expect(screen.getByText("1 Jan 2025")).toBeVisible();
   });
 
   it("revises a goal prospectively without rewriting its history", async () => {
@@ -186,14 +245,20 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
     fireEvent.change(
-      screen.getByLabelText("Revised target for running weekly distance"),
+      screen.getByLabelText(
+        m.tracking_goal_revised_target_label({
+          description: goalDescription(),
+        }),
+      ),
       { target: { value: "25" } },
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Revise running weekly distance goal",
+        name: m.tracking_goal_revise_label({
+          description: goalDescription(),
+        }),
       }),
     );
 
@@ -231,16 +296,20 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
-    fireEvent.change(screen.getByLabelText("Shoe name"), {
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
+    fireEvent.change(screen.getByLabelText(m.tracking_shoe_name_label()), {
       target: { value: "Tempo peel" },
     });
-    fireEvent.change(screen.getByLabelText("Usage reminder (km)"), {
+    fireEvent.change(screen.getByLabelText(m.tracking_shoe_reminder_label()), {
       target: { value: "600" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add shoe" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Use Daily banana by default" }),
+      screen.getByRole("button", { name: m.tracking_shoe_add_button() }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.tracking_shoe_set_default_button({ name: "Daily banana" }),
+      }),
     );
 
     await waitFor(() => {
@@ -255,8 +324,8 @@ describe("tracking page", () => {
     });
   });
 
-  it("saves a named comparison from two selected activities", async () => {
-    const second = { ...activity, id: "activity-2", localDate: "2026-09-04" };
+  it("compares activities on the same calendar day in different years", async () => {
+    const second = { ...activity, id: "activity-2", localDate: "2025-04-12" };
     const tracking = api();
     tracking.createSavedComparison = vi.fn().mockResolvedValue({
       id: "comparison-2",
@@ -276,17 +345,36 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
-    fireEvent.change(screen.getByLabelText("Comparison name"), {
-      target: { value: "Two park runs" },
-    });
-    fireEvent.click(
-      screen.getByLabelText("Select running on 2024-04-12 for comparison"),
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
+    fireEvent.change(
+      screen.getByLabelText(m.tracking_comparison_name_label()),
+      {
+        target: { value: "Two park runs" },
+      },
     );
     fireEvent.click(
-      screen.getByLabelText("Select running on 2026-09-04 for comparison"),
+      screen.getByLabelText(
+        m.tracking_activity_select_label({
+          sport: "running",
+          date: formatLocalDateWithYear("2024-04-12"),
+          purpose: m.tracking_purpose_comparison(),
+        }),
+      ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save comparison" }));
+    fireEvent.click(
+      screen.getByLabelText(
+        m.tracking_activity_select_label({
+          sport: "running",
+          date: formatLocalDateWithYear("2025-04-12"),
+          purpose: m.tracking_purpose_comparison(),
+        }),
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.tracking_comparison_save_button(),
+      }),
+    );
 
     await waitFor(() => {
       expect(tracking.createSavedComparison).toHaveBeenCalledWith(
@@ -319,14 +407,27 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
-    fireEvent.change(screen.getByLabelText("Route group name"), {
-      target: { value: "Canal loop" },
-    });
-    fireEvent.click(
-      screen.getByLabelText("Select running on 2024-04-12 for route group"),
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
+    fireEvent.change(
+      screen.getByLabelText(m.tracking_route_group_name_label()),
+      {
+        target: { value: "Canal loop" },
+      },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save route group" }));
+    fireEvent.click(
+      screen.getByLabelText(
+        m.tracking_activity_select_label({
+          sport: "running",
+          date: formatLocalDateWithYear("2024-04-12"),
+          purpose: m.tracking_purpose_route_group(),
+        }),
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.tracking_route_group_save_button(),
+      }),
+    );
 
     await waitFor(() => {
       expect(tracking.createRouteGroup).toHaveBeenCalledWith(
@@ -352,10 +453,16 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
-    fireEvent.change(screen.getByLabelText("Shoe for running on 2024-04-12"), {
-      target: { value: "" },
-    });
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
+    fireEvent.change(
+      screen.getByLabelText(
+        m.tracking_shoe_assign_label({
+          sport: "running",
+          date: formatLocalDateWithYear("2024-04-12"),
+        }),
+      ),
+      { target: { value: "" } },
+    );
 
     await waitFor(() => {
       expect(tracking.assignActivityShoe).toHaveBeenCalledWith(
@@ -381,9 +488,14 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
     fireEvent.click(
-      screen.getByRole("button", { name: "Remove running on 2024-04-12" }),
+      screen.getByRole("button", {
+        name: m.tracking_activity_remove_label({
+          sport: "running",
+          date: formatLocalDateWithYear("2024-04-12"),
+        }),
+      }),
     );
 
     await waitFor(() => {
@@ -410,9 +522,14 @@ describe("tracking page", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Manage tracking"));
+    fireEvent.click(await screen.findByText(m.tracking_manager_summary()));
     fireEvent.click(
-      screen.getByRole("button", { name: "Restore running on 2024-04-12" }),
+      screen.getByRole("button", {
+        name: m.tracking_activity_restore_label({
+          sport: "running",
+          date: formatLocalDateWithYear("2024-04-12"),
+        }),
+      }),
     );
 
     await waitFor(() => {
@@ -434,19 +551,41 @@ describe("tracking page", () => {
     );
 
     expect(await screen.findByText("38%")).toBeVisible();
-    expect(screen.getByText("7.50 km of 20.00 km")).toBeVisible();
     expect(
-      screen.getByText(/Imports may not represent complete training history/),
+      screen.getByText(
+        m.tracking_goal_progress_value({
+          value: "7.50 km",
+          target: "20.00 km",
+        }),
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(m.tracking_import_coverage_note())).toBeVisible();
+    expect(
+      screen.getByText(
+        m.tracking_goal_coverage_complete({
+          sport: "running",
+          measure: "distance",
+        }),
+      ),
     ).toBeVisible();
     expect(screen.getByText("Fastest recorded 1 km lap")).toBeVisible();
-    expect(screen.getByText("source-lap-achievement/v1")).toBeVisible();
-    expect(screen.getByText(/calendar-goal\/v1/)).toBeVisible();
-    expect(screen.getByText(/shoe-usage\/v1/)).toBeVisible();
     expect(screen.getByText("Park sessions")).toBeVisible();
-    expect(screen.getByText("Reference activity")).toBeVisible();
+    expect(
+      screen.getByText(m.tracking_comparison_role_reference()),
+    ).toBeVisible();
     expect(screen.getByText("River loop")).toBeVisible();
     expect(screen.getAllByText("Daily banana")[0]).toBeVisible();
-    expect(screen.getByText("7.50 km · 1 activity")).toBeVisible();
-    expect(screen.getByText("Default for new imports")).toBeVisible();
+    expect(
+      screen.getByText(
+        m.tracking_shoe_usage_summary({ distance: "7.50 km", count: 1 }),
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(m.tracking_shoe_default_tag())).toBeVisible();
+    for (const summary of screen.getAllByText(m.common_technical_details())) {
+      fireEvent.click(summary);
+    }
+    expect(screen.getByText("source-lap-achievement/v1")).toBeVisible();
+    expect(screen.getByText("calendar-goal/v1")).toBeVisible();
+    expect(screen.getByText("shoe-usage/v1")).toBeVisible();
   });
 });

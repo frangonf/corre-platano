@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages.js";
 
 const HOLD_MS = 2_000;
 const SWAP_MS = 150;
@@ -36,7 +37,8 @@ export function ThinkingIndicator({
   states,
   className,
 }: ThinkingIndicatorProps) {
-  const labelsKey = states.length > 0 ? states.join("\u0000") : "Thinking…";
+  const labelsKey =
+    states.length > 0 ? states.join("\u0000") : m.coach_thinking_waiting();
   const labels = useMemo(() => labelsKey.split("\u0000"), [labelsKey]);
   const [reducedMotion] = useState(prefersReducedMotion);
   const [swap, setSwap] = useState<{ index: number; exiting: string | null }>({

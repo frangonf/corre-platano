@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import {
   act,
   fireEvent,
@@ -37,7 +38,7 @@ describe("offline map probe", () => {
       pickerMode: "document",
       filters: [
         {
-          name: "PMTiles map pack",
+          name: m.common_picker_map_pack(),
           extensions: ["application/octet-stream"],
         },
       ],
@@ -53,7 +54,7 @@ describe("offline map probe", () => {
       multiple: false,
       directory: false,
       pickerMode: "document",
-      filters: [{ name: "PMTiles map pack", extensions: ["pmtiles"] }],
+      filters: [{ name: m.common_picker_map_pack(), extensions: ["pmtiles"] }],
     });
   });
 
@@ -74,7 +75,7 @@ describe("offline map probe", () => {
       />,
     );
 
-    expect(await screen.findByText("Offline map ready")).toBeVisible();
+    expect(await screen.findByText(m.probe_map_ready())).toBeVisible();
     expect(selectedPath).toBe("/resources/maps/lugo-s0.pmtiles");
   });
 
@@ -99,10 +100,8 @@ describe("offline map probe", () => {
       />,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Choose Lugo PMTiles pack" }),
-    );
-    expect(await screen.findByText("Offline map ready")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: m.probe_map_choose() }));
+    expect(await screen.findByText(m.probe_map_ready())).toBeVisible();
     act(() => resolveBundledPath?.("/resources/maps/lugo-s0.pmtiles"));
     await act(() => Promise.resolve());
 
@@ -121,13 +120,11 @@ describe("offline map probe", () => {
     );
 
     await act(() => Promise.resolve());
-    expect(screen.getByText("Opening bundled Lugo map…")).toBeVisible();
+    expect(screen.getByText(m.probe_map_bundled())).toBeVisible();
 
     await act(() => vi.advanceTimersByTimeAsync(20_000));
 
-    expect(
-      screen.getByText("Map failed: local map did not become ready in 20 s"),
-    ).toBeVisible();
+    expect(screen.getByText(m.probe_map_timeout())).toBeVisible();
   });
 
   it("ignores stale errors after replacing the bundled map", async () => {
@@ -152,16 +149,14 @@ describe("offline map probe", () => {
 
     await waitFor(() => expect(callbacks).toHaveLength(1));
     act(() => callbacks[0]?.onReady());
-    fireEvent.click(
-      screen.getByRole("button", { name: "Choose Lugo PMTiles pack" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: m.probe_map_choose() }));
     await waitFor(() => expect(callbacks).toHaveLength(2));
     act(() => {
       callbacks[1]?.onReady();
       callbacks[0]?.onError("stale bundled-map failure");
     });
 
-    expect(screen.getByText("Offline map ready")).toBeVisible();
+    expect(screen.getByText(m.probe_map_ready())).toBeVisible();
   });
 
   it("opens a selected PMTiles archive and can unload it", async () => {
@@ -184,14 +179,14 @@ describe("offline map probe", () => {
         mapFactory={mapFactory}
       />,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Choose Lugo PMTiles pack" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: m.probe_map_choose() }));
 
-    expect(await screen.findByText("Offline map ready")).toBeVisible();
+    expect(await screen.findByText(m.probe_map_ready())).toBeVisible();
     expect(selectedPath).toBe("content://downloads/lugo.pmtiles");
 
-    fireEvent.click(screen.getByRole("button", { name: "Unload map" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.probe_map_unload_label() }),
+    );
     await waitFor(() => expect(destroyed).toBe(true));
   });
 });

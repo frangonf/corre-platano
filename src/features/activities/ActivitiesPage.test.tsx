@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { m } from "@/paraglide/messages.js";
+
 import { ActivitiesPage, type ActivityLibraryApi } from "./ActivitiesPage";
 
 function renderPage(
@@ -53,13 +55,11 @@ describe("activity library list", () => {
   it("shows an actionable empty state", async () => {
     renderPage(emptyApi());
 
-    expect(await screen.findByText("No activities yet")).toBeVisible();
+    expect(await screen.findByText(m.activities_empty_title())).toBeVisible();
+    expect(screen.getByText(m.activities_empty_hint())).toBeVisible();
     expect(
-      screen.getByText(
-        "Import your first FIT file to build your local library.",
-      ),
-    ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Import FIT" })).toBeEnabled();
+      screen.getByRole("button", { name: m.activities_import_button() }),
+    ).toBeEnabled();
   });
 
   it("requests the selected activity detail screen", async () => {
@@ -72,7 +72,9 @@ describe("activity library list", () => {
 
     expect(await screen.findByText("7.50 km")).toBeVisible();
     expect(screen.getByText("40:00")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "View activity" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.activities_view_button() }),
+    );
 
     expect(onSelectActivity).toHaveBeenCalledWith("fit:fictional:0");
   });
@@ -125,10 +127,21 @@ describe("activity library list", () => {
     };
     renderPage(api);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Import FIT" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: m.activities_import_button() }),
+    );
 
-    expect(await screen.findByText("Imported 1 of 2 files")).toBeVisible();
+    expect(
+      await screen.findByText(
+        m.activities_imported_count({ done: 1, total: 2 }),
+      ),
+    ).toBeVisible();
     expect(screen.getByText("broken.fit")).toBeVisible();
+    expect(screen.getByText(m.activities_import_failed())).toBeVisible();
+    expect(
+      screen.getByText("FIT checksum validation failed"),
+    ).not.toBeVisible();
+    fireEvent.click(screen.getByText(m.common_technical_details()));
     expect(screen.getByText("FIT checksum validation failed")).toBeVisible();
   });
 
@@ -158,9 +171,13 @@ describe("activity library list", () => {
     renderPage(api);
 
     expect(
-      await screen.findByText("Possible duplicate activity"),
+      await screen.findByText(m.activities_duplicate_title()),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Keep both separate" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.activities_duplicate_keep_separate(),
+      }),
+    );
 
     await waitFor(() => {
       expect(resolveDuplicate).toHaveBeenCalledWith(12, "keepSeparate");
