@@ -75,11 +75,13 @@
 !/scripts/compile-messages.ts
 !/scripts/ui-copy.test.ts
 !/scripts/run-android.ts
+!/scripts/test-rust-mutations.py
 !/tsconfig.app.json
 !/tsconfig.json
 !/tsconfig.node.json
 !/vite.config.ts
 !/vitest.config.ts
+!/stryker.config.json
 
 # Application and CI module sources. Sensitive extensions remain excluded below.
 !/src/**

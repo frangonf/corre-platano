@@ -10,3 +10,7 @@ specs/media
 pnpm-lock.yaml
 ci/pnpm-lock.yaml
 mise.lock
+.cache
+.stryker-tmp
+reports
+src-tauri/mutants.out*
