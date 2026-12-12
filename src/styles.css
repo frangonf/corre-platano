@@ -1,5 +1,27 @@
 @import "tailwindcss";
 
+@theme {
+  --color-surface: #1b1a18;
+  --color-divider: rgb(255 255 255 / 0.12);
+  --color-brand: #ffe033;
+}
+@layer components {
+  .workspace-page {
+    @apply flex min-w-0 flex-1 flex-col pt-5 pb-4 sm:pt-8;
+  }
+  .page-title {
+    @apply text-3xl font-extrabold tracking-tight text-balance sm:text-4xl;
+  }
+  .panel {
+    @apply border-divider bg-surface rounded-3xl border p-4 sm:p-5;
+  }
+  .action-row {
+    @apply border-divider flex min-h-14 w-full min-w-0 items-center gap-3 border-b py-3 text-left wrap-anywhere hover:bg-white/5;
+  }
+  .eyebrow {
+    @apply text-xs font-bold tracking-wider uppercase;
+  }
+}
 :root {
   font-family:
     Inter,
@@ -26,7 +48,41 @@ body {
   }
 
   html {
-    scroll-padding-bottom: var(--nav-height, 5rem);
+    scroll-padding-block: 1rem calc(var(--nav-height, 5rem) + 1rem);
+  }
+}
+
+@layer base {
+  body {
+    font-variant-numeric: tabular-nums;
+  }
+  :where(h1, h2, h3, p, label, summary, dd, dt) {
+    overflow-wrap: anywhere;
+  }
+  :where(input, textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :where(button, summary) {
+    cursor: pointer;
+  }
+  summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  :where(button:disabled) {
+    cursor: default;
+  }
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    textarea,
+    select
+  ) {
+    min-height: 44px;
+  }
+  :where(pre) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }
 

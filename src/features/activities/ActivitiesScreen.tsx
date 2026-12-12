@@ -15,7 +15,7 @@ export function ActivitiesScreen() {
   const { importJob, sport } = useSearch({ from: "/activities/" });
 
   return (
-    <section className="flex flex-1 flex-col justify-center py-16 sm:py-24">
+    <section className="workspace-page">
       <ActivitiesPage
         api={library}
         sportFilter={sport}
