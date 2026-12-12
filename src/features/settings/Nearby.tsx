@@ -2,8 +2,103 @@ import { useEffect, useRef, useState } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { m } from "@/paraglide/messages.js";
 import { Button } from "@/components/ui/button";
-type Summary = { sent: number; received: number; more: boolean };
+import { useQueryClient } from "@tanstack/react-query";
+import { formatSport } from "@/features/activities/format";
+import { formatLocalDateWithYear } from "@/lib/date";
+import { updateActivityAnnotations } from "@/lib/tauri-library";
+type Values = { note: string | null; rpe: number | null };
+type Review = {
+  activityId: string;
+  revision: number;
+  day: string;
+  sport: string;
+  local: Values;
+  proposed: Values;
+};
+type Summary = {
+  sent: number;
+  received: number;
+  more: boolean;
+  reviews: Review[];
+  annotations: boolean;
+};
+function Version({ title, value }: { title: string; value: Values }) {
+  return (
+    <section className="min-w-0 rounded-xl bg-stone-950 p-3 text-sm">
+      <h4 className="font-bold">{title}</h4>
+      <p>{m.v_rating({ rpe: value.rpe ?? "—" })}</p>
+      <p className="max-h-48 overflow-auto wrap-anywhere whitespace-pre-wrap">
+        {value.note || "—"}
+      </p>
+    </section>
+  );
+}
+export function NoteReview({
+  items,
+  disabled,
+  dismiss,
+}: {
+  items: Review[];
+  disabled: boolean;
+  dismiss: (id: string) => void;
+}) {
+  const client = useQueryClient();
+  const [busy, lock] = useState(false);
+  const [failed, fail] = useState(false);
+  const row = items[0];
+  if (!row) return null;
+  async function apply(review: Review) {
+    lock(true);
+    try {
+      await updateActivityAnnotations({
+        activityId: review.activityId,
+        expectedRowRevision: review.revision,
+        note: review.proposed.note ?? undefined,
+        sessionRpe: review.proposed.rpe ?? undefined,
+      });
+      dismiss(review.activityId);
+      await client.invalidateQueries();
+    } catch {
+      fail(true);
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <section className="space-y-3">
+      <h3 className="font-bold">{m.v_pending({ count: items.length })}</h3>
+      <p>
+        {formatLocalDateWithYear(row.day)} · {formatSport(row.sport)}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Version title={m.v_local()} value={row.local} />
+        <Version title={m.v_proposed()} value={row.proposed} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={busy || disabled}
+          onClick={() => {
+            fail(false);
+            dismiss(row.activityId);
+          }}
+        >
+          {m.v_keep()}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy || disabled || failed}
+          onClick={() => void apply(row)}
+        >
+          {m.v_accept()}
+        </Button>
+      </div>
+      {failed && <p role="alert">{m.v_stale()}</p>}
+    </section>
+  );
+}
 export function Nearby({ disabled }: { disabled: boolean }) {
+  const [annotations, share] = useState(false);
+  const [reviews, review] = useState<Review[]>([]);
   const [host, setHost] = useState(true);
   const [busy, lock] = useState(false);
   const [message, setMessage] = useState("");
@@ -31,6 +126,8 @@ export function Nearby({ disabled }: { disabled: boolean }) {
     value.current.value = "";
     lock(true);
     setInvite("");
+    review([]);
+    share(false);
     setMessage(m.rd_wait());
     try {
       const invitation = new Channel<string>();
@@ -41,10 +138,13 @@ export function Nearby({ disabled }: { disabled: boolean }) {
         host,
         target,
         invitation,
+        annotations,
       });
+      review(result.reviews);
       setMessage(
         m.rd_synced({ sent: result.sent, received: result.received }) +
-          (result.more ? " " + m.rd_more() : ""),
+          (result.more ? " " + m.rd_more() : "") +
+          (annotations && !result.annotations ? " " + m.v_unshared() : ""),
       );
     } catch {
       setMessage(m.rd_near_failed());
@@ -58,7 +158,11 @@ export function Nearby({ disabled }: { disabled: boolean }) {
     <details
       className="panel space-y-3"
       onToggle={(e) => {
-        if (!e.currentTarget.open) stop();
+        if (!e.currentTarget.open) {
+          stop();
+          share(false);
+          review([]);
+        }
       }}
     >
       <summary className="text-brand font-bold">{m.rd_near()}</summary>
@@ -99,6 +203,15 @@ export function Nearby({ disabled }: { disabled: boolean }) {
               className="block w-full rounded-xl bg-stone-950 px-3"
             />
           </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 shrink-0"
+              checked={annotations}
+              onChange={(e) => share(e.target.checked)}
+            />
+            {m.v_share()}
+          </label>
           <p className="text-sm">{m.rd_pair_help()}</p>
           <Button type="submit">{host ? m.rd_offer() : m.rd_accept()}</Button>
         </fieldset>
@@ -109,6 +222,13 @@ export function Nearby({ disabled }: { disabled: boolean }) {
         </output>
       )}
       <p role="status">{message}</p>
+      <NoteReview
+        items={reviews}
+        disabled={disabled || busy}
+        dismiss={(id) =>
+          review((rows) => rows.filter((r) => r.activityId !== id))
+        }
+      />
       {busy && (
         <Button variant="outline" onClick={stop}>
           {m.rd_stop()}
