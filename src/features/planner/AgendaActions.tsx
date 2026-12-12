@@ -85,7 +85,7 @@ export function AgendaActions({
       destination.length !== 10 ||
       destination < min ||
       destination > max ||
-      (mode === "move" && destination === plan.localDate)
+      ((mode === "copy" || mode === "move") && destination === plan.localDate)
     )
       return;
     onBusy(true);
@@ -96,8 +96,12 @@ export function AgendaActions({
         await api.applyBatch(
           key,
           weeks.map((day) => ({
-            operation: "createPlan",
-            input: planToInput(plan, day),
+            operation: "copyPlan",
+            input: {
+              sourcePlanId: plan.id,
+              expectedRowRevision: plan.rowRevision,
+              localDate: day,
+            },
           })),
           revision,
         );
@@ -256,7 +260,8 @@ export function AgendaActions({
               disabled={
                 mode === "repeat"
                   ? !selected.length
-                  : mode === "move" && date === plan.localDate
+                  : (mode === "copy" || mode === "move") &&
+                    date === plan.localDate
               }
             >
               {mode === "repeat"
