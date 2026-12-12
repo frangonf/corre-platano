@@ -32,6 +32,15 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 - S27–S28 add desktop keyboard navigation, side-by-side analysis, all-year totals with evidence links and rolling 4–24 week comparisons. Four- and eight-week scenarios prefill the editable training block starting tomorrow. Keep activity history local. There is no new provider access.
 - On a Mac, check the iOS simulator build, protected credential store, document import/export, safe areas, keyboard and foreground timer. Folder watching stays hidden on iOS until a persistent scoped picker exists. Linux and the Android emulator cannot establish iOS or watch support.
 
+### S16–S28 validation on 2026-12-12
+
+The product stack through #56 passed `mise run verify` with 240 frontend, 58 tooling, two fixture and 260 Rust tests. Both prepared Galicia pack tests and the optional synthetic 1,000-session benchmark also passed. Host contention makes those timings unsuitable as release thresholds.
+
+- Chromium with synthetic Tauri responses exercised Today, history, scenario handoff, foreground timer controls and desktop navigation in English, Spanish and Galician at 320 and 1440 pixels. No external requests were observed. A Spanish month-grid failure led to regional calendar locale tags and direct Schedule-X tests.
+- A disposable x86_64 Pixel 9/API 36 ran the debug APK. After an Android System UI timeout, a temporary retry handled the system dialog and extended state waits. The FIT import, offline flyover, restart, planner and progress checks passed. The archive journey now centers actions above the fixed navigation, checks a plain backup in place, clears the synthetic library and restores the 6 km run.
+- A temporary test-only Android writer inserted a 22 min 30 s walk into Health Connect. After granting exercise read access, CorrePlatano displayed the source and duration, saved one manual entry and suppressed a second save on refresh. Zepp and physical-device behavior remain open.
+- Nearby review was exercised over loopback. FIT workouts were decoded with the Rust parser. Physical pairing, watch compatibility, signing, iOS and owner training history still require independent acceptance. S19 was skipped.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
