@@ -43,7 +43,7 @@ import {
 
 type CoachContext =
   | { kind: "activity"; localDate: string; startTimeUtc: number }
-  | { kind: "week" | "progress"; localDate?: string | undefined };
+  | { kind: "week" | "block" | "progress"; localDate?: string | undefined };
 
 export type CoachPageProps = {
   context?: CoachContext | undefined;
@@ -314,9 +314,11 @@ export function CoachPage({
               .slice(0, 19)
               .replace("T", " "),
           })
-        : context.kind === "week" && context.localDate
-          ? m.ux_plan_prompt({ date: context.localDate })
-          : m.ux_goal_prompt();
+        : context.kind === "block" && context.localDate
+          ? m.rd_block_prompt({ date: context.localDate })
+          : context.kind === "week" && context.localDate
+            ? m.ux_plan_prompt({ date: context.localDate })
+            : m.ux_goal_prompt();
   const messages: CoachMessage[] = useMemo(
     () => detail?.messages ?? [],
     [detail],
