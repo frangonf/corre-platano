@@ -1,5 +1,11 @@
 import { SessionEffort } from "@/features/activities/SessionEffort";
-import { rememberedCalendarDate, reportedEffort } from "./journal";
+import { AgendaActions } from "./AgendaActions";
+import {
+  formString,
+  planToInput,
+  rememberedCalendarDate,
+  reportedEffort,
+} from "./journal";
 import { MonthCalendar } from "./MonthCalendar";
 import {
   actualSummary,
@@ -50,32 +56,9 @@ function mutationKey(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
-function formString(data: FormData, name: string): string {
-  const value = data.get(name);
-  return typeof value === "string" ? value : "";
-}
-
 function paceToSeconds(value: string): number {
   const match = /^(\d+):([0-5]?\d)$/.exec(value.trim());
   return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN;
-}
-
-function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
-  const input: NewPlan = {
-    localDate,
-    sport: plan.sport,
-    blocks: plan.blocks.map((block) => ({
-      ...(block.repeatCount === undefined
-        ? {}
-        : { repeatCount: block.repeatCount }),
-      steps: block.steps.map(({ id: _id, ...step }) => step),
-    })),
-  };
-  if (plan.localTime) input.localTime = plan.localTime;
-  if (plan.title) input.title = plan.title;
-  if (plan.notes) input.notes = plan.notes;
-  if (plan.targetRpe !== undefined) input.targetRpe = plan.targetRpe;
-  return input;
 }
 
 type PlannerCalendarView = "month" | "week";
@@ -257,6 +240,7 @@ function WeekList({
 }
 
 function CalendarSurface({
+  sessionActions,
   loadingCalendar,
   addButton,
   plans,
@@ -265,6 +249,7 @@ function CalendarSurface({
   onSelectDate,
   onSelectActivity,
 }: {
+  sessionActions: (plan: Plan) => ReactNode;
   loadingCalendar: boolean;
   addButton: ReactNode;
   plans: Plan[];
@@ -346,31 +331,33 @@ function CalendarSurface({
             ) : (
               <div className="mt-3 divide-y divide-stone-800 text-sm">
                 {agendaPlans.map((plan) => (
-                  <button
-                    type="button"
-                    key={plan.id}
-                    className="flex min-h-11 w-full items-center gap-3 py-3 text-left hover:bg-white/5"
-                    onClick={() =>
-                      document.getElementById("plan-" + plan.id)?.focus()
-                    }
-                  >
-                    <span className="border-brand min-w-0 flex-1 border-l-2 pl-3 wrap-anywhere">
-                      <strong className="block">{planTitle(plan)}</strong>
-                      <span className="mt-1 block text-xs text-stone-300">
-                        {[
-                          plan.localTime || m.planner_any_time(),
-                          targetSummary(plan),
-                          planStatusLabel(plan.status),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                  <div key={plan.id}>
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-center gap-3 py-3 text-left hover:bg-white/5"
+                      onClick={() =>
+                        document.getElementById("plan-" + plan.id)?.focus()
+                      }
+                    >
+                      <span className="border-brand min-w-0 flex-1 border-l-2 pl-3 wrap-anywhere">
+                        <strong className="block">{planTitle(plan)}</strong>
+                        <span className="mt-1 block text-xs text-stone-300">
+                          {[
+                            plan.localTime || m.planner_any_time(),
+                            targetSummary(plan),
+                            planStatusLabel(plan.status),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
-                    </span>
-                    <ChevronRight
-                      className="size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  </button>
+                      <ChevronRight
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {!loadingCalendar && sessionActions(plan)}
+                  </div>
                 ))}
                 {agendaActuals.map((actual) =>
                   actual.origin === "fit" ? (
@@ -700,6 +687,25 @@ export function PlannerPage({
       ) : (
         <div className="space-y-3">
           <CalendarSurface
+            sessionActions={(plan) => (
+              <AgendaActions
+                plan={plan}
+                calendar={calendar}
+                api={api}
+                busy={saving}
+                onBusy={setSaving}
+                onSaved={async (key, destination, message) => {
+                  setMoved({ key, original: plan.localDate });
+                  setUndoKey(key);
+                  setStatus(message);
+                  setError(undefined);
+                  selectDate(destination);
+                  await Promise.resolve(onChanged()).catch(() =>
+                    setError(m.common_error_generic()),
+                  );
+                }}
+              />
+            )}
             loadingCalendar={loadingCalendar}
             addButton={
               <Button
