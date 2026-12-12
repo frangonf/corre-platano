@@ -1,3 +1,4 @@
+import { formatSport } from "@/features/activities/format";
 import { formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -1218,13 +1219,22 @@ function EvidenceList({ evidence }: { evidence: CoachEvidence[] }) {
 }
 
 function EvidenceCard({ evidence }: { evidence: CoachEvidence }) {
+  const sport =
+    evidence.methodVersion === "journal-week/v1"
+      ? evidence.entityId.split(":")[1]
+      : undefined;
   const body = (
     <>
       <span className="block text-xs font-medium text-stone-100">
         {evidence.label}
       </span>
       <span className="mt-0.5 block text-xs text-stone-400">
-        {evidence.valueSummary}
+        {sport
+          ? m.training_baseline_evidence({
+              sport: formatSport(sport),
+              median: evidence.valueSummary,
+            })
+          : evidence.valueSummary}
       </span>
       {evidence.methodVersion ? (
         <span className="mt-0.5 block text-[0.65rem] text-stone-400">

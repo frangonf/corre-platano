@@ -39,12 +39,65 @@ fn weekly_running_goal_uses_recorded_distance_from_active_running_activities() {
     assert_eq!(progress.measured_activity_count, 1);
     assert_eq!(progress.missing_activity_count, 0);
     assert_eq!(progress.sport, "running");
-    assert_eq!(progress.method_version, "calendar-goal/v1");
+    assert_eq!(progress.method_version, "calendar-goal/v2");
     assert!(
         progress
             .definition
             .contains("recorded selected-source distance_m")
     );
+}
+
+#[test]
+fn manual_duration_counts_as_of_review_date_without_inventing_distance() {
+    let dir = tempfile::tempdir().unwrap();
+    let storage = LibraryStorage::open(dir.path(), "Europe/Madrid").unwrap();
+    for measure in [GoalMeasure::Distance, GoalMeasure::Duration] {
+        storage
+            .create_goal(&NewGoal {
+                sport: "walking".into(),
+                cadence: GoalCadence::Weekly,
+                measure,
+                target: 3600.,
+                effective_date: "2026-09-01".into(),
+            })
+            .unwrap();
+    }
+    for day in ["2026-09-14", "2026-09-16"] {
+        storage
+            .create_manual_activity(
+                &corre_platano_lib::planner::NewManualActivity {
+                    local_date: day.into(),
+                    local_time: None,
+                    sport: "walking".into(),
+                    duration_seconds: 900.,
+                    distance_m: None,
+                    session_rpe: None,
+                    note: None,
+                    shoe_id: None,
+                    plan_id: None,
+                    expected_plan_revision: None,
+                },
+                storage.calendar_revision().unwrap(),
+                day,
+            )
+            .unwrap();
+    }
+    let goals = storage
+        .tracking_dashboard("2026-09-15")
+        .unwrap()
+        .goal_progress;
+    assert_eq!(goals.len(), 2);
+    for goal in goals {
+        let counts = (
+            goal.value,
+            goal.measured_activity_count,
+            goal.missing_activity_count,
+        );
+        match goal.goal.measure {
+            GoalMeasure::Duration => assert_eq!(counts, (900., 1, 0)),
+            GoalMeasure::Distance => assert_eq!(counts, (0., 0, 1)),
+        }
+    }
 }
 
 #[test]

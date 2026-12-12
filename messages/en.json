@@ -760,7 +760,7 @@
   "tracking_goal_add_button": "Add goal",
   "tracking_goal_archive_button": "Archive",
   "tracking_goal_archive_label": "Archive {description} goal",
-  "tracking_goal_coverage_complete": "All imported {sport} activities in this period have recorded {measure}.",
+  "tracking_goal_coverage_complete": "All logged {sport} activities in this period have recorded {measure}.",
   "tracking_goal_coverage_partial": [
     {
       "declarations": [
@@ -771,8 +771,8 @@
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Partial imported data — 1 {sport} activity lacks recorded {measure}.",
-        "countPlural=other": "Partial imported data — {count} {sport} activities lack recorded {measure}."
+        "countPlural=one": "Partial data — 1 {sport} activity lacks recorded {measure}.",
+        "countPlural=other": "Partial data — {count} {sport} activities lack recorded {measure}."
       }
     }
   ],
@@ -1130,7 +1130,7 @@
   "rd_pace": "{value} / km",
   "rd_median": "Median pace · {value} / km across {count} earlier workouts",
   "rd_need_baseline": "A pace baseline needs a timed workout and three earlier matches.",
-  "rd_limits": "Imported workouts only. Pending duplicates are excluded. Compare up to 10 earlier sessions of the same sport within 10% of the distance. Terrain, weather and effort can differ.",
+  "rd_limits": "Pace comparisons use imports only. Pending duplicates are excluded. Compare up to 10 earlier sessions of the same sport within 10% of the distance. Terrain, weather and effort can differ.",
   "rd_evidence": "See comparison workouts",
   "rd_lap_pace": "Pace by recorded lap · longer bars mean more time per km",
   "rd_split": "Lap {n}",
@@ -1246,8 +1246,8 @@
   "v_model": "Your last 13 weeks",
   "v_typical": "Last 7 days · {time} · typical week {median}",
   "v_load": "Effort load · {now} · typical {median}",
-  "v_confidence": "{rated} of {total} sessions rated with time · {complete} of 12 earlier weeks with complete effort data",
-  "v_method": "Weekly time and minutes × perceived effort for imported sessions. Each median requires at least three active weeks with complete data for that measure. Missing ratings leave gaps. Load alone cannot predict fatigue.",
+  "v_confidence": "{rated} of {total} sessions rated with time · Earlier 12 weeks · {timed} with time, {complete} with time and effort",
+  "v_method": "Weekly effort is journal minutes × session RPE. Imported workouts use timer time. Manual entries use logged time, including pauses for Health Connect. Each median requires at least three active weeks with complete data for that measure. Missing ratings leave gaps. Load alone cannot predict fatigue.",
   "v_terrain": "Median {pace} / km · {n} matches within 5 m of ascent per km",
   "v_climb": "Similar climb",
   "v_change": "Last half minus first half by lap count · {seconds} s/km. Weighted by distance, excluding the middle lap if odd. Negative means faster.",
@@ -1341,5 +1341,10 @@
   "v_cal_multiple": "All-day and multi-day events",
   "v_cal_events": "Show {n} more events on {date}",
   "v_cal_event": "Show one more event on {date}",
-  "v_cal_week": "Week {week}"
+  "v_cal_week": "Week {week}",
+  "training_no_hr": "No usable heart-rate load yet. Check your profile and recorded heart rate, or choose Session RPE for workouts you’ve rated.",
+  "training_no_rpe": "Rate your effort after a workout to see this trend. Unrated workouts stay unknown.",
+  "training_volume_scope": "Includes logged and imported sessions. Gaps mean some data is missing.",
+  "training_baseline_evidence": "{sport} · median time per active week · {median}",
+  "training_goal_method": "Includes imports and manual entries through the review date. Excludes removed entries, pending duplicates and missing measurements."
 }

@@ -398,7 +398,9 @@ impl LibraryStorage {
     fn achievements(&self) -> Result<Vec<Achievement>, StorageError> {
         let mut achievements = self.source_lap_achievements()?;
         for activity in self.list_activities()? {
-            if !matches!(activity.sport.as_str(), "running" | "walking") {
+            if activity.duplicate_status != "clear"
+                || !matches!(activity.sport.as_str(), "running" | "walking")
+            {
                 continue;
             }
             if let Some(data) = self.session_metric_data(&activity.id, None)? {
@@ -425,7 +427,7 @@ impl LibraryStorage {
              JOIN source_sessions s ON s.id = a.selected_source_session_id
              JOIN laps l ON l.source_session_id = s.id
              WHERE a.library_status = 'active'
-               AND s.sport IN ('running', 'walking')
+               AND a.duplicate_status = 'clear' AND s.sport IN ('running', 'walking')
                AND l.distance_m > 0 AND l.avg_speed_mps > 0
                AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
              ORDER BY a.id, l.ordinal",
@@ -952,7 +954,7 @@ impl LibraryStorage {
                     continue;
                 };
                 let (period_value, measured, missing) =
-                    activity_totals(&connection, &sport, measure, start, end)?;
+                    activity_totals(&connection, &sport, measure, start, lookup_date)?;
                 history.push(GoalPeriodProgress {
                     period_start: start.to_string(),
                     period_end: end.to_string(),
@@ -981,9 +983,9 @@ impl LibraryStorage {
             };
             goal_progress.push(GoalProgress {
                 goal,
-                method_version: "calendar-goal/v1".to_owned(),
+                method_version: "calendar-goal/v2".to_owned(),
                 definition: format!(
-                    "Sum of recorded selected-source {source_field} for active {sport} activities in each calendar {} period; removed activities and missing values are excluded.",
+                    "Sum of recorded selected-source {source_field} for active {sport} activities and manual entries through the review date in each calendar {} period. Excludes removed entries, pending duplicates and missing values.",
                     cadence.as_str()
                 ),
                 sport,
@@ -1004,8 +1006,8 @@ impl LibraryStorage {
         let mut shoe_statement = connection.prepare(
             "SELECT s.id, s.name, s.brand, s.model, s.notes,
                     s.reminder_distance_m, s.archived, s.row_revision,
-                    COALESCE(sum(CASE WHEN a.library_status = 'active' AND ar.activity_id IS NULL THEN ss.distance_m ELSE 0 END), 0),
-                    COALESCE(sum(CASE WHEN a.library_status = 'active' AND ar.activity_id IS NULL AND ss.distance_m IS NOT NULL THEN 1 ELSE 0 END), 0)
+                    COALESCE(sum(CASE WHEN a.library_status = 'active' AND a.duplicate_status = 'clear' AND ar.activity_id IS NULL THEN ss.distance_m ELSE 0 END), 0),
+                    COALESCE(sum(CASE WHEN a.library_status = 'active' AND a.duplicate_status = 'clear' AND ar.activity_id IS NULL AND ss.distance_m IS NOT NULL THEN 1 ELSE 0 END), 0)
              FROM shoes s
              LEFT JOIN activity_shoes ash ON ash.shoe_id = s.id
              LEFT JOIN activities a ON a.id = ash.activity_id
@@ -1104,18 +1106,14 @@ fn activity_totals(
     period_end: NaiveDate,
 ) -> Result<(f64, usize, usize), StorageError> {
     let column = match measure {
-        GoalMeasure::Distance => "s.distance_m",
-        GoalMeasure::Duration => "s.timer_seconds",
+        GoalMeasure::Distance => "distance_m",
+        GoalMeasure::Duration => "duration_seconds",
     };
     let sql = format!(
-        "SELECT COALESCE(sum({column}), 0),
-                COALESCE(sum(CASE WHEN {column} IS NOT NULL THEN 1 ELSE 0 END), 0),
-                COALESCE(sum(CASE WHEN {column} IS NULL THEN 1 ELSE 0 END), 0)
-         FROM activities a
-         JOIN source_sessions s ON s.id = a.selected_source_session_id
-         WHERE a.library_status = 'active' AND s.sport = ?1
-           AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
-           AND s.local_date BETWEEN ?2 AND ?3"
+        "WITH journal AS ({})
+         SELECT COALESCE(sum({column}), 0), count({column}), count(*) - count({column})
+         FROM journal WHERE sport = ?1 AND local_date BETWEEN ?2 AND ?3",
+        crate::storage::activities::TRAINING_SESSIONS
     );
     let (value, measured, missing): (f64, i64, i64) = connection.query_row(
         &sql,

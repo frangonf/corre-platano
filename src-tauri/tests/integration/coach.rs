@@ -200,6 +200,60 @@ async fn query_activities_returns_stable_evidence_and_respects_the_page_bound() 
 }
 
 #[tokio::test]
+async fn training_summary_exposes_only_in_range_baselines_with_coverage() {
+    let f = fixture(false);
+    for week in 0..4 {
+        f.storage
+            .create_manual_activity(
+                &corre_platano_lib::planner::NewManualActivity {
+                    local_date: relative_date(&f.storage, -7 * week),
+                    local_time: None,
+                    sport: "walking".into(),
+                    duration_seconds: 1200.,
+                    distance_m: None,
+                    session_rpe: (week != 0).then_some(4),
+                    note: Some("private journal".into()),
+                    shoe_id: None,
+                    plan_id: None,
+                    expected_plan_revision: None,
+                },
+                f.storage.calendar_revision().unwrap(),
+                &format!("baseline-week-{week}"),
+            )
+            .unwrap();
+    }
+    let runtime = runtime_current(&f, ConsentSnapshot::initial());
+    for (days, method) in [
+        (7, "session-rpe"),
+        (91, "session-rpe"),
+        (91, "hr-reserve-trimp"),
+    ] {
+        let output = runtime.execute(CoachToolName::GetTrainingSummary, serde_json::json!({
+            "startDate": relative_date(&f.storage, 1-days), "endDate": relative_date(&f.storage, 0), "loadMethod":method
+        })).await.unwrap();
+        assert!(!output_text(&output).contains("private journal"));
+        let data = &output.as_json().unwrap()["data"];
+        let baseline = data["baselines"].as_array().unwrap();
+        if days < 91 {
+            assert!(baseline.is_empty());
+            continue;
+        }
+        assert_eq!(baseline.len(), 1);
+        let b = &baseline[0];
+        assert_eq!(b["sport"], "walking");
+        assert_eq!(b["medianWeeklySeconds"], 1200.);
+        assert_eq!(b["priorActiveWeeksWithTime"], 3);
+        assert_eq!(b["lastSevenRatedWithTime"], 0);
+        if method == "session-rpe" {
+            assert_eq!(b["effort"]["medianWeekly"], 80.);
+            assert!(b["effort"]["lastSeven"].is_null());
+        } else {
+            assert!(b.get("effort").is_none());
+        }
+    }
+}
+
+#[tokio::test]
 async fn activity_tools_require_activity_and_metric_consent() {
     let fixture = fixture_with_consent(true, Some(&[ConsentCategory::Notes]));
     let notes_only = fixture.storage.coach_config().unwrap().consent;

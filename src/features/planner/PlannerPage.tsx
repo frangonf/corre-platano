@@ -1,3 +1,7 @@
+import {
+  reportedEffort,
+  SessionEffort,
+} from "@/features/activities/SessionEffort";
 import { monthLanguage } from "./month-language";
 import { reschedule } from "./reschedule";
 import { GuidedWorkout } from "./GuidedWorkout";
@@ -1373,7 +1377,7 @@ function JournalAndTemplates({
               sport: formString(data, "sport"),
               durationSeconds: Number(data.get("minutes")) * 60,
               ...(distanceKm > 0 ? { distanceM: distanceKm * 1_000 } : {}),
-              sessionRpe: Number(data.get("rpe")),
+              ...reportedEffort(data),
               note: formString(data, "note"),
               ...(shoeId ? { shoeId } : {}),
               ...(plan
@@ -1425,13 +1429,7 @@ function JournalAndTemplates({
               className="min-h-11 rounded-xl bg-stone-950 px-3"
             />
           </label>
-          <NumberField
-            name="rpe"
-            label={m.planner_manual_rpe_label()}
-            value="3"
-            min="0"
-            max="10"
-          />
+          <SessionEffort label={m.planner_manual_rpe_label()} />
           <label className="grid gap-1 text-xs text-stone-300">
             {m.planner_manual_note_label()}
             <textarea
