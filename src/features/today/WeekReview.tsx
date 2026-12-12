@@ -95,7 +95,7 @@ export function ReviewCard({ data }: { data: Review }) {
         <Link
           className="border-divider block min-h-11 border-t pt-2"
           to="/plan"
-          search={{ planId: p.id }}
+          search={{ planId: p.id, day: p.date }}
           key={p.id}
         >
           <strong className="text-brand">
@@ -123,7 +123,11 @@ export function ReviewCard({ data }: { data: Review }) {
         </Link>
       ))}
       {data.unlinked > 0 && (
-        <Link className="action-row text-brand" to="/plan">
+        <Link
+          className="action-row text-brand"
+          to="/plan"
+          search={{ day: data.end }}
+        >
           {m.rd_unlinked({ count: data.unlinked })}
         </Link>
       )}

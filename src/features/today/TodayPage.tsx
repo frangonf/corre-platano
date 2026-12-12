@@ -199,7 +199,7 @@ export function TodayPage({
       {next ? (
         <Link
           to="/plan"
-          search={{ planId: next.id }}
+          search={{ planId: next.id, day: next.localDate }}
           className="session-hero bg-brand @container relative isolate mt-3 overflow-hidden rounded-3xl p-5 text-stone-950 sm:p-7"
         >
           <div className="relative z-10 max-w-[72%] @max-[15rem]:max-w-full">

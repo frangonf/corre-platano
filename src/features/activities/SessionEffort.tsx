@@ -23,8 +23,3 @@ export function SessionEffort({
     </label>
   );
 }
-
-export function reportedEffort(data: FormData) {
-  const value = data.get("rpe");
-  return value == null || value === "" ? {} : { sessionRpe: Number(value) };
-}
