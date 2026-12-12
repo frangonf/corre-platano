@@ -925,7 +925,41 @@ impl ToolRuntime {
             ));
         }
         evidence.extend(progress_evidence);
-        for plan in plans.iter().take(24) {
+        // Use only visible plans. Inherited lineage on an owner copy is a privacy
+        // dependency, not a decision to apply a Coach change to that copy.
+        let mut decisions = connection
+            .prepare(
+                "SELECT count(*) FROM coach_plan_lineage l
+             JOIN coach_proposals p ON p.id = l.proposal_id
+             WHERE l.plan_id = ?1 AND l.inherited = 0 AND p.status = 'accepted'",
+            )
+            .map_err(|e| internal_failure(e.into()))?;
+        let mut follow_through = Vec::new();
+        let mut reviewed = Vec::new();
+        for plan in plans.iter().rev().filter(|p| p.local_date <= today) {
+            let count: i64 = decisions
+                .query_row([&plan.id], |row| row.get(0))
+                .map_err(|e| internal_failure(e.into()))?;
+            if count == 0 {
+                continue;
+            }
+            let mut item = json!({
+                "planId": plan.id, "date": plan.local_date, "sport": plan.sport,
+                "acceptedChanges": count, "currentStatus": plan.status,
+            });
+            if self.consent.is_enabled(ConsentCategory::ActivityFacts) {
+                item["linkedWorkouts"] = json!(plan.actuals.len());
+            }
+            follow_through.push(item);
+            reviewed.push(plan);
+            if reviewed.len() == 12 {
+                break;
+            }
+        }
+        let other_plans = plans
+            .iter()
+            .filter(|plan| !reviewed.iter().any(|r| r.id == plan.id));
+        for plan in reviewed.iter().copied().chain(other_plans).take(24) {
             evidence.push(
                 self.evidence(
                     EvidenceKind::Plan,
@@ -944,6 +978,7 @@ impl ToolRuntime {
             "endDate": end.to_string(),
             "calendarRevision": calendar.calendar_revision,
             "goals": dashboard.goal_progress,
+            "followThrough": follow_through,
             "plans": plans,
             "planningContext": planning_context,
         });
@@ -1307,7 +1342,7 @@ fn tool_description(tool: CoachToolName) -> String {
             "Read a bounded metric series: dailyLoad for a bounded daily range, or pace/heartRate/cadence/elevation/altitude for one activity.".to_owned()
         }
         CoachToolName::GetGoalsAndSchedule => format!(
-            "Read goals, progress, structured plans, actual links, and owner planning context for at most {MAX_SCHEDULE_DAYS} days. The response carries calendarRevision and each plan's rowRevision, both required by propose_plan_changes."
+            "Read goals, progress, structured plans, actual links, and owner planning context for at most {MAX_SCHEDULE_DAYS} days. followThrough covers up to 12 most recent visible plans through today with directly accepted Coach changes in range, their current status and permitted linked workout counts. The response carries calendarRevision and each plan's rowRevision, both required by propose_plan_changes."
         ),
         CoachToolName::SearchNotes => {
             "Search the owner's approved notes with bounded text matching when note consent is enabled."
