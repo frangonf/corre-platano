@@ -95,9 +95,19 @@ export function ActivityDetailScreen() {
 
   return (
     <section className="workspace-page">
-      <WorkspaceBackLink to="/activities">
-        {m.activities_back_link()}
-      </WorkspaceBackLink>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <WorkspaceBackLink to="/activities">
+          {m.activities_back_link()}
+        </WorkspaceBackLink>
+        <button
+          className="min-h-11 text-sm font-bold text-yellow-300"
+          onClick={() =>
+            void navigate({ to: "/coach", search: { activity: activityId } })
+          }
+        >
+          {m.ux_ask_activity()}
+        </button>
+      </div>
       <div className="mt-6">
         <ActivityDetailPage
           api={library}

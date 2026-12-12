@@ -41,7 +41,12 @@ import {
   coachKeys,
 } from "./queries";
 
+type CoachContext =
+  | { kind: "activity"; localDate: string; startTimeUtc: number }
+  | { kind: "week" | "progress"; localDate?: string | undefined };
+
 export type CoachPageProps = {
+  context?: CoachContext | undefined;
   api?: CoachApi | undefined;
   runController?: CoachRunController | undefined;
   conversationId?: string | undefined;
@@ -134,6 +139,7 @@ function messageTime(timestampSeconds: number): string {
 
 export function CoachPage({
   api = tauriCoach,
+  context,
   runController,
   conversationId,
   onSelectConversation,
@@ -146,6 +152,8 @@ export function CoachPage({
   const runs = runController ?? localRunController;
   const run = useSyncExternalStore(runs.subscribe, runs.getSnapshot);
   const [draft, setDraft] = useState("");
+  const opening = useRef(false);
+  const [openingConversation, setOpeningConversation] = useState(false);
   const [actionError, setActionError] = useState<unknown>();
   const [showConsent, setShowConsent] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -178,7 +186,7 @@ export function CoachPage({
     onSuccess: () => {
       setActionError(undefined);
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["planner"] });
+      void queryClient.invalidateQueries({ queryKey: ["planner-calendar"] });
     },
     onError: (error: unknown) => setActionError(error),
   });
@@ -199,7 +207,7 @@ export function CoachPage({
     onSuccess: () => {
       setActionError(undefined);
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["planner"] });
+      void queryClient.invalidateQueries({ queryKey: ["planner-calendar"] });
     },
     onError: (error: unknown) => setActionError(error),
   });
@@ -221,12 +229,20 @@ export function CoachPage({
 
   async function sendMessage() {
     const prompt = draft.trim();
-    if (!prompt || run?.status === "streaming") return;
+    if (
+      !prompt ||
+      run?.status === "streaming" ||
+      !configQuery.data?.keyConfigured ||
+      opening.current
+    )
+      return;
     let conversationId = selectedId;
     if (!conversationId) {
       // First message in the fresh-conversation screen: persist the
       // conversation only when the owner actually sends something.
       try {
+        opening.current = true;
+        setOpeningConversation(true);
         const conversation = await api.createConversation();
         void queryClient.invalidateQueries({
           queryKey: coachKeys.conversations,
@@ -236,6 +252,9 @@ export function CoachPage({
       } catch (error) {
         setActionError(error);
         return;
+      } finally {
+        opening.current = false;
+        setOpeningConversation(false);
       }
     }
     startRequest(conversationId, prompt);
@@ -280,6 +299,24 @@ export function CoachPage({
   const detail = detailQuery.data;
   const activeConversation = detail?.conversation;
   const enabledCategories = configQuery.data?.enabledCategories ?? [];
+  const allowed =
+    context?.kind === "activity"
+      ? enabledCategories.includes("activityFacts")
+      : enabledCategories.includes("goalsAndSchedule");
+  const question =
+    !context || !allowed
+      ? undefined
+      : context.kind === "activity"
+        ? m.ux_activity_prompt({
+            date: context.localDate,
+            time: new Date(context.startTimeUtc * 1000)
+              .toISOString()
+              .slice(0, 19)
+              .replace("T", " "),
+          })
+        : context.kind === "week" && context.localDate
+          ? m.ux_plan_prompt({ date: context.localDate })
+          : m.ux_goal_prompt();
   const messages: CoachMessage[] = useMemo(
     () => detail?.messages ?? [],
     [detail],
@@ -638,7 +675,54 @@ export function CoachPage({
                   </div>
                 ))}
                 {messages.length === 0 && !visibleRun ? (
-                  <SuggestedPrompts onSelect={setDraft} />
+                  context && !selectedId ? (
+                    <div className="panel space-y-3">
+                      <h2 className="text-lg font-bold">{m.ux_preview()}</h2>
+                      {question ? (
+                        <>
+                          <p>{question}</p>
+                          <p className="text-sm text-stone-300">
+                            {m.ux_preview_hint()}
+                          </p>
+                          <Button
+                            disabled={
+                              Boolean(draft.trim()) ||
+                              !configQuery.data?.keyConfigured
+                            }
+                            onClick={() => {
+                              setDraft(question);
+                              composerRef.current?.focus();
+                            }}
+                          >
+                            {m.ux_use_question()}
+                          </Button>
+                        </>
+                      ) : configQuery.isPending ? (
+                        <p>{m.common_loading()}</p>
+                      ) : (
+                        <Link
+                          to="/settings"
+                          className="action-row text-yellow-300"
+                        >
+                          {context.kind === "activity"
+                            ? m.ux_enable_facts()
+                            : m.ux_enable_goals()}
+                        </Link>
+                      )}
+                      <details>
+                        <summary>{m.coach_sharing_toggle()}</summary>
+                        <ul className="space-y-2 text-sm text-stone-300">
+                          <li>{m.coach_sharing_current_message()}</li>
+                          {enabledCategories.map((c) => (
+                            <li key={c}>{CONSENT_CATEGORY_LABELS[c].label}</li>
+                          ))}
+                          <li>{m.coach_sharing_route_note()}</li>
+                        </ul>
+                      </details>
+                    </div>
+                  ) : (
+                    <SuggestedPrompts onSelect={setDraft} />
+                  )
                 ) : null}
                 {visibleRun && !userRunIsPersisted ? (
                   <article
@@ -765,7 +849,9 @@ export function CoachPage({
                     disabled={
                       run?.status === "streaming"
                         ? false
-                        : !configQuery.data?.keyConfigured || !draft.trim()
+                        : openingConversation ||
+                          !configQuery.data?.keyConfigured ||
+                          !draft.trim()
                     }
                     onClick={() => {
                       if (run?.status === "streaming") {
@@ -805,7 +891,7 @@ export function CoachPage({
                   </span>
                   <button
                     type="button"
-                    className="ml-auto underline"
+                    className="ml-auto min-h-11 underline"
                     onClick={() => setShowConsent((current) => !current)}
                   >
                     {m.coach_sharing_toggle()}
@@ -862,7 +948,7 @@ function SuggestedPrompts({
           <button
             key={prompt}
             type="button"
-            className="rounded-full border border-white/15 px-3 py-2 text-left text-xs text-stone-300 hover:bg-white/5"
+            className="min-h-11 rounded-2xl border border-white/15 px-3 py-2 text-left text-sm text-stone-300 hover:bg-white/5"
             onClick={() => onSelect(prompt)}
           >
             {prompt}

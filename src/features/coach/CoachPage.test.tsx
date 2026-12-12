@@ -143,6 +143,7 @@ function renderPage(
   runController?: CoachRunController,
   conversationId: string | undefined = conversation.id,
   onSelectConversation?: (id: string | undefined) => void,
+  context?: import("./CoachPage").CoachPageProps["context"],
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -153,6 +154,7 @@ function renderPage(
   render(
     <QueryClientProvider client={queryClient}>
       <CoachPage
+        context={context}
         api={api}
         conversationId={conversationId}
         createRequestId={createRequestId}
@@ -164,6 +166,38 @@ function renderPage(
 }
 
 describe("coach page", () => {
+  it("previews an activity question without sending or creating history", async () => {
+    const api = fakeApi();
+    renderPage(api, undefined, undefined, "", undefined, {
+      kind: "activity",
+      localDate: "2026-09-16",
+      startTimeUtc: 0,
+    });
+    fireEvent.click(await screen.findByText(m.ux_use_question()));
+    expect(screen.getByLabelText(m.coach_prompt_label())).toHaveValue(
+      m.ux_activity_prompt({ date: "2026-09-16", time: "1970-01-01 00:00:00" }),
+    );
+    expect(api.start).not.toHaveBeenCalled();
+    expect(api.createConversation).not.toHaveBeenCalled();
+  });
+  it("keeps workout facts out of the draft without consent", async () => {
+    const api = fakeApi({
+      config: vi.fn().mockResolvedValue({
+        provider: "opencode-go",
+        keyConfigured: true,
+        enabledCategories: [],
+        consentRevision: 1,
+      }),
+    });
+    renderPage(api, undefined, undefined, "", undefined, {
+      kind: "activity",
+      localDate: "2026-09-16",
+      startTimeUtc: 0,
+    });
+    expect(await screen.findByText(m.ux_enable_facts())).toBeVisible();
+    expect(screen.queryByText(m.ux_use_question())).toBeNull();
+    expect(screen.getByLabelText(m.coach_prompt_label())).toHaveValue("");
+  });
   it("keeps conversation management in a hamburger drawer", async () => {
     renderPage(fakeApi());
     await screen.findByText("How was my week?");
