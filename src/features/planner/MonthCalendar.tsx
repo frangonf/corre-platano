@@ -10,7 +10,12 @@ import {
 import { Temporal } from "temporal-polyfill";
 
 import { formatSport } from "@/features/activities/format";
-import { localDateOffset } from "@/lib/date";
+import {
+  localDateOffset,
+  calendarMonth,
+  weekday,
+  fullCalendarDate,
+} from "@/lib/date";
 import { formattingLocale } from "@/lib/locale";
 import type { CalendarActualActivity, Plan } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
@@ -138,7 +143,10 @@ export function MonthCalendar({
   const monthItems = days
     .filter((d) => d.month === anchor.month)
     .flatMap((d) => entries.get(d.toString()) ?? []);
-  const locale = formattingLocale();
+  const monthHeading = m.date_month_year({
+    month: calendarMonth(anchor.month),
+    year: String(anchor.year),
+  });
   const today = localDateOffset(0);
   const [jump, setJump] = useState(false);
   const selected = useRef<HTMLButtonElement>(null);
@@ -197,15 +205,11 @@ export function MonthCalendar({
           type="button"
           className="flex min-h-11 items-center gap-2 rounded-xl px-1 text-center text-sm font-bold hover:bg-white/5 min-[360px]:text-base sm:text-lg"
           aria-expanded={jump}
-          aria-label={
-            m.v_cal_pick() +
-            " · " +
-            anchor.toLocaleString(locale, { month: "long", year: "numeric" })
-          }
+          aria-label={m.v_cal_pick() + " · " + monthHeading}
           onClick={() => setJump(!jump)}
         >
           <span aria-live="polite" className="first-letter:uppercase">
-            {anchor.toLocaleString(locale, { month: "long", year: "numeric" })}
+            {monthHeading}
           </span>
           <CalendarDays
             aria-hidden="true"
@@ -246,9 +250,7 @@ export function MonthCalendar({
         className="mb-1 grid grid-cols-7 text-center text-[0.67rem] font-semibold text-stone-400 uppercase"
       >
         {days.slice(0, 7).map((d) => (
-          <span key={d.dayOfWeek}>
-            {d.toLocaleString(locale, { weekday: "short" }).replace(/\.$/, "")}
-          </span>
+          <span key={d.dayOfWeek}>{weekday(d).replace(/\.$/, "")}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
@@ -257,7 +259,7 @@ export function MonthCalendar({
           const isSelected = key === selectedDate;
           const items = entries.get(key) ?? [];
           const label = [
-            date.toLocaleString(locale, { dateStyle: "full" }),
+            fullCalendarDate(date),
             ...items.map((item) =>
               [item.title, item.detail].filter(Boolean).join(" · "),
             ),

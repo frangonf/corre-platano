@@ -28,3 +28,22 @@ Stryker runs the focused planner tests against workout timing, rescheduling and 
 The Rust check targets the inclusive date, positive duration, active week and median eligibility boundaries. It builds a disposable copy under `.cache/mutants` using Git's file selection, so ignored Android output stays out. New files must pass the repository allowlist. Check `src-tauri/mutants.out/missed.txt` and the per-case logs. Allow time for a cold Rust build.
 
 For each survivor, look for a valid input where the result differs. Assert that result in the smallest relevant test. Record equivalent mutations separately. Timeouts and build failures need investigation before drawing conclusions about test quality. The mutation runs stay outside ordinary pull request checks.
+
+## Browser checks
+
+On Linux with the Chromium system libraries installed, run the following after installing the locked project dependencies.
+
+```sh
+mise exec -- pnpm exec playwright install --only-shell chromium
+mise run test:browser
+```
+
+GitHub runs this check alongside the project checks. The browser opens the production build on loopback with a fixed date, a test-only Inter font and synthetic Tauri responses. Unexpected commands, external requests, JavaScript errors and horizontal page overflow fail the tests. The calendar also checks touch height and keyboard focus across New Year.
+
+For an intentional design change, review the actual and difference images in `reports/browser`. After rebuilding, update the affected references only. For example, to accept a reviewed change to the Galician month, run the following and inspect the resulting PNG before committing it.
+
+```sh
+mise exec -- pnpm exec playwright test --grep "calendar in gl" --update-snapshots=changed
+```
+
+Keep fixtures synthetic. Actual Android rendering, native document pickers, device accessibility and signed upgrades still require installed-app checks.

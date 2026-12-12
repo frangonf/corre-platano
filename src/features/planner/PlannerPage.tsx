@@ -14,7 +14,7 @@ import { GuidedWorkout } from "./GuidedWorkout";
 import type { Scenario } from "./training-block";
 import { TrainingBlock } from "./TrainingBlock";
 import { Button } from "@/components/ui/button";
-import { formatDecimal, formattingLocale } from "@/lib/locale";
+import { formatDecimal } from "@/lib/locale";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   useEffect,
@@ -28,6 +28,7 @@ import { Temporal } from "temporal-polyfill";
 import type { ActivityListItem } from "@/lib/activity-library";
 import {
   formatLocalDate,
+  weekday,
   formatLocalDateWithYear,
   localDateOffset,
 } from "@/lib/date";
@@ -150,16 +151,9 @@ function WeekList({
           ←
         </button>
         <p className="min-w-0 flex-1 text-center text-sm font-semibold">
-          {monday.toLocaleString(formattingLocale(), {
-            day: "numeric",
-            month: "short",
-          })}
+          {formatLocalDate(monday.toString())}
           {" – "}
-          {sunday.toLocaleString(formattingLocale(), {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}
+          {formatLocalDateWithYear(sunday.toString())}
         </p>
         <button
           type="button"
@@ -199,9 +193,7 @@ function WeekList({
                 <span
                   className={`block text-xs font-semibold uppercase ${isSelected ? "text-stone-700" : "text-stone-400"}`}
                 >
-                  {date.toLocaleString(formattingLocale(), {
-                    weekday: "short",
-                  })}
+                  {weekday(date)}
                 </span>
                 <span className="mt-1 block text-xl font-semibold">
                   {date.day}
@@ -338,9 +330,9 @@ function CalendarSurface({
                 aria-live="polite"
               >
                 {m.planner_agenda_heading({
-                  weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
-                    formattingLocale(),
-                    { weekday: "long" },
+                  weekday: weekday(
+                    Temporal.PlainDate.from(selectedDate),
+                    "long",
                   ),
                   date: formatLocalDateWithYear(selectedDate),
                 })}

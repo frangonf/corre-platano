@@ -3,8 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { Link } from "@tanstack/react-router";
 import { formatDistance, formatSport } from "@/features/activities/format";
-import { formatLocalDateWithYear } from "@/lib/date";
-import { formattingLocale } from "@/lib/locale";
+import { calendarMonth, formatLocalDateWithYear } from "@/lib/date";
 import { m } from "@/paraglide/messages.js";
 import { Button } from "@/components/ui/button";
 type YearReport = {
@@ -16,7 +15,7 @@ type YearReport = {
   milestone: number | null;
   highlights: [string, string, number][];
 };
-function MonthStory({ report, year }: { report: YearReport; year: number }) {
+function MonthStory({ report }: { report: YearReport }) {
   const months = report.months.flatMap((count, i) =>
     count ? [{ count, i }] : [],
   );
@@ -24,9 +23,7 @@ function MonthStory({ report, year }: { report: YearReport; year: number }) {
   const selected = months[Math.min(index, months.length - 1)];
   if (!selected) return null;
   const { count, i } = selected;
-  const month = new Date(year, i, 1).toLocaleString(formattingLocale(), {
-    month: "long",
-  });
+  const month = calendarMonth(i + 1);
   const records = report.highlights.filter(
     ([, date]) => Number(date.slice(5, 7)) === i + 1,
   );
@@ -179,15 +176,13 @@ export function TrainingYear() {
           )}
           <ol className="my-5 flex items-end gap-0.5 text-center text-xs">
             {r.months.map((n, i) => {
-              const month = new Date(year, i, 1);
+              const month = calendarMonth(i + 1);
               return (
                 <li
                   key={i}
                   className="min-w-0 flex-1"
                   aria-label={m.rd_month_count({
-                    month: month.toLocaleString(formattingLocale(), {
-                      month: "long",
-                    }),
+                    month,
                     count: n,
                   })}
                 >
@@ -196,14 +191,12 @@ export function TrainingYear() {
                     className="my-1 rounded-t bg-yellow-300"
                     style={{ height: (96 * n) / Math.max(...r.months, 1) }}
                   />
-                  {month.toLocaleString(formattingLocale(), {
-                    month: "narrow",
-                  })}
+                  {month.charAt(0).toUpperCase()}
                 </li>
               );
             })}
           </ol>
-          <MonthStory key={sport + year} report={r} year={year} />
+          <MonthStory key={sport + year} report={r} />
           {r.highlights.length > 0 && (
             <>
               <h3 className="font-bold">{m.rd_longest()}</h3>

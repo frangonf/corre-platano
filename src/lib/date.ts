@@ -1,4 +1,4 @@
-import { formattingLocale } from "@/lib/locale";
+import { m } from "@/paraglide/messages.js";
 import { Temporal } from "temporal-polyfill";
 
 export function localDateOffset(days: number): string {
@@ -10,30 +10,48 @@ export function localDateOffset(days: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** Formats an ISO calendar date such as 2026-01-05 as "5 Jan". */
-export function formatLocalDate(isoDate: string): string {
-  return formatPlainDate(isoDate, { day: "numeric", month: "short" });
+// Some Chromium builds omit Galician ICU data and silently substitute English.
+// Keep the same names in visible labels, date headings and accessible names.
+export function calendarMonth(month: number) {
+  return m.date_month_long({ index: "n" + month });
 }
 
-/** Formats an ISO calendar date such as 2026-01-05 as "5 Jan 2026". */
-export function formatLocalDateWithYear(isoDate: string): string {
-  return formatPlainDate(isoDate, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
+export function weekday(
+  date: Temporal.PlainDate,
+  width: "short" | "long" = "short",
+) {
+  const index = "n" + date.dayOfWeek;
+  return width === "short"
+    ? m.date_weekday_short({ index })
+    : m.date_weekday_long({ index });
+}
+
+export function fullCalendarDate(date: Temporal.PlainDate) {
+  return m.date_full({
+    weekday: weekday(date, "long"),
+    day: date.day,
+    month: calendarMonth(date.month),
+    year: String(date.year),
   });
 }
 
-function formatPlainDate(
-  isoDate: string,
-  options: Intl.DateTimeFormatOptions,
-): string {
+export function formatLocalDate(isoDate: string): string {
+  return formatPlainDate(isoDate, false);
+}
+
+export function formatLocalDateWithYear(isoDate: string): string {
+  return formatPlainDate(isoDate, true);
+}
+
+function formatPlainDate(isoDate: string, withYear: boolean): string {
+  let date: Temporal.PlainDate;
   try {
-    return Temporal.PlainDate.from(isoDate).toLocaleString(
-      formattingLocale(),
-      options,
-    );
+    date = Temporal.PlainDate.from(isoDate);
   } catch {
     return isoDate;
   }
+  const month = m.date_month_short({ index: "n" + date.month });
+  return withYear
+    ? m.date_short_year({ day: date.day, month, year: String(date.year) })
+    : m.date_day_month({ day: date.day, month });
 }

@@ -1,0 +1,249 @@
+// Fixed Wednesday in a six-row month. All records and proposal text are synthetic.
+export function responses(empty: boolean) {
+  const activity = {
+    id: "run",
+    rowRevision: 1,
+    localDate: "2026-03-17",
+    sport: "running",
+    startTimeUtc: Date.parse("2026-03-17T09:00:00Z") / 1000,
+    timerSeconds: 2400,
+    elapsedSeconds: 2400,
+    distanceM: 6000,
+    lapCount: 0,
+    duplicateStatus: "clear",
+  };
+  const plans = empty
+    ? []
+    : ["Easy run", "River walk", "Long run"].map((title, i) => ({
+        id: "plan-" + i,
+        title,
+        sport: i === 1 ? "walking" : "running",
+        status: "planned",
+        localDate: i === 2 ? "2026-03-22" : "2026-03-18",
+        localTime: i === 1 ? "18:30" : "10:00",
+        rowRevision: 1,
+        blocks: [
+          {
+            id: "b",
+            steps: [
+              {
+                id: "s",
+                role: "work",
+                targetKind: "duration",
+                targetValue: 1800,
+              },
+            ],
+          },
+        ],
+        actuals: [],
+        targetDurationSeconds: 1800,
+        missingDistanceCount: 0,
+        missingDurationCount: 0,
+        comparisonMethodVersion: "1",
+        comparisonDefinition: "",
+      }));
+  const conversation = {
+    id: "week",
+    title: "This week",
+    createdAtUtc: activity.startTimeUtc,
+    updatedAtUtc: activity.startTimeUtc,
+    lastMessageAtUtc: activity.startTimeUtc,
+    messageCount: 1,
+  };
+  const points = Array.from({ length: 41 }, (_, i) => ({
+    elapsedSeconds: 60 * i,
+    paceSecondsPerKm: 400 + 25 * Math.sin(i / 2),
+    heartRateBpm: 125 + i,
+    elevationM: null,
+    cadence: null,
+  }));
+  return {
+    "plugin:event|listen": 1,
+    "plugin:event|unlisten": true,
+    take_opened_fit_urls: [],
+    list_activities: empty ? [] : [activity],
+    list_duplicate_candidates: [],
+    planner_calendar: {
+      calendarRevision: 1,
+      plans,
+      templates: [],
+      manualActivities: [],
+      actualActivities: empty
+        ? []
+        : [
+            {
+              activityId: activity.id,
+              origin: "fit",
+              localDate: activity.localDate,
+              durationSeconds: 2400,
+              distanceM: 6000,
+              sport: "running",
+            },
+          ],
+    },
+    planning_context: { availability: [], keyDates: [], rowRevision: 1 },
+    tracking_dashboard: {
+      goalProgress: [],
+      shoes: [],
+      removedActivities: [],
+      savedComparisons: [],
+      routeGroups: [],
+      achievements: [],
+      activityShoeIds: {},
+    },
+    recent_activity_summary: {
+      startDate: "2026-03-12",
+      endDate: "2026-03-18",
+      activityCount: empty ? 0 : 1,
+      sports: empty
+        ? []
+        : [
+            {
+              sport: "running",
+              activityCount: 1,
+              distanceM: 6000,
+              durationSeconds: 2400,
+              missingDistanceCount: 0,
+              missingDurationCount: 0,
+            },
+          ],
+    },
+    daily_series: {
+      method: "hr-reserve-trimp",
+      methodVersion: "1",
+      seededFromZero: false,
+      rows: [],
+    },
+    training_review: {
+      start: "2026-03-16",
+      end: "2026-03-18",
+      activeDays: [false, !empty, false],
+      plans: [],
+      unlinked: empty ? 0 : 1,
+      sports: empty
+        ? []
+        : [
+            {
+              sport: "running",
+              metres: 6000,
+              seconds: 2400,
+              previousMetres: 0,
+              previousSessions: 0,
+              sessions: 1,
+            },
+          ],
+    },
+    activity_detail: {
+      activity,
+      source: {
+        sourceSessionId: "recording",
+        sha256: "synthetic",
+        bytes: 30000,
+        sourceName: "run.fit",
+        parserVersion: "1",
+        localDateSource: { kind: "fitOffset", offsetMinutes: 60 },
+      },
+      availableSources: [],
+      laps: [],
+      sampleCount: 41,
+      nonNullHeartRateCount: 41,
+      nonNullSpeedCount: 41,
+      nonNullAltitudeCount: 0,
+      nonNullCadenceCount: 0,
+      nonNullStepLengthCount: 0,
+      validPositionCount: 0,
+    },
+    activity_metrics: null,
+    activity_route: null,
+    activity_terrain_profile: null,
+    map_pack_status: { pack: null, terrainPack: null },
+    activity_chart_data: {
+      activityId: activity.id,
+      sourceSessionId: "recording",
+      durationSeconds: 2400,
+      points,
+      gaps: [],
+      laps: [],
+      histograms: [],
+      summaries: [
+        {
+          channel: "pace",
+          minimum: 375,
+          maximum: 425,
+          mean: 400,
+          sourceSampleCount: 41,
+        },
+        {
+          channel: "heart_rate",
+          minimum: 125,
+          maximum: 165,
+          mean: 145,
+          sourceSampleCount: 41,
+        },
+      ],
+      sourceSampleCount: 41,
+      displaySampleCount: 41,
+      downsampled: false,
+      maxPoints: 2400,
+      paceBasis: "recorded_speed",
+      cadenceOrigin: null,
+      cadenceUnit: null,
+      provenance: { method: "activity-chart", methodVersion: "1", inputs: [] },
+    },
+    coach_config: {
+      provider: "opencode-go",
+      consentRevision: 1,
+      enabledCategories: ["activityFacts", "goalsAndSchedule"],
+      keyConfigured: true,
+    },
+    coach_key_status: { configured: true },
+    list_coach_conversations: [conversation],
+    coach_conversation_detail: {
+      conversation,
+      messages: [
+        {
+          id: "response",
+          conversationId: "week",
+          runId: "reply",
+          ordinal: 1,
+          role: "assistant",
+          status: "complete",
+          content: "Here is one change to review.",
+          consentRevision: 1,
+          categories: [],
+          datasetRevision: 1,
+          calendarRevision: 1,
+          createdAtUtc: activity.startTimeUtc,
+        },
+      ],
+      proposals: [
+        {
+          id: "proposal",
+          conversationId: "week",
+          runId: "reply",
+          status: "pending",
+          rationale: "Keep Friday free.",
+          baseCalendarRevision: 1,
+          categories: ["goalsAndSchedule"],
+          datasetRevision: 1,
+          createdAtUtc: activity.startTimeUtc,
+          changes: [
+            {
+              id: "change",
+              operation: "create",
+              planId: null,
+              expectedRowRevision: null,
+              beforeJson: null,
+              afterJson: JSON.stringify({
+                localDate: "2026-03-21",
+                sport: "walking",
+                title: "Weekend walk",
+              }),
+              reason: "Saturday fits your schedule.",
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
