@@ -11,7 +11,10 @@ export default defineConfig({
   use: {
     baseURL,
     browserName: "chromium",
-    launchOptions: { args: ["--font-render-hinting=none"] },
+    // Keep text grayscale on hosts configured for LCD subpixel rendering.
+    launchOptions: {
+      args: ["--font-render-hinting=none", "--disable-lcd-text"],
+    },
     timezoneId: "Europe/Madrid",
     locale: "en-GB",
     reducedMotion: "reduce",
