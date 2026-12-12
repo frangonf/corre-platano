@@ -20,6 +20,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 
 import {
   createPortableSnapshot,
+  exportLibrary,
   listActivities,
   restorePortableSnapshot,
   selectAndStartFitImport,
@@ -111,6 +112,17 @@ describe("typed Tauri library boundary", () => {
     );
   });
 
+  it("only exports after a destination is chosen", async () => {
+    tauri.saveDialog
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce("content://provider/export.zip");
+    expect(await exportLibrary()).toBe(false);
+    expect(tauri.invoke).not.toHaveBeenCalled();
+    expect(await exportLibrary()).toBe(true);
+    expect(tauri.invoke).toHaveBeenCalledWith("export_library", {
+      destination: "content://provider/export.zip",
+    });
+  });
   it("chooses portable snapshot destinations through the native document picker", async () => {
     tauri.saveDialog.mockResolvedValueOnce(
       "content://provider/library.correplatano-backup",

@@ -425,6 +425,11 @@ describe("application shell", () => {
         name: m.settings_workspace_backup_button(),
       }),
     ).toBeEnabled();
+    expect(
+      screen.getByRole("button", {
+        name: m.settings_workspace_export_button(),
+      }),
+    ).toBeEnabled();
     const restoreWarning = screen.getByText(m.settings_workspace_description());
     expect(restoreWarning).toBeVisible();
     expect(restoreWarning).toHaveTextContent(/replaces your current library/i);
