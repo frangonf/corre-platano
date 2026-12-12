@@ -18,7 +18,7 @@
     @apply flex min-w-0 flex-1 flex-col pt-5 pb-4 sm:pt-8;
   }
   .page-title {
-    @apply text-3xl font-extrabold tracking-tight text-balance sm:text-4xl;
+    @apply text-[min(1.875rem,16vw)] font-extrabold tracking-tight text-balance sm:text-4xl;
   }
   .panel {
     @apply border-divider bg-surface rounded-3xl border p-4 sm:p-5;

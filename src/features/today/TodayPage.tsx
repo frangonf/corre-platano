@@ -109,7 +109,7 @@ export function TodayPage({
           <img
             src="/brand/correplatano-mascot.webp"
             alt=""
-            className="mb-3 size-28 object-contain"
+            className="mb-3 size-28 max-w-full object-contain"
           />
           <h2 className="max-w-sm text-3xl font-black tracking-tight">
             {m.ux_welcome()}
@@ -193,9 +193,9 @@ export function TodayPage({
         <Link
           to="/plan"
           search={{ planId: next.id }}
-          className="session-hero bg-brand relative isolate mt-3 overflow-hidden rounded-3xl p-5 text-stone-950 sm:p-7"
+          className="session-hero bg-brand @container relative isolate mt-3 overflow-hidden rounded-3xl p-5 text-stone-950 sm:p-7"
         >
-          <div className="relative z-10 max-w-[72%]">
+          <div className="relative z-10 max-w-[72%] @max-[15rem]:max-w-full">
             <div className="eyebrow flex flex-wrap items-center gap-1">
               <CalendarDays size={16} aria-hidden="true" />
               <span>{m.today_upcoming_title()}</span>
@@ -228,7 +228,7 @@ export function TodayPage({
             </span>
           </div>
           <img
-            className="absolute right-0 bottom-5 w-[32%] max-w-48 -rotate-6"
+            className="absolute right-0 bottom-5 w-[32%] max-w-48 -rotate-6 @max-[15rem]:hidden"
             alt=""
             src="/brand/correplatano-mascot.webp"
           />
