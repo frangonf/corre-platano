@@ -358,6 +358,13 @@ await test("configures the generated Android project with native bridges", (cont
 
   assert.equal(configureGeneratedAndroidProject(root, "0.2.0"), true);
 
+  const inbox = readFileSync(
+    join(sourceRoot, "java/com/frangonf/correplatano/WorkoutInbox.kt"),
+    "utf8",
+  );
+  assert.match(inbox, /takePersistableUriPermission/);
+  assert.match(inbox, /releasePersistableUriPermission/);
+  assert.doesNotMatch(inbox, /FLAG_GRANT_WRITE_URI_PERMISSION/);
   const configuredActivity = readFileSync(activityPath, "utf8");
   assert.doesNotMatch(configuredActivity, /initializeNdkContext/);
   // The keyboard handling sits between `super.onCreate` and the native init.

@@ -47,7 +47,7 @@ describe("typed Tauri library boundary", () => {
     });
   });
 
-  it("starts one native batch for all selected FIT files", async () => {
+  it("starts one native batch for FIT, GPX and TCX files", async () => {
     await expect(selectAndStartFitImport()).resolves.toMatchObject({ id: 7 });
 
     expect(tauri.openDialog).toHaveBeenCalledWith({
@@ -57,7 +57,14 @@ describe("typed Tauri library boundary", () => {
       filters: [
         {
           name: m.common_picker_fit_activities(),
-          extensions: ["image/fits", "application/octet-stream"],
+          extensions: [
+            "image/fits",
+            "application/octet-stream",
+            "application/gpx+xml",
+            "application/vnd.garmin.tcx+xml",
+            "application/xml",
+            "text/xml",
+          ],
         },
       ],
     });

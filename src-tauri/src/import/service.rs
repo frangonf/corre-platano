@@ -356,6 +356,10 @@ impl FitImportService {
     }
 
     pub fn decode_bytes(&self, bytes: &[u8]) -> Result<DecodedFit, ImportError> {
+        let input = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+        if input.trim_ascii_start().starts_with(b"<") {
+            return super::xml::decode(bytes).map_err(ImportError::new);
+        }
         let timezone = self.storage.library_timezone()?;
         decode_fit(bytes, &timezone).map_err(|error| ImportError::new(error.to_string()))
     }

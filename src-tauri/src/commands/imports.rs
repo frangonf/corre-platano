@@ -33,6 +33,14 @@ pub async fn start_fit_import(
         files.push((source_name, bytes));
     }
 
+    enqueue(&library, app, files)
+}
+
+pub(crate) fn enqueue(
+    library: &LibraryRuntime,
+    app: tauri::AppHandle,
+    files: Vec<(String, Vec<u8>)>,
+) -> Result<ImportJob, String> {
     let job = library
         .imports
         .enqueue_bytes(files)
@@ -84,7 +92,7 @@ pub fn cancel_import_job(
         .ok_or_else(|| "import job does not exist".to_string())
 }
 
-fn source_name(path: &FilePath) -> String {
+pub(crate) fn source_name(path: &FilePath) -> String {
     match path {
         FilePath::Path(path) => path
             .file_name()
