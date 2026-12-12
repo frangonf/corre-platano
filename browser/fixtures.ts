@@ -1,5 +1,5 @@
 // Fixed Wednesday in a six-row month. All records and proposal text are synthetic.
-export function responses(empty: boolean) {
+export function responses(empty: boolean, review: boolean) {
   const activity = {
     id: "run",
     rowRevision: 1,
@@ -42,6 +42,22 @@ export function responses(empty: boolean) {
         comparisonMethodVersion: "1",
         comparisonDefinition: "",
       }));
+  if (review) {
+    plans.unshift(
+      {
+        ...plans[0],
+        id: "early",
+        title: "Park intervals",
+        localDate: "2026-03-16",
+      },
+      {
+        ...plans[0],
+        id: "recorded",
+        title: "Morning run",
+        localDate: "2026-03-17",
+      },
+    );
+  }
   const conversation = {
     id: "week",
     title: "This week",
@@ -118,7 +134,18 @@ export function responses(empty: boolean) {
       start: "2026-03-16",
       end: "2026-03-18",
       activeDays: [false, !empty, false],
-      plans: [],
+      plans: plans
+        .filter((p) => p.localDate <= "2026-03-18")
+        .map((p) => ({
+          id: p.id,
+          sport: p.sport,
+          date: p.localDate,
+          linked: 0,
+          targetSeconds: p.targetDurationSeconds,
+          targetMetres: null,
+          actualMetres: null,
+          actualSeconds: null,
+        })),
       unlinked: empty ? 0 : 1,
       sports: empty
         ? []
