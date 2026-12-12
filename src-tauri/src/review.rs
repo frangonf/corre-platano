@@ -260,6 +260,7 @@ mod tests {
             AlreadyAssigned
         ));
         let calendar = PlannerCalendar {
+            weeks: Default::default(),
             calendar_revision: 1,
             plans: vec![],
             templates: vec![],
@@ -285,6 +286,7 @@ mod tests {
             linked_plan_id: None,
         };
         let calendar = PlannerCalendar {
+            weeks: Default::default(),
             calendar_revision: 1,
             plans: vec![],
             templates: vec![],
