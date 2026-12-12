@@ -108,14 +108,12 @@ export function ActivityDetailPage({
   const selected = detail.data;
   return (
     <section aria-label={m.activities_detail_label()} className="space-y-6">
-      <header>
+      <header id="detail-summary" tabIndex={-1} className="scroll-mt-20">
         <p className="text-sm text-yellow-300">
           {formatLocalDateWithYear(selected.activity.localDate)}
         </p>
-        <h1 className="text-3xl font-black">
-          {formatSport(selected.activity.sport)}
-        </h1>
-        <dl className="mt-4 grid max-w-xl grid-cols-2 gap-3">
+        <h1 className="page-title">{formatSport(selected.activity.sport)}</h1>
+        <dl className="panel mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <SummaryFact
             label={m.activities_summary_distance()}
             value={formatDistance(selected.activity.distanceM)}
@@ -146,6 +144,33 @@ export function ActivityDetailPage({
           ) : null}
         </dl>
       </header>
+      <nav
+        aria-label={m.ux_jump()}
+        className="border-divider sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto border-y bg-stone-950/95 px-1 py-1 backdrop-blur"
+      >
+        {[
+          ["summary", m.ux_overview()],
+          ...(metricsApi && mapsApi ? [["map", m.map_control_title()]] : []),
+          ...(metricsApi ? [["charts", m.ux_charts()]] : []),
+          ["laps", m.ux_laps()],
+          ["notes", m.ux_notes()],
+          ...(metricsApi ? [["metrics", m.activities_metrics_title()]] : []),
+          ["source", m.ux_source()],
+        ].map(([section, label]) => (
+          <button
+            type="button"
+            className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-stone-200 hover:bg-white/10 focus-visible:outline-offset-[-2px]"
+            key={section}
+            onClick={() => {
+              const target = document.getElementById("detail-" + section);
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView?.({ block: "start" });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       {metricsApi ? (
         <ActivityAnalysis
           api={metricsApi}
@@ -163,21 +188,27 @@ export function ActivityDetailPage({
           onFlyoverOpenChange={onFlyoverOpenChange}
         />
       ) : null}
-      <LapList
-        laps={selected.laps}
-        selectedLapOrdinal={selectedLapOrdinal}
-        onSelectLap={(ordinal) => {
-          const next = selectedLapOrdinal === ordinal ? undefined : ordinal;
-          if (view) {
-            onViewChange?.({ lapOrdinal: next });
-          } else {
-            setLocalSelectedLapOrdinal(next);
-          }
-        }}
-      />
-      <FitSourceDetails detail={selected} />
-      <SourceSelector api={api} detail={selected} />
-      <AnnotationEditor api={api} detail={selected} />
+      <div id="detail-laps" tabIndex={-1} className="scroll-mt-20">
+        <LapList
+          laps={selected.laps}
+          selectedLapOrdinal={selectedLapOrdinal}
+          onSelectLap={(ordinal) => {
+            const next = selectedLapOrdinal === ordinal ? undefined : ordinal;
+            if (view) {
+              onViewChange?.({ lapOrdinal: next });
+            } else {
+              setLocalSelectedLapOrdinal(next);
+            }
+          }}
+        />
+      </div>
+      <div id="detail-notes" tabIndex={-1} className="scroll-mt-20">
+        <AnnotationEditor key={activityId} api={api} detail={selected} />
+      </div>
+      <div id="detail-source" tabIndex={-1} className="scroll-mt-20 space-y-3">
+        <FitSourceDetails detail={selected} />
+        <SourceSelector api={api} detail={selected} />
+      </div>
     </section>
   );
 }
@@ -221,7 +252,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function SummaryFact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
+    <div className="min-w-0">
       <dt className="text-xs font-semibold text-stone-400">{label}</dt>
       <dd className="mt-1 text-lg font-black">{value}</dd>
     </div>
@@ -584,6 +615,7 @@ function ActivityAnalysis({
     enabled: analyzedSegmentRange !== undefined,
     networkMode: "always",
   });
+  const [expanded, setExpanded] = useState(false);
   const selectedLap = chart.data?.laps.find(
     (lap) => lap.ordinal === selectedLapOrdinal,
   );
@@ -603,76 +635,94 @@ function ActivityAnalysis({
       {metrics.data ? (
         <ActivitySummary result={metrics.data.averagePace} />
       ) : null}
-      {mapsApi ? (
-        route.isPending || pack.isPending ? (
-          <p role="status" className="text-sm text-stone-400">
-            {m.activities_map_loading()}
-          </p>
-        ) : route.isError || pack.isError ? (
-          <>
-            <p role="alert" className="text-sm text-amber-200">
-              {m.common_error_generic()}
+      <div id="detail-map" tabIndex={-1} className="scroll-mt-20 empty:hidden">
+        {mapsApi ? (
+          route.isPending || pack.isPending ? (
+            <p role="status" className="text-sm text-stone-400">
+              {m.activities_map_loading()}
             </p>
-            <details>
-              <summary>{m.common_technical_details()}</summary>
-              <pre>{String(route.error ?? pack.error)}</pre>
-            </details>
-          </>
-        ) : route.data ? (
-          <ActivityRouteMap
-            route={route.data}
-            laps={laps}
-            pack={pack.data?.pack ?? null}
-            terrainPack={pack.data?.terrainPack ?? null}
-            terrainProfile={terrainProfile.data ?? null}
-            selectedLapOrdinal={selectedLapOrdinal}
-            selectedRange={segmentRange}
-            scrubElapsedSeconds={scrubElapsedSeconds}
-            mapFactory={routeMapFactory}
-            onReplayElapsedChange={setReplayElapsedSeconds}
-            flyoverOpen={flyoverOpen}
-            onFlyoverOpenChange={onFlyoverOpenChange}
-          />
-        ) : (
-          <p className="text-sm text-stone-400">
-            {m.activities_route_unavailable()}
+          ) : route.isError || pack.isError ? (
+            <>
+              <p role="alert" className="text-sm text-amber-200">
+                {m.common_error_generic()}
+              </p>
+              <details>
+                <summary>{m.common_technical_details()}</summary>
+                <pre>{String(route.error ?? pack.error)}</pre>
+              </details>
+            </>
+          ) : route.data ? (
+            <ActivityRouteMap
+              route={route.data}
+              laps={laps}
+              pack={pack.data?.pack ?? null}
+              terrainPack={pack.data?.terrainPack ?? null}
+              terrainProfile={terrainProfile.data ?? null}
+              selectedLapOrdinal={selectedLapOrdinal}
+              selectedRange={segmentRange}
+              scrubElapsedSeconds={scrubElapsedSeconds}
+              mapFactory={routeMapFactory}
+              onReplayElapsedChange={setReplayElapsedSeconds}
+              flyoverOpen={flyoverOpen}
+              onFlyoverOpenChange={onFlyoverOpenChange}
+            />
+          ) : (
+            <p className="text-sm text-stone-400">
+              {m.activities_route_unavailable()}
+            </p>
+          )
+        ) : null}
+      </div>
+      <div id="detail-charts" tabIndex={-1} className="scroll-mt-20 space-y-4">
+        {chart.isPending ? (
+          <p role="status" className="text-sm text-stone-400">
+            {m.activities_chart_loading()}
           </p>
-        )
-      ) : null}
-      {chart.isPending ? (
-        <p role="status" className="text-sm text-stone-400">
-          {m.activities_chart_loading()}
-        </p>
-      ) : chart.isError || chart.data === null ? (
-        <p className="text-sm text-stone-400">
-          {m.activities_chart_unavailable()}
-        </p>
-      ) : (
-        <ActivityChart
-          data={chart.data}
-          chartFactory={chartFactory}
-          highlightedRange={highlightedRange}
-          selectedRange={segmentRange}
-          selectionControlled={onViewChange !== undefined}
-          selectedChannels={selectedChannels}
-          onChannelsChange={(channels) => onViewChange?.({ channels })}
-          onScrubChange={setScrubElapsedSeconds}
-          cursorElapsedSeconds={replayElapsedSeconds}
-          onSelectionChange={updateSegmentRange}
-          onAnalyzeSegment={analyzeSegment}
-          analyzingSegment={
-            analyzedSegmentRange !== undefined && segment.isFetching
-          }
-        />
-      )}
-      {analyzedSegmentRange ? <SegmentAnalysis query={segment} /> : null}
-      <ActivityMetricsCard api={api} activityId={activityId} />
-      {chart.data ? (
-        <ActivityMetricCharts
-          data={chart.data}
-          chartFactory={metricChartFactory}
-        />
-      ) : null}
+        ) : chart.isError || chart.data === null ? (
+          <p className="text-sm text-stone-400">
+            {m.activities_chart_unavailable()}
+          </p>
+        ) : (
+          <ActivityChart
+            data={chart.data}
+            chartFactory={chartFactory}
+            highlightedRange={highlightedRange}
+            selectedRange={segmentRange}
+            selectionControlled={onViewChange !== undefined}
+            selectedChannels={selectedChannels}
+            onChannelsChange={(channels) => onViewChange?.({ channels })}
+            onScrubChange={setScrubElapsedSeconds}
+            cursorElapsedSeconds={replayElapsedSeconds}
+            onSelectionChange={updateSegmentRange}
+            onAnalyzeSegment={analyzeSegment}
+            analyzingSegment={
+              analyzedSegmentRange !== undefined && segment.isFetching
+            }
+          />
+        )}
+        {analyzedSegmentRange ? <SegmentAnalysis query={segment} /> : null}
+      </div>
+      <div id="detail-metrics" tabIndex={-1} className="scroll-mt-20 space-y-4">
+        <ActivityMetricsCard api={api} activityId={activityId} />
+        {chart.data && (
+          <>
+            <Button
+              className="w-full"
+              variant="outline"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? m.ux_fewer_charts() : m.ux_all_charts()}
+            </Button>
+            {expanded && (
+              <ActivityMetricCharts
+                data={chart.data}
+                chartFactory={metricChartFactory}
+              />
+            )}
+          </>
+        )}
+      </div>
     </>
   );
 }

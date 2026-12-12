@@ -189,6 +189,10 @@ describe("activity detail", () => {
     expect(
       await screen.findByRole("heading", { name: "Running" }),
     ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: m.ux_notes() }));
+    expect(document.getElementById("detail-notes")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: m.ux_laps() }));
+    expect(document.getElementById("detail-laps")).toHaveFocus();
     expect(screen.getByText("Fictional Trail Watch")).toBeVisible();
     expect(screen.getByText(m.activities_summary_start_time())).toBeVisible();
     expect(screen.getByText("10:15")).toBeVisible();
@@ -364,6 +368,12 @@ describe("activity detail", () => {
     });
     renderPage(api, fictionalActivity.id, metricsApi, chartFactory);
 
+    expect(
+      screen.queryByRole("heading", { name: m.chart_metrics_title() }),
+    ).toBeNull();
+    fireEvent.click(
+      await screen.findByRole("button", { name: m.ux_all_charts() }),
+    );
     expect(
       await screen.findByRole("heading", { name: m.chart_metrics_title() }),
     ).toBeVisible();
