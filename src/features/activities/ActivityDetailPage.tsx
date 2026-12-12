@@ -2,6 +2,7 @@ import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
+import { ShareCard } from "./ShareCard";
 import { Insights } from "@/features/tracking/Insights";
 import { WeekReview } from "@/features/today/WeekReview";
 import { Button } from "@/components/ui/button";
@@ -213,6 +214,12 @@ export function ActivityDetailPage({
       <Insights
         day={selected.activity.localDate}
         activity={selected.activity}
+      />
+      <ShareCard
+        key={selected.activity.id}
+        sport={selected.activity.sport}
+        metres={selected.activity.distanceM}
+        seconds={selected.activity.timerSeconds}
       />
       <div id="detail-notes" tabIndex={-1} className="scroll-mt-20">
         <AnnotationEditor key={activityId} api={api} detail={selected} />

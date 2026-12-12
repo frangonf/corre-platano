@@ -6,6 +6,7 @@ import { compile } from "@inlang/paraglide-js";
 await compile({
   project: "./project.inlang",
   outdir: "./src/paraglide",
+  strategy: ["localStorage", "baseLocale"],
   emitTsDeclarations: true,
   outputStructure: "locale-modules",
 });
