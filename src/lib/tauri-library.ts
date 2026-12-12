@@ -119,6 +119,16 @@ export function updateActivityAnnotations(input: {
   return invoke("update_activity_annotations", input);
 }
 
+export async function exportLibrary(): Promise<boolean> {
+  const destination = await saveDialog({
+    defaultPath: "CorrePlatano-export.zip",
+    filters: [{ name: m.common_picker_export(), extensions: ["zip"] }],
+  });
+  if (destination === null) return false;
+  await invoke("export_library", { destination });
+  return true;
+}
+
 export async function createPortableSnapshot(): Promise<boolean> {
   const destination = await saveDialog({
     defaultPath: "CorrePlatano.correplatano-backup",

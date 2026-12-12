@@ -145,18 +145,36 @@ pub async fn create_library_snapshot(
     library: tauri::State<'_, LibraryRuntime>,
     destination: FilePath,
 ) -> Result<(), String> {
+    write_archive(app, library, destination, backup::create_snapshot).await
+}
+
+#[tauri::command]
+pub async fn export_library(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    destination: FilePath,
+) -> Result<(), String> {
+    write_archive(app, library, destination, backup::create_readable_export).await
+}
+
+async fn write_archive(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    destination: FilePath,
+    create: fn(&crate::storage::LibraryStorage, &Path) -> Result<(), backup::BackupError>,
+) -> Result<(), String> {
     if library
         .imports
         .has_active_jobs()
         .map_err(|error| error.to_string())?
     {
-        return Err("wait for active FIT imports before creating a snapshot".to_string());
+        return Err("wait for active FIT imports before writing an archive".to_string());
     }
     let temporary = create_staging(library.storage.root(), "snapshot-export-")
         .map_err(|error| format!("could not stage snapshot: {error}"))?;
     let storage = library.storage.clone();
     let temporary = tauri::async_runtime::spawn_blocking(move || {
-        backup::create_snapshot(&storage, &temporary.path().join("snapshot"))?;
+        create(&storage, &temporary.path().join("snapshot"))?;
         Ok::<_, backup::BackupError>(temporary)
     })
     .await
