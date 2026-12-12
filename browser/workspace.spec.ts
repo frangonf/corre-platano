@@ -253,13 +253,21 @@ test("find backup and restore actions", async ({ page }) => {
 test("open a specific unrecorded plan from the week and review its options", async ({
   page,
 }) => {
+  // Capture the expanded card above the fixed navigation, then restore the phone viewport.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: viewport.width, height: 1200 });
   await open(page, "/", "en", false, true);
   await page.getByText(en.focus_week).click();
   const week = page.getByRole("region", { name: en.rd_week });
   await expect(week.getByText(en.week_review_plan)).toHaveCount(1);
   await expect(week.getByText(en.week_planned_today)).toHaveCount(2);
   await expect(week.getByText(en.rd_link_plan)).toHaveCount(1);
+  await week.evaluate((section) =>
+    section.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(week).toBeInViewport({ ratio: 1 });
   await expect(week).toHaveScreenshot("week.png");
+  await page.setViewportSize(viewport);
   await week.getByRole("link", { name: /Park intervals/ }).press("Enter");
   const panel = page
     .locator("details")
