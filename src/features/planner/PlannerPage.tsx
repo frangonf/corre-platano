@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
 import {
   createViewMonthGrid,
@@ -7,7 +8,13 @@ import { createCalendarControlsPlugin } from "@schedule-x/calendar-controls";
 import { createEventsServicePlugin } from "@schedule-x/events-service";
 import { ScheduleXCalendar, useCalendarApp } from "@schedule-x/react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import "temporal-polyfill/global";
 import "@schedule-x/theme-default/dist/index.css";
 
@@ -376,7 +383,7 @@ function WeekList({
           return (
             <li
               key={localDate}
-              className={`grid grid-cols-[4.5rem_1fr] gap-3 p-4 ${isSelected ? "bg-yellow-300/5" : ""}`}
+              className={`grid grid-cols-[3.75rem_1fr] gap-2 p-2 ${isSelected ? "bg-yellow-300/5" : ""}`}
             >
               <button
                 type="button"
@@ -406,13 +413,20 @@ function WeekList({
                 ) : (
                   <div className="space-y-2">
                     {dayPlans.map((plan) => (
-                      <article
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectDate(localDate);
+                          requestAnimationFrame(() =>
+                            document.getElementById("plan-" + plan.id)?.focus(),
+                          );
+                        }}
                         key={plan.id}
-                        className="rounded-xl bg-stone-950/70 p-3"
+                        className="border-brand block min-h-11 w-full rounded-xl border-l-2 bg-stone-950/70 p-3 text-left"
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">
+                            <p className="text-sm font-semibold">
                               {planTitle(plan)}
                             </p>
                             <p className="mt-1 text-xs text-stone-400">
@@ -428,7 +442,7 @@ function WeekList({
                             </span>
                           )}
                         </div>
-                      </article>
+                      </button>
                     ))}
                     {dayActuals.map((actual) => (
                       <ActualActivityCard
@@ -461,11 +475,11 @@ function CalendarSurface({
   onSelectDate: (date: string) => void;
   onSelectActivity: (activityId: string) => void;
 }) {
-  const [view, setView] = useState<PlannerCalendarView>(() =>
-    localStorage.getItem("planner-calendar-view-v2") === "week"
-      ? "week"
-      : "month",
-  );
+  const [view, setView] = useState<PlannerCalendarView>(() => {
+    const saved = localStorage.getItem("planner-calendar-view-v2");
+    if (saved === "week" || saved === "month") return saved;
+    return window.matchMedia("(max-width: 640px)").matches ? "week" : "month";
+  });
   const selectView = (nextView: PlannerCalendarView) => {
     setView(nextView);
     localStorage.setItem("planner-calendar-view-v2", nextView);
@@ -526,10 +540,17 @@ function CalendarSurface({
           ) : (
             <div className="mt-3 divide-y divide-stone-800 text-sm">
               {agendaPlans.map((plan) => (
-                <div key={plan.id} className="p-3">
+                <button
+                  type="button"
+                  key={plan.id}
+                  className="min-h-11 w-full p-3 text-left"
+                  onClick={() =>
+                    document.getElementById("plan-" + plan.id)?.focus()
+                  }
+                >
                   <strong>{plan.localTime || m.planner_any_time()}</strong> ·{" "}
                   {planTitle(plan)}
-                </div>
+                </button>
               ))}
               {agendaActuals.map((actual) =>
                 actual.origin === "fit" ? (
@@ -600,6 +621,8 @@ export function PlannerPage({
   const [selectedDate, setSelectedDate] = useState(
     () => initialPlan?.localDate ?? rememberedCalendarDate().toString(),
   );
+  const editor = useRef<HTMLDetailsElement>(null);
+  const [structured, setStructured] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (initialPlanId)
@@ -611,6 +634,7 @@ export function PlannerPage({
   const [undoKey, setUndoKey] = useState<string>();
 
   const selectDate = (date: string) => {
+    if (!date) return;
     setSelectedDate(date);
     localStorage.setItem("planner-selected-date", date);
   };
@@ -721,6 +745,7 @@ export function PlannerPage({
       setUndoKey(key);
       setStatus(m.planner_saved_status());
       form.reset();
+      setStructured(false);
       await onChanged();
     } catch (reason) {
       setError(String(reason));
@@ -730,13 +755,25 @@ export function PlannerPage({
   }
 
   return (
-    <section className="mt-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {m.planner_page_title()}
-        </h1>
+    <section className="mt-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="page-title">{m.planner_page_title()}</h1>
+        {tab === "calendar" && (
+          <Button
+            onClick={() => {
+              if (editor.current) {
+                editor.current.open = true;
+                editor.current
+                  .querySelector<HTMLInputElement>("input[name=title]")
+                  ?.focus();
+                editor.current.scrollIntoView?.({ block: "start" });
+              }
+            }}
+          >
+            {m.ux_add_plan({ date: formatLocalDate(selectedDate) })}
+          </Button>
+        )}
       </div>
-
       <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-stone-900 p-1">
         {(["calendar", "progress"] as const).map((value) => (
           <button
@@ -765,7 +802,7 @@ export function PlannerPage({
             onSelectActivity={onSelectActivity}
           />
 
-          <details className="rounded-3xl border border-white/10 bg-stone-900 p-5">
+          <details ref={editor} className="panel">
             <summary className="cursor-pointer font-semibold text-yellow-200">
               {m.planner_create_heading()}
             </summary>
@@ -822,6 +859,8 @@ export function PlannerPage({
                 <input
                   aria-label={m.planner_form_target_minutes()}
                   name="minutes"
+                  disabled={structured}
+                  required={!structured}
                   type="number"
                   min="1"
                   defaultValue="45"
@@ -839,7 +878,7 @@ export function PlannerPage({
                   className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3"
                 />
               </label>
-              <StructuredFields />
+              <StructuredFields enabled={structured} onChange={setStructured} />
               <button
                 type="submit"
                 disabled={saving}
@@ -861,7 +900,7 @@ export function PlannerPage({
           />
 
           <PlanCards
-            plans={calendar.plans}
+            plans={calendar.plans.filter((p) => p.localDate === selectedDate)}
             activities={activities}
             api={api}
             calendarRevision={calendar.calendarRevision}
@@ -876,7 +915,7 @@ export function PlannerPage({
       {status && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-2xl bg-emerald-300/10 p-4 text-sm text-emerald-200"
+          className="sticky bottom-[calc(var(--nav-height,5rem)+0.5rem)] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-emerald-950 p-4 text-sm text-emerald-100 shadow-lg"
         >
           <span>{status}</span>
           {undoKey && (
@@ -924,7 +963,77 @@ export function PlannerPage({
   );
 }
 
-function StructuredFields() {
+function IntervalFields({ edit = false }: { edit?: boolean }) {
+  const [values, setValues] = useState(["10", "6", "400", "200", "10"]);
+  const [warmup, repeats, work, recovery, cooldown] = values;
+  const names = edit
+    ? [
+        "editWarmup",
+        "editRepeats",
+        "editWorkDistance",
+        "editRecoveryDistance",
+        "editCooldown",
+      ]
+    : ["warmup", "repeats", "workDistance", "recoveryDistance", "cooldown"];
+  const labels = [
+    m.planner_form_warmup(),
+    m.planner_form_repeats(),
+    m.planner_form_work_metres(),
+    m.planner_form_recovery_metres(),
+    m.planner_form_cooldown(),
+  ];
+  return (
+    <>
+      <div
+        aria-live="polite"
+        className="mt-3 flex flex-wrap gap-1 text-center text-xs font-semibold"
+      >
+        <span className="flex-auto rounded-l-xl bg-stone-700 p-3">
+          {m.ux_warmup({ value: warmup || "—" })}
+        </span>
+        <span className="flex-auto bg-yellow-300 p-3 text-stone-950">
+          {m.ux_intervals({
+            count: repeats || "—",
+            work: work || "—",
+            recovery: recovery || "—",
+          })}
+        </span>
+        <span className="flex-auto rounded-r-xl bg-stone-700 p-3">
+          {m.ux_cooldown({ value: cooldown || "—" })}
+        </span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {names.map((name, i) => (
+          <label className="grid min-w-0 gap-1 text-sm" key={name}>
+            {labels[i]}
+            <input
+              className="border-divider w-full rounded-xl border bg-stone-950 px-3"
+              name={name}
+              type="number"
+              min="1"
+              required
+              value={values[i]}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setValues((prev) =>
+                  prev.map((v, index) => (index === i ? value : v)),
+                );
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function StructuredFields({
+  enabled,
+  onChange,
+}: {
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
   const [intensityKind, setIntensityKind] = useState("");
   return (
     <details className="rounded-2xl border border-white/10 p-4">
@@ -932,83 +1041,81 @@ function StructuredFields() {
         {m.planner_structure_heading()}
       </summary>
       <label className="mt-4 flex min-h-11 items-center gap-3 text-sm">
-        <input name="structured" type="checkbox" />
+        <input
+          name="structured"
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => {
+            onChange(event.currentTarget.checked);
+            setIntensityKind("");
+          }}
+        />
         {m.planner_structure_enabled()}
       </label>
-      <div className="grid grid-cols-2 gap-3">
-        <NumberField name="warmup" label={m.planner_form_warmup()} value="10" />
-        <NumberField
-          name="repeats"
-          label={m.planner_form_repeats()}
-          value="6"
-        />
-        <NumberField
-          name="workDistance"
-          label={m.planner_form_work_metres()}
-          value="400"
-        />
-        <NumberField
-          name="recoveryDistance"
-          label={m.planner_form_recovery_metres()}
-          value="200"
-        />
-        <NumberField
-          name="cooldown"
-          label={m.planner_form_cooldown()}
-          value="10"
-        />
-        <label className="mt-3 grid gap-1 text-xs text-stone-300">
-          {m.planner_form_intensity_label()}
-          <select
-            name="intensityKind"
-            value={intensityKind}
-            onChange={(event) => setIntensityKind(event.currentTarget.value)}
-            className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
-          >
-            <option value="">{m.planner_intensity_none()}</option>
-            <option value="pace">{m.planner_intensity_pace()}</option>
-            <option value="heartRate">
-              {m.planner_intensity_heart_rate()}
-            </option>
-            <option value="heartRateZone">{m.planner_intensity_zone()}</option>
-          </select>
-        </label>
-        {intensityKind === "pace" ? (
-          <>
+      {enabled && (
+        <>
+          <IntervalFields />
+          <div className="grid grid-cols-2 gap-3">
             <label className="mt-3 grid gap-1 text-xs text-stone-300">
-              {m.planner_form_intensity_low()}
-              <input
-                name="intensityLow"
-                type="text"
-                defaultValue="5:00"
+              {m.planner_form_intensity_label()}
+              <select
+                name="intensityKind"
+                value={intensityKind}
+                onChange={(event) =>
+                  setIntensityKind(event.currentTarget.value)
+                }
                 className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
-              />
+              >
+                <option value="">{m.planner_intensity_none()}</option>
+                <option value="pace">{m.planner_intensity_pace()}</option>
+                <option value="heartRate">
+                  {m.planner_intensity_heart_rate()}
+                </option>
+                <option value="heartRateZone">
+                  {m.planner_intensity_zone()}
+                </option>
+              </select>
             </label>
-            <label className="mt-3 grid gap-1 text-xs text-stone-300">
-              {m.planner_form_intensity_high()}
-              <input
-                name="intensityHigh"
-                type="text"
-                defaultValue="5:30"
-                className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
-              />
-            </label>
-          </>
-        ) : (
-          <>
-            <NumberField
-              name="intensityLow"
-              label={m.planner_form_intensity_low()}
-              value="300"
-            />
-            <NumberField
-              name="intensityHigh"
-              label={m.planner_form_intensity_high()}
-              value="330"
-            />
-          </>
-        )}
-      </div>
+            {intensityKind === "" ? null : intensityKind === "pace" ? (
+              <>
+                <label className="mt-3 grid gap-1 text-xs text-stone-300">
+                  {m.planner_form_intensity_low()}
+                  <input
+                    name="intensityLow"
+                    type="text"
+                    defaultValue="5:00"
+                    className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
+                  />
+                </label>
+                <label className="mt-3 grid gap-1 text-xs text-stone-300">
+                  {m.planner_form_intensity_high()}
+                  <input
+                    name="intensityHigh"
+                    type="text"
+                    defaultValue="5:30"
+                    className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <NumberField
+                  key={intensityKind + "low"}
+                  name="intensityLow"
+                  label={m.planner_form_intensity_low()}
+                  value={intensityKind === "heartRateZone" ? "2" : "130"}
+                />
+                <NumberField
+                  key={intensityKind + "high"}
+                  name="intensityHigh"
+                  label={m.planner_form_intensity_high()}
+                  value={intensityKind === "heartRateZone" ? "3" : "150"}
+                />
+              </>
+            )}
+          </div>
+        </>
+      )}
     </details>
   );
 }
@@ -1462,6 +1569,48 @@ function JournalAndTemplates({
   );
 }
 
+function EditStructure({ plan }: { plan: Plan }) {
+  const [mode, setMode] = useState("keep");
+  return (
+    <>
+      <select
+        name="structureMode"
+        aria-label={m.planner_structure_heading()}
+        value={mode}
+        onChange={(event) => setMode(event.currentTarget.value)}
+        className="min-h-11 rounded-xl bg-stone-950 px-3"
+      >
+        <option value="keep">{m.planner_structure_keep()}</option>
+        <option value="duration">{m.planner_structure_duration()}</option>
+        <option value="distance">{m.planner_structure_distance()}</option>
+        <option value="intervals">{m.planner_structure_intervals()}</option>
+      </select>
+      {mode === "duration" && (
+        <NumberField
+          name="editMinutes"
+          label={m.planner_form_duration_min()}
+          value={String(Math.round((plan.targetDurationSeconds ?? 2700) / 60))}
+        />
+      )}
+      {mode === "distance" && (
+        <label className="grid gap-1 text-sm">
+          {m.planner_form_distance_km()}
+          <input
+            name="editDistanceKm"
+            type="number"
+            min="0.01"
+            step="0.01"
+            required
+            defaultValue={((plan.targetDistanceM ?? 5000) / 1000).toFixed(2)}
+            className="border-divider rounded-xl border bg-stone-950 px-3"
+          />
+        </label>
+      )}
+      {mode === "intervals" && <IntervalFields edit />}
+    </>
+  );
+}
+
 function PlanCards({
   plans,
   activities,
@@ -1790,69 +1939,7 @@ function PlanCards({
                   placeholder={m.planner_edit_notes_placeholder()}
                   className="min-h-20 rounded-xl bg-stone-950 p-3"
                 />
-                <select
-                  name="structureMode"
-                  defaultValue="keep"
-                  className="min-h-11 rounded-xl bg-stone-950 px-3"
-                >
-                  <option value="keep">{m.planner_structure_keep()}</option>
-                  <option value="duration">
-                    {m.planner_structure_duration()}
-                  </option>
-                  <option value="distance">
-                    {m.planner_structure_distance()}
-                  </option>
-                  <option value="intervals">
-                    {m.planner_structure_intervals()}
-                  </option>
-                </select>
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 p-3">
-                  <NumberField
-                    name="editMinutes"
-                    label={m.planner_form_duration_min()}
-                    value={String(
-                      Math.round((plan.targetDurationSeconds ?? 2_700) / 60),
-                    )}
-                  />
-                  <label className="mt-3 grid gap-1 text-xs text-stone-300">
-                    {m.planner_form_distance_km()}
-                    <input
-                      name="editDistanceKm"
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      defaultValue={(
-                        (plan.targetDistanceM ?? 5_000) / 1_000
-                      ).toFixed(2)}
-                      className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3 text-sm"
-                    />
-                  </label>
-                  <NumberField
-                    name="editWarmup"
-                    label={m.planner_form_warmup()}
-                    value="10"
-                  />
-                  <NumberField
-                    name="editRepeats"
-                    label={m.planner_form_repeats()}
-                    value="6"
-                  />
-                  <NumberField
-                    name="editWorkDistance"
-                    label={m.planner_form_work_metres()}
-                    value="400"
-                  />
-                  <NumberField
-                    name="editRecoveryDistance"
-                    label={m.planner_form_recovery_metres()}
-                    value="200"
-                  />
-                  <NumberField
-                    name="editCooldown"
-                    label={m.planner_form_cooldown()}
-                    value="10"
-                  />
-                </div>
+                <EditStructure plan={plan} />
                 <select
                   name="status"
                   defaultValue={plan.status}
