@@ -1,5 +1,7 @@
 import { sportName } from "@/features/activities/format";
-import type { ReactNode } from "react";
+import type { PlanningContext } from "@/lib/planner";
+import { reservedDay } from "@/features/planner/reschedule";
+import { useState, type ReactNode } from "react";
 
 import { formatLocalDateWithYear } from "@/lib/date";
 import { Button } from "@/components/ui/button";
@@ -8,6 +10,9 @@ import { m } from "@/paraglide/messages.js";
 
 type ProposalCardProps = {
   proposal: CoachProposal;
+  schedule?: PlanningContext | undefined;
+  checking?: boolean;
+  retrySchedule?: (() => void) | undefined;
   busy?: boolean | undefined;
   error?: ReactNode | undefined;
   onAccept?: (() => void) | undefined;
@@ -76,6 +81,9 @@ const STATUS_LABELS: Record<
 
 export function ProposalCard({
   proposal,
+  schedule,
+  checking,
+  retrySchedule,
   busy,
   error,
   onAccept,
@@ -84,6 +92,18 @@ export function ProposalCard({
 }: ProposalCardProps) {
   const pending = proposal.status === "pending";
   const accepted = proposal.status === "accepted";
+  const [confirmed, confirm] = useState(false);
+  const conflicts = new Set(
+    pending
+      ? proposal.changes.filter((change) => {
+          if (change.operation === "delete") return false;
+          const day =
+            parseJson(change.afterJson)?.localDate ??
+            parseJson(change.beforeJson)?.localDate;
+          return typeof day === "string" && reservedDay(day, schedule);
+        })
+      : [],
+  );
   return (
     <section
       aria-label={m.coach_proposal_label()}
@@ -112,7 +132,12 @@ export function ProposalCard({
             className="rounded-xl border border-white/10 bg-stone-900/70 p-3"
           >
             <p className="text-sm font-medium text-stone-100">
-              {changeSummary(change)}
+              {changeSummary(change)}{" "}
+              {conflicts.has(change) && (
+                <strong className="block text-yellow-200">
+                  {m.schedule_blocked()}
+                </strong>
+              )}
             </p>
             <p className="mt-1 text-xs leading-5 text-stone-400">
               {change.reason}
@@ -127,7 +152,33 @@ export function ProposalCard({
       <div className="mt-3 flex flex-wrap gap-2">
         {pending ? (
           <>
-            <Button disabled={busy} onClick={onAccept}>
+            {retrySchedule && (
+              <div role="alert">
+                {m.schedule_problem()}{" "}
+                <Button variant="outline" onClick={retrySchedule}>
+                  {m.common_retry()}
+                </Button>
+              </div>
+            )}
+            {conflicts.size > 0 && (
+              <label className="flex min-h-11 w-full items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(e) => confirm(e.currentTarget.checked)}
+                />
+                {m.schedule_override()}
+              </label>
+            )}
+            <Button
+              disabled={
+                busy ||
+                checking ||
+                !!retrySchedule ||
+                (conflicts.size > 0 && !confirmed)
+              }
+              onClick={onAccept}
+            >
               {m.coach_proposal_accept()}
             </Button>
             <Button variant="outline" disabled={busy} onClick={onReject}>

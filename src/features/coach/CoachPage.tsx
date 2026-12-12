@@ -1,3 +1,5 @@
+import { useSchedule } from "@/features/planner/useSchedule";
+import type { PlannerApi } from "@/lib/planner";
 import { formatSport } from "@/features/activities/format";
 import { formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,6 +51,7 @@ type CoachContext =
 
 export type CoachPageProps = {
   context?: CoachContext | undefined;
+  planner?: Pick<PlannerApi, "context">;
   api?: CoachApi | undefined;
   runController?: CoachRunController | undefined;
   conversationId?: string | undefined;
@@ -141,6 +144,7 @@ function messageTime(timestampSeconds: number): string {
 
 export function CoachPage({
   api = tauriCoach,
+  planner,
   context,
   runController,
   conversationId,
@@ -368,6 +372,10 @@ export function CoachPage({
 
   // Plan cards belong to the run that proposed them, so they render directly
   // after that run's assistant message instead of at the end of the log.
+  const schedule = useSchedule(
+    planner,
+    proposals.some((p) => p.status === "pending"),
+  );
   const proposalsByRun = useMemo(() => {
     const byRun = new Map<string, CoachProposal[]>();
     for (const proposal of proposals) {
@@ -425,8 +433,19 @@ export function CoachPage({
       <div className="space-y-3">
         {items.map((proposal) => (
           <ProposalCard
-            key={proposal.id}
+            key={[
+              proposal.id,
+              proposal.status,
+              schedule.data?.rowRevision,
+            ].join("/")}
             proposal={proposal}
+            schedule={schedule.data}
+            checking={!!planner && (schedule.isFetching || !schedule.data)}
+            retrySchedule={
+              planner && schedule.isError
+                ? () => void schedule.refetch()
+                : undefined
+            }
             busy={busy}
             error={
               busy || !actionError ? undefined : (

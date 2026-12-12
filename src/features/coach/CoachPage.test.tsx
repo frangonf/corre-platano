@@ -71,6 +71,7 @@ const userMessage: CoachMessage = {
   createdAtUtc: 1,
 };
 
+import { ProposalCard } from "./ProposalCard";
 const proposal: CoachProposal = {
   id: "proposal-1",
   conversationId: conversation.id,
@@ -819,4 +820,48 @@ describe("coach page", () => {
     fireEvent.click(screen.getByLabelText(m.coach_composer_stop_label()));
     await waitFor(() => expect(api.cancel).toHaveBeenCalledWith("request-1"));
   });
+});
+it("requires a local override to schedule on a protected date but leaves delete and reject available", () => {
+  const schedule = {
+    availability: [],
+    keyDates: ["2026-09-21 race"],
+    rowRevision: 1,
+  };
+  const accept = vi.fn();
+  const { rerender } = render(
+    <ProposalCard proposal={proposal} schedule={schedule} onAccept={accept} />,
+  );
+  const button = screen.getByText(m.coach_proposal_accept());
+  expect(button).toBeDisabled();
+  expect(screen.getByText(m.coach_proposal_reject())).toBeEnabled();
+  fireEvent.click(screen.getByLabelText(m.schedule_override()));
+  fireEvent.click(button);
+  expect(accept).toHaveBeenCalledOnce();
+  rerender(
+    <ProposalCard
+      proposal={{
+        ...proposal,
+        changes: proposal.changes.map((c) => ({ ...c, operation: "delete" })),
+      }}
+      schedule={schedule}
+    />,
+  );
+  expect(screen.queryByLabelText(m.schedule_override())).toBeNull();
+  expect(button).toBeEnabled();
+});
+it("can retry a local schedule failure or reject without applying changes", () => {
+  const retry = vi.fn(),
+    reject = vi.fn();
+  render(
+    <ProposalCard
+      proposal={proposal}
+      retrySchedule={retry}
+      onReject={reject}
+    />,
+  );
+  expect(screen.getByText(m.coach_proposal_accept())).toBeDisabled();
+  fireEvent.click(screen.getByText(m.common_retry()));
+  fireEvent.click(screen.getByText(m.coach_proposal_reject()));
+  expect(retry).toHaveBeenCalledOnce();
+  expect(reject).toHaveBeenCalledOnce();
 });

@@ -3,10 +3,17 @@ import { Link } from "@tanstack/react-router";
 import { Temporal } from "temporal-polyfill";
 import { weekday, localDateOffset, formatLocalDate } from "@/lib/date";
 import { formatSport, formatDuration } from "@/features/activities/format";
-import type { PlannerCalendar } from "@/lib/planner";
+import { reservedDay } from "@/features/planner/reschedule";
+import type { PlanningContext, PlannerCalendar } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
 
-export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
+export function DailyFocus({
+  calendar,
+  schedule,
+}: {
+  calendar: PlannerCalendar;
+  schedule?: PlanningContext | null | undefined;
+}) {
   const today = localDateOffset(0);
   const [day, select] = useState(today);
   const days = Array.from({ length: 7 }, (_, i) => localDateOffset(i - 3));
@@ -62,9 +69,11 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
             {sessions.some((a) => a.sport === p.sport && !a.linkedPlanId) &&
             !p.actuals.length
               ? m.v_link()
-              : day < today
-                ? m.week_review_plan()
-                : m.today_upcoming_title()}{" "}
+              : reservedDay(day, schedule ?? undefined)
+                ? m.schedule_blocked()
+                : day < today && schedule !== null
+                  ? m.week_review_plan()
+                  : m.today_upcoming_title()}{" "}
             · {p.title || formatSport(p.sport)}
           </Link>
         ))}

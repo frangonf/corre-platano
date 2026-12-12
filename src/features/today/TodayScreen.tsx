@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { activitiesListOptions } from "@/features/activities/queries";
+import { useSchedule } from "@/features/planner/useSchedule";
 import { localDateOffset } from "@/lib/date";
 import { TodayPage } from "@/features/today/TodayPage";
 import type { LoadMethod } from "@/lib/tauri-metrics";
@@ -32,6 +33,7 @@ export function TodayScreen() {
     queryFn: () => tracking.dashboard(date),
   });
   const libraryList = useQuery(activitiesListOptions(library));
+  const schedule = useSchedule(planner);
   const startDay = localDateOffset(-7);
   const endDay = localDateOffset(7);
   const upcoming = useQuery({
@@ -44,7 +46,9 @@ export function TodayScreen() {
     <TodayPage
       api={metrics}
       firstVisit={
-        libraryList.data?.length === 0 && upcoming.data?.plans.length === 0
+        libraryList.data?.length === 0 &&
+        upcoming.data?.plans.length === 0 &&
+        !upcoming.data.actualActivities.length
       }
       onImport={() => start.mutate()}
       importing={start.isPending}
@@ -52,10 +56,14 @@ export function TodayScreen() {
       dashboard={dashboard.data}
       latest={libraryList.data?.find((a) => a.duplicateStatus === "clear")}
       extrasUnavailable={
-        upcoming.isError || dashboard.isError || libraryList.isError
+        schedule.isError ||
+        upcoming.isError ||
+        dashboard.isError ||
+        libraryList.isError
       }
       method={method}
       calendar={upcoming.data}
+      schedule={schedule.isError || schedule.isFetching ? null : schedule.data}
       upcomingPlans={
         upcoming.data?.plans.filter((p) => p.localDate >= date) ?? []
       }

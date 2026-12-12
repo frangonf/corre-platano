@@ -330,3 +330,56 @@ it("puts a possible match first without claiming completion or confusing zero ef
   expect(screen.getByText(m.focus_open())).toBeVisible();
   expect(screen.queryByText(m.v_effort())).toBeNull();
 });
+it("routes a saved day off to the affected plan and keeps key dates out of catch-up", async () => {
+  const day = localDateOffset(1);
+  const plan: Plan = {
+    id: "off",
+    localDate: day,
+    sport: "running",
+    status: "planned",
+    title: "Hill run",
+    rowRevision: 1,
+    blocks: [],
+    actuals: [],
+    missingDurationCount: 0,
+    missingDistanceCount: 0,
+    comparisonMethodVersion: "v1",
+    comparisonDefinition: "Whole",
+  };
+  const previous = {
+    ...plan,
+    id: "race",
+    title: "Race",
+    localDate: localDateOffset(-1),
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TodayPage
+        api={api(emptySeries)}
+        onMethodChange={vi.fn()}
+        upcomingPlans={[plan]}
+        calendar={{
+          calendarRevision: 1,
+          templates: [],
+          plans: [previous, plan],
+          manualActivities: [],
+          actualActivities: [],
+        }}
+        schedule={{
+          rowRevision: 2,
+          availability: [],
+          unavailableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+          keyDates: [previous.localDate + " race"],
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(
+    (
+      await screen.findByText(
+        m.schedule_conflict({ title: "Hill run", date: formatLocalDate(day) }),
+      )
+    ).closest("a"),
+  ).toHaveAttribute("data-plan", "off");
+  expect(screen.queryByText(m.week_review_plan())).toBeNull();
+});
