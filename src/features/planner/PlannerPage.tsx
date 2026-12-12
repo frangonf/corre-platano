@@ -735,14 +735,20 @@ export function PlannerPage({
           {proposal && (
             <details
               ref={review}
-              className="panel scroll-mt-20"
+              className="panel group scroll-mt-20"
               key={proposal.plan.id}
             >
-              <summary className="cursor-pointer font-bold wrap-anywhere text-yellow-200">
-                {m.v_replan({
-                  title: planTitle(proposal.plan),
-                  date: formatLocalDate(proposal.plan.localDate),
-                })}
+              <summary className="flex cursor-pointer list-none items-center gap-2 font-bold wrap-anywhere text-yellow-200">
+                <ChevronRight
+                  className="size-4 shrink-0 group-open:rotate-90"
+                  aria-hidden="true"
+                />
+                <span>
+                  {m.v_replan({
+                    title: planTitle(proposal.plan),
+                    date: formatLocalDate(proposal.plan.localDate),
+                  })}
+                </span>
               </summary>
               <p className="mt-3 text-sm text-stone-300">
                 {[
