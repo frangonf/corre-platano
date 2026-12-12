@@ -16,6 +16,7 @@ import { getLocale, isLocale, setLocale } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
 
 import { MapPackManager } from "./MapPackManager";
+import { Nearby } from "./Nearby";
 import { CoachSettings } from "./CoachSettings";
 
 type SettingsPageProps = {
@@ -193,6 +194,7 @@ export function SettingsPage({
                 {m.settings_workspace_export_button()}
               </Button>
             </div>
+            <Nearby disabled={busy} />
             <div className="panel space-y-3 border-amber-300/30">
               <h2 className="font-bold">{m.ux_replacement()}</h2>
               <p className="text-sm text-stone-300">
