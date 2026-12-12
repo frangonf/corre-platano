@@ -2,7 +2,7 @@
 
 Updated: 2026-10-18
 
-Status: deferred until after S8. This records desired outcomes and candidate approaches, not a validated implementation contract or supported device list. The existing [FIT ingestion contract](./S1-fit-library.md) remains authoritative.
+Status: S10 adds the owner-selected workout folder. Direct device support remains unverified. This records desired outcomes and candidate approaches, not a validated implementation contract or supported device list. The existing [FIT ingestion contract](./S1-fit-library.md) remains authoritative.
 
 ## Goal and boundary
 
@@ -26,6 +26,12 @@ Upstream entry points: [Gadgetbridge](https://gadgetbridge.org/) and [Zepp OS de
 - Leave the export folder and upstream archive unchanged. Handle permission loss and missing/replaced files visibly.
 - Record ingestion provenance separately from source-device measurements; decide any schema changes only after a prototype establishes the required data.
 - Document credentials, permissions, encryption and network destinations actually required by each approach. Verify local behavior with request/network audits while preserving ADB connectivity; do not promise credential-free or unencrypted operation without evidence.
+
+## S10 transfer decisions
+
+Use Android's [system document tree picker](https://developer.android.com/training/data-storage/shared/documents-files) with read permission limited to the chosen folder. Check completed files on Activities entry or resume and leave originals untouched. A hashed object key ending in `.fit` remains an internal storage convention. The readable export restores the matching GPX, TCX or FIT extension.
+
+[Health Connect routes](https://developer.android.com/health-and-fitness/health-connect/features/exercise-routes) require availability and permission checks and may need a separate route consent flow. A route alone cannot reproduce a watch export, laps or timer events. A future adapter must retain source identity, use incremental reads and handle deleted records, unavailable signals and revoked consent. Test field coverage against the same physical workout first. No Health Connect permissions or automatic background reads are enabled in S10.
 
 ## Feasibility gates
 

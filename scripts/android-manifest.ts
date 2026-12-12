@@ -14,6 +14,87 @@ export const RUSTLS_PLATFORM_VERIFIER_MAVEN_URL =
 export const RUSTLS_PLATFORM_VERIFIER_PROGUARD_RULE =
   "-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }";
 
+export const ANDROID_WORKOUT_INBOX = `package com.frangonf.correplatano
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+
+@TauriPlugin
+class WorkoutInbox(private val activity: Activity): Plugin(activity) {
+  private val prefs = activity.getSharedPreferences("workout-inbox", 0)
+  private val resolver = activity.contentResolver
+  private val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+  private fun current() = prefs.getString("folder", null)?.let(Uri::parse)
+
+  @Command
+  fun choose(invoke: Invoke) {
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+    intent.addFlags(read or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+    startActivityForResult(invoke, intent, "selected")
+  }
+
+  private fun release(uri: Uri) {
+    runCatching { resolver.releasePersistableUriPermission(uri, read) }
+  }
+
+  @ActivityCallback
+  fun selected(invoke: Invoke, result: ActivityResult) {
+    val uri = result.data?.data
+    if (result.resultCode != Activity.RESULT_OK || uri == null) {
+      invoke.resolve(JSObject().apply { put("cancelled", true) })
+      return
+    }
+    try {
+      val old = current()
+      resolver.takePersistableUriPermission(uri, read)
+      prefs.edit().putString("folder", uri.toString()).apply()
+      if (old != null && old != uri) release(old)
+      scan(invoke)
+    } catch (e: Exception) { invoke.reject("Folder permission unavailable") }
+  }
+
+  @Command
+  fun disconnect(invoke: Invoke) {
+    current()?.let(::release)
+    prefs.edit().remove("folder").apply()
+    invoke.resolve(JSObject())
+  }
+
+  @Command
+  fun scan(invoke: Invoke) {
+    val folder = current()
+    if (folder == null) { invoke.resolve(JSObject()); return }
+    Thread {
+      try {
+        val files = mutableListOf<String>()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+        val fields = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        resolver.query(children, fields, null, null, null)?.use { cursor ->
+          while (cursor.moveToNext()) {
+            val name = cursor.getString(1) ?: continue
+            if (name.substringAfterLast('.').lowercase() in listOf("fit","gpx","tcx")) {
+              check(files.size < 512)
+              files.add(DocumentsContract.buildDocumentUriUsingTree(folder, cursor.getString(0)).toString())
+            }
+          }
+        } ?: error("No folder")
+        invoke.resolve(JSObject().apply { put("files", JSArray.from(files.toTypedArray())) })
+      } catch (e: Exception) { invoke.reject("Could not read workout folder") }
+    }.start()
+  }
+}
+`;
+
 export const ANDROID_NATIVE_PLATFORM_BRIDGE = `package com.frangonf.correplatano
 
 import android.content.Context
@@ -509,6 +590,12 @@ export function configureGeneratedAndroidProject(
     writeFileSync(activityPath, configuredActivity);
   }
 
+  const inboxPath = resolve(dirname(activityPath), "WorkoutInbox.kt");
+  if (
+    !existsSync(inboxPath) ||
+    readFileSync(inboxPath, "utf8") !== ANDROID_WORKOUT_INBOX
+  )
+    writeFileSync(inboxPath, ANDROID_WORKOUT_INBOX);
   const bundledMapPath = resolve(
     projectRoot,
     "src-tauri/gen/android/app/src/main/java/com/frangonf/correplatano/BundledMap.kt",
