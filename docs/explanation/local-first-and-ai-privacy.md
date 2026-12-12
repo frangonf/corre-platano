@@ -45,7 +45,7 @@ Every main conversation run records an expandable **Shared with OpenCode Go** au
 
 ## Optional exchanges
 
-**Ask another model** sends the single question you type to the service you select. It has no history, evidence tools or planner access. Local inference needs an independently installed server. OpenRouter uses its own key and sends the question to OpenAI. [Review the service settings](../how-to/configure-opencode-go-coach.md#ask-a-different-model) before sending personal data.
+**Ask another model** sends the single question you type to the service you select. It has no history, evidence tools or planner access. Local inference uses only llama.cpp on this device. The app sends requests to a separately installed server on `127.0.0.1:8080` and never retries them online. OpenRouter uses its own key and sends the question to OpenAI. [Review the service settings](../how-to/configure-opencode-go-coach.md#ask-a-different-model) before sending personal data.
 
 **Nearby workout sync** shares missing original files with the paired device, including any locations, device identifiers, embedded notes and health information. The Coach consent settings apply only to the main conversation. **Make a workout card** saves a local PNG of the preview with the sport and selected measurements. You control any further sharing.
 
