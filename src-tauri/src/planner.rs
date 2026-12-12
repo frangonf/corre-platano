@@ -1,4 +1,6 @@
+mod reconcile;
 use chrono::{NaiveDate, NaiveTime};
+pub use reconcile::ReconcileWorkout;
 use rusqlite::{OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 
@@ -463,6 +465,9 @@ pub(crate) enum PlannerInverse {
         plan_id: String,
         expected_row_revision: i64,
         actual_activity_ids: Vec<String>,
+    },
+    SplitWorkout {
+        split: reconcile::SplitWorkout,
     },
     RevertFitReplacement {
         manual_activity_id: String,
@@ -1770,6 +1775,10 @@ impl LibraryStorage {
                 )?;
                 insert_blocks(&transaction, &definition_id, &input.blocks)?;
             }
+            PlannerInverse::SplitWorkout { split } => {
+                split.restore(&transaction, current_revision, now)?;
+                affects_dataset = true;
+            }
             PlannerInverse::RevertFitReplacement {
                 manual_activity_id,
                 expected_manual_revision,
@@ -2642,7 +2651,7 @@ fn load_plan_actuals(
              FROM plan_actual_links link
              JOIN activities a ON a.id = link.activity_id
              JOIN source_sessions s ON s.id = a.selected_source_session_id
-             WHERE link.plan_id = ?1 AND a.library_status = 'active'
+             WHERE link.plan_id = ?1 AND a.library_status = 'active' AND a.duplicate_status='clear'
                AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
              UNION ALL
              SELECT link.activity_id, m.local_date, m.sport, m.distance_m,

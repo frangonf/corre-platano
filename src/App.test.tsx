@@ -95,6 +95,7 @@ function emptyPlannerApi(): PlannerApi {
     suggestActuals: vi.fn(),
     linkActual: vi.fn(),
     unlinkActual: vi.fn(),
+    reconcileWorkout: vi.fn(),
     replaceManualWithFit: vi.fn(),
     undo: vi.fn(),
   };

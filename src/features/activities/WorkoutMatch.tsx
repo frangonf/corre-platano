@@ -12,7 +12,10 @@ export function WorkoutMatch({
   planner,
 }: {
   activity: ActivityListItem;
-  planner: Pick<PlannerApi, "calendar" | "linkActual" | "undo">;
+  planner: Pick<
+    PlannerApi,
+    "calendar" | "linkActual" | "undo" | "reconcileWorkout"
+  >;
 }) {
   const client = useQueryClient();
   const day = activity.localDate;
@@ -47,6 +50,32 @@ export function WorkoutMatch({
     onSettled: () =>
       client.invalidateQueries({ queryKey: ["planner-calendar"] }),
   });
+  const [combined, setCombined] = useState<{ key: string; revision: number }>();
+  const merge = useMutation({
+    networkMode: "always",
+    mutationFn: async (
+      action:
+        | { manualId: string; manualRevision: number; calendarRevision: number }
+        | { undo: string; revision: number },
+    ) => {
+      const key = crypto.randomUUID();
+      if ("undo" in action) {
+        await planner.undo(action.undo, action.revision, key);
+        return undefined;
+      }
+      const revision = await planner.reconcileWorkout(
+        {
+          ...action,
+          recordedId: activity.id,
+          recordedRevision: activity.rowRevision,
+        },
+        key,
+      );
+      return { key, revision };
+    },
+    onSuccess: setCombined,
+    onSettled: () => client.invalidateQueries(),
+  });
   if (calendar.isError)
     return (
       <Button variant="outline" onClick={() => void calendar.refetch()}>
@@ -69,13 +98,83 @@ export function WorkoutMatch({
           p.localDate === day &&
           p.sport === activity.sport,
       );
-  if (!options.length && !linked && !change.isError) return null;
-  const busy = change.isPending || calendar.isFetching;
+  const entries = (data.manualActivities ?? []).filter(
+    (a) => a.localDate === day && a.sport === activity.sport,
+  );
+  const canUndo = combined && combined.revision === data.calendarRevision;
+  if (
+    !options.length &&
+    !linked &&
+    !change.isError &&
+    !entries.length &&
+    !canUndo &&
+    !merge.isError
+  )
+    return null;
+  const busy = change.isPending || merge.isPending || calendar.isFetching;
   return (
     <section
       aria-label={m.focus_review()}
       className="border-divider mb-4 space-y-3 border-b pb-4"
     >
+      {canUndo && (
+        <div role="status">
+          {m.journal_combined()}{" "}
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              merge.mutate({ undo: combined.key, revision: combined.revision })
+            }
+          >
+            {m.planner_undo_button()}
+          </Button>
+        </div>
+      )}
+      {entries.length > 0 && (
+        <details className="mb-3 text-sm">
+          <summary className="cursor-pointer py-3 font-semibold text-amber-200">
+            {m.journal_check()}
+          </summary>
+          <p className="text-stone-300">{m.journal_explain()}</p>
+          {entries.map((a) => (
+            <div
+              key={a.id}
+              className="border-divider mt-3 space-y-2 border-t py-2"
+            >
+              <p>
+                {[
+                  a.localTime,
+                  formatDuration(a.durationSeconds),
+                  a.distanceM != null && formatDistance(a.distanceM),
+                  a.sessionRpe != null && m.ux_rpe({ value: a.sessionRpe }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {a.note && <p className="wrap-anywhere">{a.note}</p>}
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  merge.mutate({
+                    manualId: a.id,
+                    manualRevision: a.rowRevision,
+                    calendarRevision: data.calendarRevision,
+                  })
+                }
+              >
+                {m.journal_confirm()}
+              </Button>
+            </div>
+          ))}
+        </details>
+      )}
+      {merge.isError && (
+        <p role="alert" className="text-amber-300">
+          {m.journal_conflict()}
+        </p>
+      )}
       {options.length > 0 && <h2 className="font-bold">{m.finish_match()}</h2>}
       {(linked ? [linked] : options).map((plan) => (
         <div key={plan.id} className="space-y-1 text-sm">

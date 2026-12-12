@@ -931,15 +931,20 @@ function AnnotationEditor({
   >;
 }) {
   const queryClient = useQueryClient();
-  const [note, setNote] = useState(detail.activity.note ?? "");
-  const [sessionRpe, setSessionRpe] = useState(
-    detail.activity.sessionRpe?.toString() ?? "",
-  );
+  const [draft, setDraft] = useState<{
+    note: string;
+    sessionRpe: string;
+    revision: number;
+  }>();
+  const note = draft?.note ?? detail.activity.note ?? "";
+  const sessionRpe =
+    draft?.sessionRpe ?? detail.activity.sessionRpe?.toString() ?? "";
+  const revision = draft?.revision ?? detail.activity.rowRevision;
   const mutation = useMutation({
     mutationFn: () =>
       api.updateAnnotations({
         activityId: detail.activity.id,
-        expectedRowRevision: detail.activity.rowRevision,
+        expectedRowRevision: revision,
         note: note.trim() === "" ? undefined : note,
         sessionRpe: sessionRpe === "" ? undefined : Number(sessionRpe),
       }),
@@ -956,18 +961,29 @@ function AnnotationEditor({
         queryClient.invalidateQueries({ queryKey: ["daily-series"] }),
         queryClient.invalidateQueries({ queryKey: ["planner-calendar"] }),
       ]);
+      setDraft(undefined);
     },
   });
 
   return (
     <section>
+      {draft &&
+        revision !== detail.activity.rowRevision &&
+        !mutation.isPending && (
+          <div role="alert">
+            {m.rd_stale()}{" "}
+            <Button variant="outline" onClick={() => setDraft(undefined)}>
+              {m.agenda_close()}
+            </Button>
+          </div>
+        )}
       <SessionEffort
         label={m.finish_effort()}
         id="session-rpe"
         value={sessionRpe}
         disabled={mutation.isPending}
         onChange={(event) => {
-          setSessionRpe(event.target.value);
+          setDraft({ note, sessionRpe: event.target.value, revision });
           mutation.reset();
         }}
       />
@@ -983,13 +999,18 @@ function AnnotationEditor({
           disabled={mutation.isPending}
           value={note}
           onChange={(event) => {
-            setNote(event.target.value);
+            setDraft({ sessionRpe, note: event.target.value, revision });
             mutation.reset();
           }}
         />
       </details>
       <div className="mt-4 flex items-center gap-3">
-        <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+        <Button
+          disabled={
+            mutation.isPending || revision !== detail.activity.rowRevision
+          }
+          onClick={() => mutation.mutate()}
+        >
           {mutation.isPending ? m.activities_notes_saving() : m.finish_save()}
         </Button>
         {mutation.isSuccess ? (
