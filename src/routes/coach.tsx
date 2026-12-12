@@ -5,7 +5,7 @@ import { CoachScreen } from "@/features/coach/CoachScreen";
 type CoachSearch = {
   conversation?: string | undefined;
   activity?: string | undefined;
-  topic?: "week" | "progress" | undefined;
+  topic?: "week" | "block" | "progress" | undefined;
   day?: string | undefined;
 };
 export const Route = createFileRoute("/coach")({
@@ -14,7 +14,9 @@ export const Route = createFileRoute("/coach")({
       typeof search.conversation === "string" ? search.conversation : undefined,
     activity: typeof search.activity === "string" ? search.activity : undefined,
     topic:
-      search.topic === "progress" || search.topic === "week"
+      search.topic === "progress" ||
+      search.topic === "week" ||
+      search.topic === "block"
         ? search.topic
         : undefined,
     day:

@@ -1,3 +1,4 @@
+import { TrainingBlock } from "./TrainingBlock";
 import { Button } from "@/components/ui/button";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
 import {
@@ -594,7 +595,7 @@ function CalendarSurface({
 }
 
 type PlannerPageProps = {
-  onAskCoach?: (topic: "week" | "progress", day: string) => void;
+  onAskCoach?: (topic: "week" | "progress" | "block", day: string) => void;
   initialTab?: "calendar" | "progress" | undefined;
   initialPlanId?: string | undefined;
   api: PlannerApi;
@@ -817,6 +818,23 @@ export function PlannerPage({
             onSelectActivity={onSelectActivity}
           />
 
+          <TrainingBlock
+            key={selectedDate}
+            start={selectedDate}
+            api={api}
+            calendar={calendar}
+            ask={
+              onAskCoach ? () => onAskCoach("block", selectedDate) : undefined
+            }
+            saved={(key, count) => {
+              setUndoKey(key);
+              setStatus(m.rd_added({ count }));
+              setError(undefined);
+              void Promise.resolve(onChanged()).catch(() =>
+                setError(m.common_error_generic()),
+              );
+            }}
+          />
           <details ref={editor} className="panel">
             <summary className="cursor-pointer font-semibold text-yellow-200">
               {m.planner_create_heading()}
