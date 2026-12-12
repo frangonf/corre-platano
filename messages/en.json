@@ -1121,5 +1121,17 @@
   "rd_scan": "Check now",
   "rd_disconnect": "Disconnect",
   "rd_skipped": "Unreadable or deferred until another check · {count}",
-  "rd_scan_error": "Couldn’t read this folder. Choose it again or disconnect."
+  "rd_scan_error": "Couldn’t read this folder. Choose it again or disconnect.",
+  "rd_patterns": "Training patterns",
+  "rd_recent_days": "Active days · {days} in the last 28 days, {before} in the previous 28",
+  "rd_date_count": "{date} · {count} workouts",
+  "rd_calendar_dates": "{first} to {last} · Choose a day to see the count.",
+  "rd_period_distance": "Last 28 days · {now} · Previous 28 · {before}",
+  "rd_pace": "{value} / km",
+  "rd_median": "Median pace · {value} / km across {count} earlier workouts",
+  "rd_need_baseline": "A pace baseline needs a timed workout and three earlier matches.",
+  "rd_limits": "Imported workouts only. Pending duplicates are excluded. Compare up to 10 earlier sessions of the same sport within 10% of the distance. Terrain, weather and effort can differ.",
+  "rd_evidence": "See comparison workouts",
+  "rd_lap_pace": "Pace by recorded lap · longer bars mean more time per km",
+  "rd_split": "Lap {n}"
 }
