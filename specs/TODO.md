@@ -12,6 +12,19 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
 - The owner authorized S9–S15 as a parallel draft stack. Keep S8 acceptance separate and verify each later slice independently.
 
+## S33–S38 draft stack
+
+These drafts build on #73. S8 remains the release gate. Keep a backup before trying the stack. S38 upgrades the library to SQLite schema 13. Older builds cannot open an upgraded library.
+
+- S33 (#74) lets the athlete reconcile an imported FIT session with an existing same-day manual or Health Connect entry for the same sport. The athlete chooses the pair. Conflicting edits stop the operation. Undo is available until further edits.
+- S34 (#75) checks original files with one index scan, moves library reads off the UI thread and defers route loading. The synthetic host benchmark with 1,000 sessions and 43 originals measured 121 ms p95 for the previous lookups and 12 ms for the indexed scan over 20 samples. This measures one startup step. Run `mise run bench:library` to repeat it. For app memory and frame counters, set `ANDROID_SERIAL` to a running test device and run `mise run profile:android` after the journey.
+- S35 (#76) uses the saved days off and key dates in Today, calendar changes and Coach acceptance. A direct exception requires confirmation. Written preferences never become rules automatically.
+- S36 (#77) distinguishes reported skips, manual completions, linked workouts, possible matches, workouts assigned elsewhere, plans due today and sessions without a recording. Missing effort stays separate from a reported zero.
+- S37 (#78) adds a four-week Coach prompt. The athlete reviews and sends it. The goals and schedule tool summarizes up to 12 recent eligible plans with directly accepted changes. Current sharing permissions control the evidence, including linked workout counts. The summary contains no chat text or proposal rationale.
+- S38 adds a selected-week panel in the month view, direct session editing, overlapping start warnings, the next key date and named training phases. Phase weeks start on the athlete's chosen date. Calendar weeks start on Monday. Planned volume covers active and completed targets. Recorded volume counts the journal once on the recording date, even if a linked plan was in another week. Incomplete time or distance totals remain unknown.
+
+Before release, check a signed upgrade and restore on the Moto G85. Measure cold launch, large import, navigation, map replay, memory and Android responsiveness with a representative library. Compare watch, manual and Health Connect records and review live Coach answers with permission. On-device inference stays deferred.
+
 ## S29–S32 draft stack
 
 These four changes build on the testing stack through #69. They remain open for review. S8 is still the release gate.

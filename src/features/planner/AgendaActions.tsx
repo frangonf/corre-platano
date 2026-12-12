@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Temporal } from "temporal-polyfill";
 import { Button } from "@/components/ui/button";
 import { formatLocalDateWithYear } from "@/lib/date";
@@ -24,6 +24,8 @@ const field =
   "mt-1 block w-full min-w-0 rounded-xl border border-divider bg-stone-950 px-3";
 
 export function AgendaActions({
+  editRequest,
+  consumeRequest,
   plan,
   calendar,
   context,
@@ -32,6 +34,8 @@ export function AgendaActions({
   onBusy,
   onSaved,
 }: {
+  editRequest?: Pick<Draft, "revision" | "key"> | undefined;
+  consumeRequest?: () => void;
   plan: Plan;
   calendar: PlannerCalendar;
   context: PlanningContext;
@@ -40,7 +44,16 @@ export function AgendaActions({
   onBusy: (value: boolean) => void;
   onSaved: (key: string, destination: string, message: string) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState<Draft>();
+  const [localDraft, setLocalDraft] = useState<Draft>();
+  // Refocusing an existing draft must keep its original calendar revision.
+  const draft: Draft | undefined =
+    editRequest && localDraft?.mode !== "edit"
+      ? { mode: "edit", key: editRequest.key, revision: editRequest.revision }
+      : localDraft;
+  function setDraft(next: Draft | undefined) {
+    if (editRequest) consumeRequest?.();
+    setLocalDraft(next);
+  }
   const [date, setDate] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
@@ -64,6 +77,10 @@ export function AgendaActions({
     draft &&
     (draft.revision !== calendar.calendarRevision ||
       !options.includes(draft.mode));
+  const titleField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editRequest && !busy) titleField.current?.focus();
+  }, [editRequest, busy]);
   const restricted = reservedDay(date, context);
   const collision =
     (mode === "move" || mode === "copy") &&
@@ -194,6 +211,7 @@ export function AgendaActions({
                 <label>
                   {m.planner_form_plan_title()}
                   <input
+                    ref={titleField}
                     name="title"
                     className={field}
                     defaultValue={plan.title ?? ""}

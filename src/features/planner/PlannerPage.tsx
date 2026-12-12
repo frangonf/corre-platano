@@ -7,6 +7,7 @@ import {
   rememberedCalendarDate,
   reportedEffort,
 } from "./journal";
+import { WeekOverview } from "./WeekOverview";
 import { MonthCalendar } from "./MonthCalendar";
 import {
   actualSummary,
@@ -244,6 +245,8 @@ function WeekList({
 
 function CalendarSurface({
   context,
+  weeks,
+  onEdit,
   sessionActions,
   loadingCalendar,
   addButton,
@@ -254,6 +257,8 @@ function CalendarSurface({
   onSelectActivity,
 }: {
   context: PlanningContext | undefined;
+  weeks: PlannerCalendar["weeks"];
+  onEdit: (plan: Plan) => void;
   sessionActions: (plan: Plan) => ReactNode;
   loadingCalendar: boolean;
   addButton: ReactNode;
@@ -306,14 +311,26 @@ function CalendarSurface({
       </div>
       {view === "month" ? (
         <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-          <MonthCalendar
-            context={context}
-            loading={loadingCalendar}
-            plans={plans}
-            actualActivities={actualActivities}
-            selectedDate={selectedDate}
-            onSelectDate={onSelectDate}
-          />
+          <div className="min-w-0">
+            <MonthCalendar
+              context={context}
+              loading={loadingCalendar}
+              plans={plans}
+              actualActivities={actualActivities}
+              selectedDate={selectedDate}
+              onSelectDate={onSelectDate}
+            />
+            {!loadingCalendar && weeks && (
+              <WeekOverview
+                weeks={weeks}
+                day={selectedDate}
+                plans={plans}
+                context={context}
+                select={onSelectDate}
+                edit={onEdit}
+              />
+            )}
+          </div>
           <section className="bg-surface min-w-0 rounded-3xl border border-white/10 p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -516,6 +533,11 @@ export function PlannerPage({
   const [formError, setFormError] = useState<string>();
   const [undoKey, setUndoKey] = useState<string>();
 
+  const [quickEdit, requestEdit] = useState<{
+    id: string;
+    key: string;
+    revision: number;
+  }>();
   const selectDate = (date: string) => {
     if (
       !date ||
@@ -524,6 +546,7 @@ export function PlannerPage({
       date > "9999-12-31"
     )
       return;
+    requestEdit(undefined);
     onViewDate?.(date);
     propose(undefined);
     setSelectedDate(date);
@@ -729,10 +752,23 @@ export function PlannerPage({
       ) : (
         <div className="space-y-3">
           <CalendarSurface
-            context={planningContext ?? undefined}
+            weeks={calendar.weeks}
+            onEdit={(p) => {
+              selectDate(p.localDate);
+              requestEdit({
+                id: p.id,
+                key: crypto.randomUUID(),
+                revision: calendar.calendarRevision,
+              });
+            }}
+            context={schedule}
             sessionActions={(plan) =>
               planningContext && (
                 <AgendaActions
+                  editRequest={
+                    quickEdit?.id === plan.id ? quickEdit : undefined
+                  }
+                  consumeRequest={() => requestEdit(undefined)}
                   plan={plan}
                   calendar={calendar}
                   context={planningContext}

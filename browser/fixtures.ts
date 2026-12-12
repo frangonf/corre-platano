@@ -80,6 +80,18 @@ export function responses(empty: boolean, review: boolean) {
     list_activities: empty ? [] : [activity],
     list_duplicate_candidates: [],
     planner_calendar: {
+      weeks: empty
+        ? {}
+        : {
+            "2026-03-16": {
+              planned: plans.length,
+              plannedSeconds: plans.length * 1800,
+              plannedMetres: null,
+              recorded: 1,
+              recordedSeconds: 2400,
+              recordedMetres: 6000,
+            },
+          },
       calendarRevision: 1,
       plans,
       templates: [],

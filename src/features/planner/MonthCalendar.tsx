@@ -18,6 +18,7 @@ import {
   fullCalendarDate,
 } from "@/lib/date";
 import { formattingLocale } from "@/lib/locale";
+import { overlaps } from "./calendar-week";
 import { reservedDay } from "./reschedule";
 import type {
   CalendarActualActivity,
@@ -148,6 +149,7 @@ export function MonthCalendar({
     plans.filter(inRange),
     actualActivities.filter(inRange),
   );
+  const conflicts = overlaps(plans.filter(inRange));
   const reserved = new Set(
     days.map((d) => d.toString()).filter((day) => reservedDay(day, context)),
   );
@@ -271,6 +273,7 @@ export function MonthCalendar({
           const items = entries.get(key) ?? [];
           const label = [
             fullCalendarDate(date),
+            ...(conflicts.has(key) ? [m.overview_overlap()] : []),
             ...(reserved.has(key) ? [m.schedule_blocked()] : []),
             ...items.map((item) =>
               [item.title, item.detail].filter(Boolean).join(" · "),
@@ -289,7 +292,7 @@ export function MonthCalendar({
               disabled={date.year < 1 || date.year > 9999}
               onClick={() => onSelectDate(key)}
               onKeyDown={(e) => navigate(e, date)}
-              className={`flex min-h-12 min-w-0 flex-col items-center justify-start gap-1 rounded-xl py-1 text-sm hover:bg-white/10 focus-visible:z-10 focus-visible:outline-white motion-safe:transition-colors sm:min-h-[4.25rem] sm:px-1 ${isSelected ? "ring-brand bg-yellow-300/10 ring-2 ring-inset" : date.month !== anchor.month ? "text-stone-400" : items.length ? "bg-white/[0.065]" : date.dayOfWeek > 5 ? "bg-white/[0.03] text-stone-300" : "text-stone-200"}`}
+              className={`${conflicts.has(key) ? "outline-2 -outline-offset-2 outline-orange-300" : ""} flex min-h-12 min-w-0 flex-col items-center justify-start gap-1 rounded-xl py-1 text-sm hover:bg-white/10 focus-visible:z-10 focus-visible:outline-white motion-safe:transition-colors sm:min-h-[4.25rem] sm:px-1 ${isSelected ? "ring-brand bg-yellow-300/10 ring-2 ring-inset" : date.month !== anchor.month ? "text-stone-400" : items.length ? "bg-white/[0.065]" : date.dayOfWeek > 5 ? "bg-white/[0.03] text-stone-300" : "text-stone-200"}`}
             >
               <span
                 className={`flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full font-semibold ${key === today ? "bg-brand px-1 text-stone-950" : ""}`}
