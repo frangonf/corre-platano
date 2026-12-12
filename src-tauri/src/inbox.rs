@@ -91,6 +91,50 @@ fn paths(_: &tauri::AppHandle, _: &str) -> Result<Option<Vec<FilePath>>, String>
     Ok(None)
 }
 
+#[derive(Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Exercise {
+    key: String,
+    source: String,
+    local_date: String,
+    local_time: String,
+    sport: String,
+    duration_seconds: u64,
+}
+
+#[tauri::command]
+pub async fn exercise_sessions(app: tauri::AppHandle) -> Result<Vec<Exercise>, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Requires Health Connect".into())
+    }
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager as _;
+        #[derive(serde::Deserialize)]
+        struct Page {
+            sessions: Vec<Exercise>,
+        }
+        let page: Page = app
+            .state::<tauri::plugin::PluginHandle<tauri::Wry>>()
+            .run_mobile_plugin_async("sessions", ())
+            .await
+            .map_err(|_| "Exercise data unavailable")?;
+        Ok(page
+            .sessions
+            .into_iter()
+            .map(|mut row| {
+                row.key = format!(
+                    "hc-{}",
+                    sha256(format!("{}:{}", row.source, row.key).as_bytes())
+                );
+                row
+            })
+            .collect())
+    }
+}
+
 #[derive(Serialize)]
 pub struct Scan {
     configured: bool,

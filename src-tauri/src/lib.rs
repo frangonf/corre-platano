@@ -100,6 +100,7 @@ pub fn run() {
             insights::training_insights,
             atlas::route_atlas,
             inbox::workout_inbox,
+            inbox::exercise_sessions,
             commands::activities::activity_detail,
             commands::activities::list_activities,
             commands::activities::list_duplicate_candidates,

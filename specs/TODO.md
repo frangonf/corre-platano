@@ -19,6 +19,8 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 - S16 adds a rehearsal of backup validation in an isolated workspace. Signed upgrades, physical performance, TalkBack and real training-cycle acceptance still require the owner and device.
 - S17 adds seven days of context to Today with session links, effort prompts and unlinked plan review. No automatic plan mutations.
 
+- S18 adds explicit [Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started) review on Android 14+. Read the latest 100 exercise records within 28 days and show supported runs and walks. Compare the source package, start, elapsed time and same-day calendar entries before saving a manual summary. FIT remains the detailed source. To validate Zepp, record a known run and walk, verify origin, offset, duplicates and revocation, then repeat after synchronizing the watch. Store declaration, actual Zepp write support and device data remain unverified.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
