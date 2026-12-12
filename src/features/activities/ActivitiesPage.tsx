@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { ArrowRightLeft, ChevronRight, Search } from "lucide-react";
+import { ComparisonGrid } from "@/features/tracking/TrackingPage";
+import type { TrackingApi } from "@/lib/tracking";
 import { Button } from "@/components/ui/button";
 import { m } from "@/paraglide/messages.js";
 import { formatLocalDateWithYear } from "@/lib/date";
@@ -27,6 +30,7 @@ const sportFilters = ["all", "running", "walking"] as const;
 export type SportFilter = (typeof sportFilters)[number];
 
 type ActivitiesPageProps = {
+  tracking?: Pick<TrackingApi, "createSavedComparison">;
   api: ActivityLibraryApi;
   onSelectActivity: (activityId: string) => void;
   sportFilter?: SportFilter;
@@ -36,12 +40,28 @@ type ActivitiesPageProps = {
 
 export function ActivitiesPage({
   api,
+  tracking,
   onSelectActivity,
   sportFilter = "all",
   importJobId,
   onSportFilterChange,
 }: ActivitiesPageProps) {
   const queryClient = useQueryClient();
+  const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const [name, setName] = useState("");
+  const comparison = useMutation({
+    mutationFn: async (api: Pick<TrackingApi, "createSavedComparison">) =>
+      api.createSavedComparison({
+        name: name.trim(),
+        activityIds: selection ?? [],
+      }),
+    onSuccess: async () => {
+      setSelection(null);
+      setName("");
+      await queryClient.invalidateQueries({ queryKey: ["tracking-dashboard"] });
+    },
+  });
   const [selectedJobId, setSelectedJobId] = useState<number>();
   const currentJobId = importJobId ?? selectedJobId;
   const activities = useQuery({
@@ -124,15 +144,35 @@ export function ActivitiesPage({
     );
   }
 
-  const visibleActivities =
-    sportFilter === "all"
-      ? activities.data
-      : activities.data.filter((activity) => activity.sport === sportFilter);
+  const term = query.trim().toLocaleLowerCase();
+  const visibleActivities = activities.data.filter(
+    (a) =>
+      (sportFilter === "all" || a.sport === sportFilter) &&
+      (!term ||
+        [
+          a.localDate,
+          formatLocalDateWithYear(a.localDate),
+          sportName(a.sport),
+          a.note,
+          formatDistance(a.distanceM),
+        ]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(term)),
+  );
+  const selected = selection;
+  function toggle(id: string) {
+    setSelection((previous) =>
+      previous?.includes(id)
+        ? previous.filter((value) => value !== id)
+        : [...(previous ?? []), id],
+    );
+  }
 
   return (
     <section aria-label={m.activities_page_title()} className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-black">{m.activities_page_title()}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="page-title">{m.activities_page_title()}</h1>
         <Button
           disabled={importMutation.isPending}
           onClick={() => importMutation.mutate()}
@@ -142,6 +182,40 @@ export function ActivitiesPage({
             : m.activities_import_button()}
         </Button>
       </div>
+      {importMutation.isError && <p role="alert">{m.ux_first_failed()}</p>}
+      {activities.data.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="border-divider bg-surface focus-within:ring-brand flex min-w-0 flex-[1_1_12rem] items-center gap-2 rounded-2xl border px-3 focus-within:ring-2">
+            <Search
+              aria-hidden="true"
+              size={18}
+              className="shrink-0 text-stone-400"
+            />
+            <input
+              type="search"
+              className="min-w-0 flex-1 bg-transparent focus-visible:outline-none"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label={m.ux_search()}
+              placeholder={m.ux_search()}
+            />
+          </label>
+          {tracking && activities.data.length > 1 && (
+            <Button
+              variant="outline"
+              aria-pressed={selected !== null}
+              disabled={comparison.isPending}
+              onClick={() => {
+                comparison.reset();
+                setSelection(selected ? null : []);
+              }}
+            >
+              <ArrowRightLeft size={16} aria-hidden="true" />
+              {selected ? m.ux_close_compare() : m.ux_compare()}
+            </Button>
+          )}
+        </div>
+      )}
       {onSportFilterChange ? (
         <div
           role="group"
@@ -151,6 +225,7 @@ export function ActivitiesPage({
           {sportFilters.map((filter) => (
             <Button
               key={filter}
+              aria-pressed={sportFilter === filter}
               variant={sportFilter === filter ? "default" : "outline"}
               onClick={() => onSportFilterChange(filter)}
             >
@@ -178,7 +253,80 @@ export function ActivitiesPage({
         cancelling={cancelMutation.isPending}
         onCancel={(jobId) => cancelMutation.mutate(jobId)}
       />
-      {visibleActivities.length === 0 ? (
+      {selected && tracking && (
+        <form
+          className="panel space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (
+              !comparison.isPending &&
+              name.trim() &&
+              selected.length >= 2 &&
+              selected.every((id) => activities.data.some((a) => a.id === id))
+            )
+              comparison.mutate(tracking);
+          }}
+        >
+          <h2 className="font-bold">{m.tracking_comparison_form_title()}</h2>
+          <p className="text-sm text-stone-300">
+            {m.tracking_comparison_form_hint()} {m.tracking_comparison_note()}
+          </p>
+          {selected.map((id, index) => {
+            const a = activities.data.find((item) => item.id === id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className="block min-h-11 w-full text-left text-sm text-yellow-200"
+                disabled={comparison.isPending}
+                onClick={() => toggle(id)}
+              >
+                {index + 1}.{" "}
+                {a
+                  ? formatLocalDateWithYear(a.localDate) +
+                    " · " +
+                    formatDistance(a.distanceM)
+                  : m.activities_detail_unavailable()}{" "}
+                · {m.ux_remove_selection()}
+              </button>
+            );
+          })}
+          <input
+            className="border-divider w-full rounded-xl border bg-stone-950 px-3"
+            value={name}
+            disabled={comparison.isPending}
+            required
+            aria-label={m.tracking_comparison_name_label()}
+            placeholder={m.tracking_comparison_name_label()}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button
+            type="submit"
+            disabled={
+              comparison.isPending ||
+              !name.trim() ||
+              selected.length < 2 ||
+              !selected.every((id) => activities.data.some((a) => a.id === id))
+            }
+          >
+            {m.tracking_comparison_save_button()}
+          </Button>
+          {comparison.isError && <p role="alert">{m.common_error_generic()}</p>}
+        </form>
+      )}
+      {comparison.data && <ComparisonGrid comparisons={[comparison.data]} />}
+      {visibleActivities.length === 0 && term ? (
+        <div className="panel">
+          <p>{m.ux_no_results()}</p>
+          <Button
+            className="mt-3"
+            variant="outline"
+            onClick={() => setQuery("")}
+          >
+            {m.ux_clear_search()}
+          </Button>
+        </div>
+      ) : visibleActivities.length === 0 ? (
         <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-6">
           <h2 className="text-xl font-bold">
             {activities.data.length === 0
@@ -192,39 +340,66 @@ export function ActivitiesPage({
           </p>
         </section>
       ) : (
-        <ul className="divide-y divide-stone-800 rounded-3xl border border-white/10 bg-white/[0.035]">
-          {visibleActivities.map((activity) => (
-            <li key={activity.id} className="p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
+        <ul>
+          {visibleActivities.map((activity) => {
+            const chosen = selected?.includes(activity.id) ?? false;
+            return (
+              <li key={activity.id} className="action-row flex-wrap">
+                <div className="min-w-0 flex-[1_1_10rem]">
                   <p className="text-sm text-stone-400">
                     {formatLocalDateWithYear(activity.localDate)}
                   </p>
-                  <h2 className="text-lg font-bold capitalize">
+                  <h2 className="mt-1 font-bold capitalize">
                     {sportName(activity.sport)}
                   </h2>
-                  <p className="mt-2">
+                  <p className="text-lg font-semibold">
                     <span>{formatDistance(activity.distanceM)}</span> ·{" "}
                     <span>{formatDuration(activity.timerSeconds)}</span>
                   </p>
-                  <p className="mt-1 text-sm text-stone-400">
+                  <p className="text-xs text-stone-300">
                     {m.activities_lap_count({ count: activity.lapCount })}
+                    {activity.sessionRpe != null
+                      ? " · " + m.ux_rpe({ value: activity.sessionRpe })
+                      : null}
                   </p>
-                  {activity.duplicateStatus === "needs_review" ? (
-                    <p className="mt-2 text-sm text-amber-300">
+                  {activity.note && (
+                    <p className="mt-1 line-clamp-2 text-sm text-stone-300">
+                      {activity.note}
+                    </p>
+                  )}
+                  {activity.duplicateStatus === "needs_review" && (
+                    <p className="text-sm text-amber-200">
                       {m.activities_duplicate_needs_review()}
                     </p>
-                  ) : null}
+                  )}
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() => onSelectActivity(activity.id)}
-                >
-                  {m.activities_view_button()}
-                </Button>
-              </div>
-            </li>
-          ))}
+                {selected ? (
+                  <Button
+                    variant={chosen ? "default" : "outline"}
+                    aria-pressed={chosen}
+                    disabled={
+                      comparison.isPending || (!chosen && selected.length >= 4)
+                    }
+                    onClick={() => toggle(activity.id)}
+                  >
+                    {chosen
+                      ? m.ux_selected({
+                          index: selected.indexOf(activity.id) + 1,
+                        })
+                      : m.ux_select()}
+                  </Button>
+                ) : (
+                  <button
+                    className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-yellow-300"
+                    onClick={() => onSelectActivity(activity.id)}
+                  >
+                    {m.activities_view_button()}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

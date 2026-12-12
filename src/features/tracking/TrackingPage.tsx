@@ -272,7 +272,11 @@ function AchievementCard({ achievement }: { achievement: Achievement }) {
   );
 }
 
-function ComparisonGrid({ comparisons }: { comparisons: SavedComparison[] }) {
+export function ComparisonGrid({
+  comparisons,
+}: {
+  comparisons: SavedComparison[];
+}) {
   if (comparisons.length === 0) {
     return <EmptyState>{m.tracking_comparisons_empty()}</EmptyState>;
   }
