@@ -1,3 +1,4 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
 import {
   createViewMonthGrid,
   type CalendarEventExternal,
@@ -16,7 +17,11 @@ import {
   formatLocalDateWithYear,
   localDateOffset,
 } from "@/lib/date";
-import { formatDistance, formatDuration } from "@/features/activities/format";
+import {
+  formatDistance,
+  formatDuration,
+  sportName,
+} from "@/features/activities/format";
 import { m } from "@/paraglide/messages.js";
 import type {
   CalendarActualActivity,
@@ -63,7 +68,10 @@ function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
 }
 
 function planTitle(plan: Plan): string {
-  return plan.title?.trim() || m.planner_title_fallback({ sport: plan.sport });
+  return (
+    plan.title?.trim() ||
+    m.planner_title_fallback({ sport: sportName(plan.sport) })
+  );
 }
 
 function planStatusLabel(status: Plan["status"]): string {
@@ -84,7 +92,7 @@ function scheduleXEventId(prefix: string, sourceId: string): string {
 }
 
 function actualTitle(actual: CalendarActualActivity): string {
-  const values = { sport: actual.sport };
+  const values = { sport: sportName(actual.sport) };
   return actual.origin === "fit"
     ? m.planner_actual_title_recorded(values)
     : m.planner_actual_title_manual(values);
@@ -212,7 +220,7 @@ function targetSummary(plan: Plan): string {
   if (plan.targetDistanceM) {
     parts.push(
       m.common_distance_km({
-        value: (plan.targetDistanceM / 1_000).toFixed(2),
+        value: formatDecimal(plan.targetDistanceM / 1_000, 2),
       }),
     );
   }
@@ -236,6 +244,7 @@ function MonthCalendar({
     {
       views: [createViewMonthGrid()],
       defaultView: "month-grid",
+      locale: formattingLocale(),
       selectedDate: Temporal.PlainDate.from(selectedDate),
       firstDayOfWeek: 1,
       timezone: "Europe/Madrid",
@@ -332,9 +341,12 @@ function WeekList({
           ←
         </button>
         <p className="text-center text-sm font-semibold">
-          {monday.toLocaleString("en-GB", { day: "numeric", month: "short" })}
+          {monday.toLocaleString(formattingLocale(), {
+            day: "numeric",
+            month: "short",
+          })}
           {" – "}
-          {sunday.toLocaleString("en-GB", {
+          {sunday.toLocaleString(formattingLocale(), {
             day: "numeric",
             month: "short",
             year: "numeric",
@@ -378,7 +390,9 @@ function WeekList({
                 <span
                   className={`block text-xs font-semibold uppercase ${isSelected ? "text-stone-700" : "text-stone-400"}`}
                 >
-                  {date.toLocaleString("en-GB", { weekday: "short" })}
+                  {date.toLocaleString(formattingLocale(), {
+                    weekday: "short",
+                  })}
                 </span>
                 <span className="mt-1 block text-xl font-semibold">
                   {date.day}
@@ -499,7 +513,7 @@ function CalendarSurface({
           <h2 className="text-lg font-semibold">
             {m.planner_agenda_heading({
               weekday: Temporal.PlainDate.from(selectedDate).toLocaleString(
-                "en-GB",
+                formattingLocale(),
                 { weekday: "long" },
               ),
               date: formatLocalDateWithYear(selectedDate),
@@ -1367,14 +1381,16 @@ function JournalAndTemplates({
                 className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-4"
               >
                 <div>
-                  <p className="font-semibold capitalize">{activity.sport}</p>
+                  <p className="font-semibold capitalize">
+                    {sportName(activity.sport)}
+                  </p>
                   <p className="text-sm text-stone-400">
                     {formatLocalDate(activity.localDate)} ·{" "}
                     {m.planner_duration_minutes({
                       value: Math.round(activity.durationSeconds / 60),
                     })}
                     {activity.distanceM
-                      ? ` · ${m.common_distance_km({ value: (activity.distanceM / 1_000).toFixed(2) })}`
+                      ? ` · ${m.common_distance_km({ value: formatDecimal(activity.distanceM / 1_000, 2) })}`
                       : ` · ${m.planner_journal_distance_unknown()}`}
                   </p>
                 </div>
@@ -1484,7 +1500,7 @@ function PlanCards({
             {plan.targetDurationSeconds && plan.targetDistanceM ? " · " : ""}
             {plan.targetDistanceM
               ? m.common_distance_km({
-                  value: (plan.targetDistanceM / 1000).toFixed(2),
+                  value: formatDecimal(plan.targetDistanceM / 1000, 2),
                 })
               : ""}
           </p>
@@ -1551,7 +1567,7 @@ function PlanCards({
                         >
                           {m.planner_link_option_suggestion({
                             date: formatLocalDate(suggestion.localDate),
-                            sport: suggestion.sport,
+                            sport: sportName(suggestion.sport),
                             origin: suggestion.origin,
                           })}
                         </option>
@@ -1560,7 +1576,7 @@ function PlanCards({
                         <option key={activity.id} value={activity.id}>
                           {m.planner_link_option_activity({
                             date: formatLocalDate(activity.localDate),
-                            sport: activity.sport,
+                            sport: sportName(activity.sport),
                           })}
                         </option>
                       ))}
@@ -1600,7 +1616,7 @@ function PlanCards({
                   ·{" "}
                   {plan.distanceDeltaM !== undefined
                     ? m.common_distance_km({
-                        value: (plan.distanceDeltaM / 1_000).toFixed(2),
+                        value: formatDecimal(plan.distanceDeltaM / 1_000, 2),
                       })
                     : m.common_distance_unavailable()}
                 </p>

@@ -210,6 +210,8 @@ pub struct Achievement {
     pub key: String,
     pub kind: String,
     pub label: String,
+    /// Standard in metres for lap and rolling records, seconds for duration efforts.
+    pub target: f64,
     pub activity_id: String,
     pub local_date: String,
     pub sport: String,
@@ -454,6 +456,7 @@ impl LibraryStorage {
                 let achievement = Achievement {
                     key: format!("source-lap:{sport}:{standard_m}"),
                     kind: "sourceLap".to_owned(),
+                    target: *standard_m,
                     label: format!("Fastest recorded {label} lap"),
                     activity_id: activity_id.clone(),
                     local_date: local_date.clone(),
@@ -1159,6 +1162,7 @@ fn effort_achievements(data: &SessionMetricData) -> Vec<Achievement> {
         achievements.push(Achievement {
             key: format!("duration:{}:{duration}", data.session.sport),
             kind: "durationEffort".to_owned(),
+            target: coverage.total_seconds,
             label: format!("Best {} effort", format_duration_label(duration)),
             activity_id: data.session.activity_id.clone(),
             local_date: data.session.local_date.clone(),
@@ -1206,6 +1210,7 @@ fn effort_achievements(data: &SessionMetricData) -> Vec<Achievement> {
             achievements.push(Achievement {
                 key: format!("rolling-distance:{}:{target_m}", data.session.sport),
                 kind: "rollingDistance".to_owned(),
+target:target_m,
                 label: format!("Best rolling {label}"),
                 activity_id: data.session.activity_id.clone(),
                 local_date: data.session.local_date.clone(),

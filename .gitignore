@@ -67,6 +67,7 @@
 !/scripts/android-tooling.test.ts
 !/scripts/android-tooling.ts
 !/scripts/compile-messages.ts
+!/scripts/ui-copy.test.ts
 !/scripts/run-android.ts
 !/tsconfig.app.json
 !/tsconfig.json

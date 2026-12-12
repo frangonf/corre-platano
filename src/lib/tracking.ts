@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import type { ActivityListItem } from "./activity-library";
 
 export type GoalCadence = "weekly" | "monthly" | "annual";
@@ -61,6 +62,8 @@ export type Achievement = {
   key: string;
   kind: "sourceLap" | "durationEffort" | "rollingDistance";
   label: string;
+  /** Metres for lap and rolling records, seconds for duration efforts. */
+  target: number;
   activityId: string;
   localDate: string;
   sport: string;
@@ -129,3 +132,25 @@ export type TrackingApi = {
   removeActivity: (activityId: string) => Promise<number>;
   restoreActivity: (activityId: string) => Promise<number>;
 };
+
+export function achievementLabel({
+  kind,
+  target,
+}: Pick<Achievement, "kind" | "target">): string {
+  if (kind === "durationEffort") {
+    const duration =
+      target % 60 === 0
+        ? m.common_minutes({ value: target / 60 })
+        : m.common_seconds({ value: target });
+    return m.tracking_achievement_duration({ duration });
+  }
+  const distance =
+    target === 1609.344
+      ? m.tracking_distance_mile()
+      : target < 1000
+        ? m.common_metres({ value: target })
+        : m.common_distance_km({ value: target / 1000 });
+  return kind === "sourceLap"
+    ? m.tracking_achievement_lap({ distance })
+    : m.tracking_achievement_rolling({ distance });
+}

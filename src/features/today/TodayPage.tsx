@@ -1,3 +1,4 @@
+import { formatDecimal } from "@/lib/locale";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Settings } from "lucide-react";
@@ -327,7 +328,7 @@ function TrendCard({
     <article className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
       <h2 className="text-xs font-semibold text-stone-400">{label}</h2>
       <p className="mt-3 text-3xl font-black">
-        {value === undefined ? "—" : value.toFixed(1)}
+        {value === undefined ? "—" : formatDecimal(value, 1)}
         <span className="ml-2 text-sm font-medium text-stone-400">{unit}</span>
       </p>
     </article>

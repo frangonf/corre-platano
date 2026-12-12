@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { z } from "zod";
 
 import type { ChartChannel, ChartTimeRange } from "@/lib/tauri-metrics";
@@ -18,7 +19,7 @@ export const activityDetailSearchSchema = z
       .string()
       .regex(
         /^(pace|heart_rate|elevation|cadence|stride_length)(,(pace|heart_rate|elevation|cadence|stride_length))*$/,
-        "channels must contain one or more supported chart channels",
+        m.activities_channels_invalid(),
       )
       .optional(),
     lap: z.coerce.number().int().min(0).optional(),
@@ -34,7 +35,7 @@ export const activityDetailSearchSchema = z
       context.addIssue({
         code: "custom",
         path: ["segmentStart"],
-        message: "segmentStart and segmentEnd must be provided together",
+        message: m.activities_segment_incomplete(),
       });
     } else if (
       search.segmentStart !== undefined &&
@@ -44,7 +45,7 @@ export const activityDetailSearchSchema = z
       context.addIssue({
         code: "custom",
         path: ["segmentEnd"],
-        message: "segmentEnd must be greater than segmentStart",
+        message: m.activities_segment_invalid(),
       });
     }
   });

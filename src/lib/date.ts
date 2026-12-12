@@ -1,3 +1,4 @@
+import { formattingLocale } from "@/lib/locale";
 import { Temporal } from "temporal-polyfill";
 
 export function localDateOffset(days: number): string {
@@ -9,7 +10,7 @@ export function localDateOffset(days: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** Formats an ISO calendar date such as 2026-01-05 as "5 Jan 2026". */
+/** Formats an ISO calendar date such as 2026-01-05 as "5 Jan". */
 export function formatLocalDate(isoDate: string): string {
   return formatPlainDate(isoDate, { day: "numeric", month: "short" });
 }
@@ -28,7 +29,10 @@ function formatPlainDate(
   options: Intl.DateTimeFormatOptions,
 ): string {
   try {
-    return Temporal.PlainDate.from(isoDate).toLocaleString("en-GB", options);
+    return Temporal.PlainDate.from(isoDate).toLocaleString(
+      formattingLocale(),
+      options,
+    );
   } catch {
     return isoDate;
   }

@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { MapProbe } from "@/features/probes/MapProbe";
@@ -8,7 +9,10 @@ export const Route = createFileRoute("/probes/map")({
   // `import.meta.env` check folds at build time so shipped builds drop these.
   component: () =>
     import.meta.env.DEV || import.meta.env.VITE_ENABLE_PROBES === "1" ? (
-      <ProbeScreen title="Map probe" closeLabel="Close map probe">
+      <ProbeScreen
+        title={m.settings_probe_map_link()}
+        closeLabel={m.probe_map_close()}
+      >
         <MapProbe />
       </ProbeScreen>
     ) : (

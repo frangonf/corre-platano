@@ -1,7 +1,11 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
+import { metricUnit } from "./format";
 import {
   metricLabel,
+  metricReason,
   type ActivityMetricsReport,
   type MetricResult,
+  type MetricQualityFlag,
   type SourceMetadata,
 } from "@/lib/tauri-metrics";
 import { useQuery } from "@tanstack/react-query";
@@ -155,7 +159,7 @@ function metricKey(result: MetricResult, index: number): string {
   return `${result.metric}:${result.coverage?.coveredSeconds ?? "none"}:${index}`;
 }
 
-const FLAG_LABELS: Record<string, () => string> = {
+const FLAG_LABELS: Record<MetricQualityFlag, () => string> = {
   insufficient_coverage: m.activities_flag_insufficient_coverage,
   assumed_unpaused_timeline: m.activities_flag_assumed_unpaused_timeline,
   reconstructed_inputs: m.activities_flag_reconstructed_inputs,
@@ -168,11 +172,12 @@ const FLAG_LABELS: Record<string, () => string> = {
 function MetricRow({ result }: { result: MetricResult }) {
   const coverage = result.coverage
     ? m.activities_metric_coverage({
-        value: (
+        value: formatDecimal(
           (result.coverage.coveredSeconds /
             Math.max(result.coverage.totalSeconds, 1)) *
-          100
-        ).toFixed(1),
+            100,
+          1,
+        ),
       })
     : null;
   return (
@@ -199,7 +204,7 @@ function MetricRow({ result }: { result: MetricResult }) {
               key={flag}
               className="rounded-full border border-amber-300/30 bg-amber-300/5 px-2 py-0.5 text-[11px] text-amber-200"
             >
-              {FLAG_LABELS[flag]?.() ?? flag}
+              {FLAG_LABELS[flag]?.() ?? m.activities_flag_unknown()}
             </li>
           ))}
         </ul>
@@ -207,8 +212,8 @@ function MetricRow({ result }: { result: MetricResult }) {
       {result.unavailableReason ? (
         <p className="mt-2 text-xs leading-5 text-stone-500">
           {result.value === null
-            ? result.unavailableReason
-            : m.activities_metric_note({ reason: result.unavailableReason })}
+            ? metricReason(result)
+            : m.activities_metric_note({ reason: metricReason(result) })}
         </p>
       ) : null}
     </article>
@@ -376,10 +381,10 @@ function TrainingEffectMeter({
     <article className="rounded-2xl border border-white/10 bg-white/[0.035] p-3">
       <div className="flex justify-between gap-3 text-sm">
         <span>{label}</span>
-        <strong>{value.toFixed(1)}</strong>
+        <strong>{formatDecimal(value, 1)}</strong>
       </div>
       <meter
-        aria-label={`${label} ${value.toFixed(1)}`}
+        aria-label={`${label} ${formatDecimal(value, 1)}`}
         className="mt-2 h-3 w-full"
         min={0}
         max={maximum}
@@ -467,7 +472,7 @@ function sourceNumbers(
 }
 
 function formatInteger(value: number): string {
-  return Math.round(value).toLocaleString("en-US");
+  return Math.round(value).toLocaleString(formattingLocale());
 }
 
 function optionalInteger(value: number | null): string {
@@ -513,8 +518,8 @@ function SourceMetadataList({ metadata }: { metadata: SourceMetadata[] }) {
 
 function formatSourceMetadataValue(value: number | number[]): string {
   return Array.isArray(value)
-    ? value.map((item) => item.toFixed(1)).join(" / ")
-    : value.toFixed(1);
+    ? value.map((item) => formatDecimal(item, 1)).join(" / ")
+    : formatDecimal(value, 1);
 }
 
 function formatValue(result: MetricResult): string {
@@ -529,17 +534,17 @@ function formatValue(result: MetricResult): string {
     }
     const secondsPerKm =
       result.unit === "m/s" ? 1_000 / paceOrSpeed : paceOrSpeed;
-    return `${paceMinutesSeconds(secondsPerKm)} /km`;
+    return m.common_pace({ value: `${paceMinutesSeconds(secondsPerKm)}` });
   }
   if (result.unit === "m") {
     return m.common_distance_km({
-      value: ((result.value ?? 0) / 1000).toFixed(2),
+      value: formatDecimal((result.value ?? 0) / 1000, 2),
     });
   }
   if (result.unit === "%") {
-    return `${(result.value ?? 0).toFixed(1)}%`;
+    return `${formatDecimal(result.value ?? 0, 1)}%`;
   }
-  return `${(result.value ?? 0).toFixed(1)} ${result.unit}`;
+  return `${formatDecimal(result.value ?? 0, 1)} ${metricUnit(result.unit)}`;
 }
 
 function ZoneDistribution({ report }: { report: ActivityMetricsReport }) {
@@ -606,7 +611,7 @@ function ZoneDistribution({ report }: { report: ActivityMetricsReport }) {
                 {m.activities_zone_name({ number: bucket.zone })}
               </span>
               <span className="font-semibold text-stone-100">
-                {percentages[index]?.toFixed(1)}%
+                {formatDecimal(percentages[index] ?? 0, 1)}%
               </span>
               <span className="w-12 text-right text-stone-400">
                 {formatDuration(bucket.seconds)}
@@ -623,7 +628,7 @@ function ZoneDistribution({ report }: { report: ActivityMetricsReport }) {
                 {m.activities_zone_unclassified()}
               </span>
               <span className="font-semibold text-stone-100">
-                {((unclassifiedSeconds / total) * 100).toFixed(1)}%
+                {formatDecimal((unclassifiedSeconds / total) * 100, 1)}%
               </span>
               <span className="w-12 text-right text-stone-400">
                 {formatDuration(unclassifiedSeconds)}

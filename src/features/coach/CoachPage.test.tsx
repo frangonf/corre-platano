@@ -42,6 +42,7 @@ import {
   type CoachProposal,
 } from "@/lib/coach";
 import { m } from "@/paraglide/messages.js";
+import { formatLocalDateWithYear } from "@/lib/date";
 
 import { CoachPage } from "./CoachPage";
 import { CoachRunController } from "./run-controller";
@@ -558,7 +559,7 @@ describe("coach page", () => {
     expect(
       screen.getByText(
         m.coach_proposal_change_create({
-          target: "2026-09-21 · running · Recovery jog",
+          target: `${formatLocalDateWithYear("2026-09-21")} · ${m.common_sport_running()} · Recovery jog`,
         }),
       ),
     ).toBeVisible();

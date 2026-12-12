@@ -50,7 +50,7 @@ export async function watchOpenedFitImports(
 
 export async function selectAndStartFitImport(): Promise<ImportJob | null> {
   if (!isTauri()) {
-    throw new Error("FIT import is available in the installed application.");
+    throw new Error(m.activities_import_installed());
   }
   const selected = await openDialog({
     directory: false,

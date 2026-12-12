@@ -1,3 +1,4 @@
+import { formatDecimal } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -368,8 +369,8 @@ function SeedEditor({
       {seed ? (
         <p className="text-sm text-stone-400">
           {m.settings_profile_seed_active({
-            ctl: seed.ctl.toFixed(1),
-            atl: seed.atl.toFixed(1),
+            ctl: formatDecimal(seed.ctl, 1),
+            atl: formatDecimal(seed.atl, 1),
             date: formatLocalDate(seed.effectiveDate),
           })}
         </p>

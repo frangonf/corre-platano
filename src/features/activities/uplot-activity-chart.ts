@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 
@@ -26,11 +27,11 @@ const AREA_FILLS: Record<ChartChannel, string> = {
 };
 
 const LABELS: Record<ChartChannel, string> = {
-  pace: "Pace",
-  heart_rate: "Heart rate",
-  elevation: "Elevation",
-  cadence: "Cadence",
-  stride_length: "Stride length",
+  pace: m.chart_channel_pace(),
+  heart_rate: m.chart_channel_heart_rate(),
+  elevation: m.chart_channel_elevation(),
+  cadence: m.chart_channel_cadence(),
+  stride_length: m.chart_channel_stride_length(),
 };
 
 const MIN_PINCH_RANGE_SECONDS = 15;

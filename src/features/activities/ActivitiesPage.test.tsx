@@ -137,6 +137,11 @@ describe("activity library list", () => {
       ),
     ).toBeVisible();
     expect(screen.getByText("broken.fit")).toBeVisible();
+    expect(screen.getByText(m.activities_import_failed())).toBeVisible();
+    expect(
+      screen.getByText("FIT checksum validation failed"),
+    ).not.toBeVisible();
+    fireEvent.click(screen.getByText(m.common_technical_details()));
     expect(screen.getByText("FIT checksum validation failed")).toBeVisible();
   });
 

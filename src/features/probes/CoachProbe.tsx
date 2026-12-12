@@ -1,3 +1,5 @@
+import { formattingLocale } from "@/lib/locale";
+import { m } from "@/paraglide/messages.js";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -26,17 +28,15 @@ const PROVIDER_DETAILS: Record<
 > = {
   "opencode-go": {
     name: "OpenCode Go",
-    keyLabel: "OpenCode API key",
-    keyPlaceholder: "OpenCode key",
-    description:
-      "Pinned to deepseek-v4-flash through OpenCode Go. Automatic provider fallback is disabled.",
+    keyLabel: m.probe_coach_opencode_key(),
+    keyPlaceholder: m.probe_coach_opencode_placeholder(),
+    description: m.probe_coach_opencode_description(),
   },
   openrouter: {
     name: "OpenRouter",
-    keyLabel: "OpenRouter API key",
-    keyPlaceholder: "sk-or-v1-…",
-    description:
-      "Pinned to openai/gpt-4o-mini-2024-07-18 on OpenAI. OpenRouter fallback is disabled.",
+    keyLabel: m.probe_coach_router_key(),
+    keyPlaceholder: m.probe_coach_router_placeholder(),
+    description: m.probe_coach_router_description(),
   },
 };
 
@@ -51,11 +51,9 @@ export function CoachProbe({
   const [provider, setProvider] = useState<CoachProvider>("opencode-go");
   const [configured, setConfigured] = useState<boolean>();
   const [key, setKey] = useState("");
-  const [prompt, setPrompt] = useState(
-    "Use the local activity summary tool, then give me one concise observation.",
-  );
+  const [prompt, setPrompt] = useState<string>(m.probe_coach_prompt_default());
   const [credentialBusy, setCredentialBusy] = useState(false);
-  const [status, setStatus] = useState("Checking secure storage…");
+  const [status, setStatus] = useState(m.probe_coach_checking());
   const [activeRun, setActiveRun] = useState<string>();
   const activeRunRef = useRef<string | undefined>(undefined);
   const [output, setOutput] = useState("");
@@ -73,12 +71,17 @@ export function CoachProbe({
         if (active) {
           setConfigured(found);
           setStatus(
-            found ? `${name} key stored securely` : `No ${name} key stored`,
+            found
+              ? m.probe_coach_stored({ name })
+              : m.probe_coach_missing({ name }),
           );
         }
       })
       .catch((error: unknown) => {
-        if (active) setStatus(`Secure storage failed: ${errorMessage(error)}`);
+        if (active)
+          setStatus(
+            m.probe_coach_storage_error({ detail: errorMessage(error) }),
+          );
       });
     return () => {
       active = false;
@@ -97,9 +100,9 @@ export function CoachProbe({
       const next = await api.saveKey(provider, key);
       setKey("");
       setConfigured(next.configured);
-      setStatus(`${providerDetails.name} key stored securely`);
+      setStatus(m.probe_coach_stored({ name: providerDetails.name }));
     } catch (error) {
-      setStatus(`Secure storage failed: ${errorMessage(error)}`);
+      setStatus(m.probe_coach_storage_error({ detail: errorMessage(error) }));
     } finally {
       setCredentialBusy(false);
     }
@@ -111,9 +114,9 @@ export function CoachProbe({
       await api.deleteKey(provider);
       setConfigured(false);
       setKey("");
-      setStatus(`No ${providerDetails.name} key stored`);
+      setStatus(m.probe_coach_missing({ name: providerDetails.name }));
     } catch (error) {
-      setStatus(`Secure storage failed: ${errorMessage(error)}`);
+      setStatus(m.probe_coach_storage_error({ detail: errorMessage(error) }));
     } finally {
       setCredentialBusy(false);
     }
@@ -123,14 +126,24 @@ export function CoachProbe({
     switch (event.kind) {
       case "started":
         setMaxRounds(event.maxRounds);
-        setStatus(`Streaming via ${event.model} on ${event.upstream}`);
+        setStatus(
+          m.probe_coach_stream({
+            model: event.model,
+            upstream: event.upstream,
+          }),
+        );
         break;
       case "textDelta":
         setOutput((current) => current + event.text);
         break;
       case "toolExecuted":
         setToolEvidence(
-          `${event.name} executed · ${event.distanceMeters.toLocaleString("en-US")} m · ${event.durationSeconds.toLocaleString("en-US")} s · ${event.lapCount} laps`,
+          m.probe_coach_tool({
+            name: event.name,
+            distance: event.distanceMeters.toLocaleString(formattingLocale()),
+            duration: event.durationSeconds.toLocaleString(formattingLocale()),
+            laps: event.lapCount,
+          }),
         );
         break;
       case "roundCompleted":
@@ -139,15 +152,15 @@ export function CoachProbe({
       case "finished":
         setRound(event.rounds);
         updateActiveRun(undefined);
-        setStatus("Coach probe finished");
+        setStatus(m.probe_coach_finished());
         break;
       case "cancelled":
         updateActiveRun(undefined);
-        setStatus("Coach probe cancelled");
+        setStatus(m.probe_coach_cancelled());
         break;
       case "failed":
         updateActiveRun(undefined);
-        setStatus(`Coach probe failed: ${event.message}`);
+        setStatus(m.probe_coach_failed({ detail: event.message }));
         break;
     }
   }
@@ -158,41 +171,40 @@ export function CoachProbe({
     setToolEvidence("");
     setRound(0);
     updateActiveRun(runId);
-    setStatus("Starting native coach probe…");
+    setStatus(m.probe_coach_starting());
     void api
       .start(provider, runId, prompt, handleEvent)
       .catch((error: unknown) => {
         updateActiveRun(undefined);
-        setStatus(`Coach probe failed: ${errorMessage(error)}`);
+        setStatus(m.probe_coach_failed({ detail: errorMessage(error) }));
       });
   }
 
   async function cancelProbe() {
     if (!activeRun) return;
-    setStatus("Cancelling coach probe…");
+    setStatus(m.probe_coach_cancelling());
     try {
       await api.cancel(activeRun);
     } catch (error) {
-      setStatus(`Cancellation failed: ${errorMessage(error)}`);
+      setStatus(m.probe_coach_cancel_error({ detail: errorMessage(error) }));
     }
   }
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
       <p className="text-xs font-semibold tracking-[0.14em] text-emerald-200 uppercase">
-        S0 native provider check
+        {m.probe_coach_check()}
       </p>
-      <h2 className="mt-1 text-xl font-bold">Rig provider probe</h2>
+      <h2 className="mt-1 text-xl font-bold">{m.probe_coach_title()}</h2>
       <p className="mt-1 text-sm leading-6 text-stone-400">
-        {providerDetails.description} Output is capped at 512 tokens and five
-        model rounds.
+        {m.probe_coach_description({ provider: providerDetails.description })}
       </p>
 
       <label
         className="mt-5 block text-sm font-medium"
         htmlFor="coach-provider"
       >
-        Coach provider
+        {m.probe_coach_provider()}
       </label>
       <select
         id="coach-provider"
@@ -201,13 +213,15 @@ export function CoachProbe({
         onChange={(event) => {
           setKey("");
           setConfigured(undefined);
-          setStatus("Checking secure storage…");
+          setStatus(m.probe_coach_checking());
           setProvider(event.target.value as CoachProvider);
         }}
         className="mt-2 h-11 w-full rounded-xl border border-white/15 bg-stone-900 px-3 text-stone-50"
       >
-        <option value="opencode-go">OpenCode Go</option>
-        <option value="openrouter">OpenRouter</option>
+        <option value="opencode-go">
+          {PROVIDER_DETAILS["opencode-go"].name}
+        </option>
+        <option value="openrouter">{PROVIDER_DETAILS.openrouter.name}</option>
       </select>
 
       <label
@@ -230,22 +244,22 @@ export function CoachProbe({
         <Button
           disabled={credentialBusy || key.trim().length === 0}
           onClick={() => void saveKey()}
-          aria-label="Save key securely"
+          aria-label={m.probe_coach_save_label()}
         >
-          Save securely
+          {m.probe_coach_save()}
         </Button>
         <Button
           variant="outline"
           disabled={credentialBusy || configured !== true}
           onClick={() => void deleteKey()}
-          aria-label="Delete stored key"
+          aria-label={m.probe_coach_delete_label()}
         >
-          Delete key
+          {m.probe_coach_delete()}
         </Button>
       </div>
 
       <label className="mt-6 block text-sm font-medium" htmlFor="coach-prompt">
-        Probe prompt
+        {m.probe_coach_prompt()}
       </label>
       <textarea
         id="coach-prompt"
@@ -258,17 +272,17 @@ export function CoachProbe({
         <Button
           disabled={configured !== true || Boolean(activeRun) || !prompt.trim()}
           onClick={startProbe}
-          aria-label="Start coach probe"
+          aria-label={m.probe_coach_start_label()}
         >
-          Start probe
+          {m.probe_coach_start()}
         </Button>
         <Button
           variant="outline"
           disabled={!activeRun}
           onClick={() => void cancelProbe()}
-          aria-label="Cancel coach probe"
+          aria-label={m.probe_coach_cancel_label()}
         >
-          Cancel
+          {m.probe_coach_cancel()}
         </Button>
       </div>
 
@@ -278,7 +292,7 @@ export function CoachProbe({
       >
         <p className="text-sm font-medium text-stone-200">{status}</p>
         <p className="mt-2 text-xs text-stone-400">
-          {round} of {maxRounds} model rounds
+          {m.probe_coach_rounds({ round, maxRounds })}
         </p>
         {toolEvidence ? (
           <p className="mt-3 text-sm text-emerald-200">{toolEvidence}</p>

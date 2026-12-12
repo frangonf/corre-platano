@@ -1,3 +1,4 @@
+import { formatDecimal } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -199,7 +200,7 @@ function PackManifest({ pack }: { pack: MapPackManifest }) {
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <PackFact label={m.settings_map_fact_storage()}>
           {m.settings_map_size_value({
-            value: (pack.bytes / (1024 * 1024)).toFixed(1),
+            value: formatDecimal(pack.bytes / (1024 * 1024), 1),
           })}
         </PackFact>
         <PackFact label={m.settings_map_fact_zoom()}>
@@ -246,7 +247,7 @@ function TerrainManifest({ terrain }: { terrain: TerrainPackManifest }) {
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <PackFact label={m.settings_map_fact_storage()}>
           {m.settings_map_size_value({
-            value: (terrain.bytes / (1024 * 1024)).toFixed(1),
+            value: formatDecimal(terrain.bytes / (1024 * 1024), 1),
           })}
         </PackFact>
         <PackFact label={m.settings_map_fact_zoom()}>
@@ -286,5 +287,5 @@ function PackFact({
 }
 
 function formatCoordinate(value: number): string {
-  return value.toFixed(2).replace("-", "−");
+  return formatDecimal(value, 2).replace("-", "−");
 }

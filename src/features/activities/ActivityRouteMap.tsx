@@ -1,3 +1,4 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -528,8 +529,10 @@ export function ActivityRouteMap({
         {route.downsampled ? (
           <span>
             {m.map_positions_display({
-              display: route.displayPositionCount.toLocaleString(),
-              total: route.sourcePositionCount.toLocaleString(),
+              display:
+                route.displayPositionCount.toLocaleString(formattingLocale()),
+              total:
+                route.sourcePositionCount.toLocaleString(formattingLocale()),
             })}
           </span>
         ) : null}
@@ -610,13 +613,17 @@ function FlyoverValue({
 function formatRecordedPace(speedMps: number | null | undefined): string {
   if (speedMps === null || speedMps === undefined || speedMps <= 0) return "—";
   const secondsPerKilometre = Math.round(1_000 / speedMps);
-  return `${Math.floor(secondsPerKilometre / 60)}:${String(
-    secondsPerKilometre % 60,
-  ).padStart(2, "0")} /km`;
+  return m.common_pace({
+    value: `${Math.floor(secondsPerKilometre / 60)}:${String(
+      secondsPerKilometre % 60,
+    ).padStart(2, "0")}`,
+  });
 }
 
 function formatElevation(value: number | null): string {
-  return value === null ? "—" : `${value.toFixed(1)} m`;
+  return value === null
+    ? "—"
+    : m.common_metres({ value: formatDecimal(value, 1) });
 }
 
 function ElevationValue({
@@ -632,7 +639,9 @@ function ElevationValue({
     <div className="rounded-xl border border-white/10 bg-stone-950/40 p-2">
       <p className="text-[0.65rem] tracking-wide text-stone-500">{label}</p>
       <p className="mt-1 text-sm font-bold">
-        {value === null ? m.map_value_unavailable() : `${value.toFixed(1)} m`}
+        {value === null
+          ? m.map_value_unavailable()
+          : m.common_metres({ value: formatDecimal(value, 1) })}
       </p>
       {diagnostic ? (
         <p className="text-[0.65rem] text-stone-500">

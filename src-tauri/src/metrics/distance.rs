@@ -5,6 +5,7 @@
 //! preserved otherwise. Residuals are measured against session **and** lap
 //! totals; nothing is rescaled to force agreement (decision record D4).
 
+use super::MetricIssue;
 use super::timeline::Timeline;
 use super::{
     DISTANCE_ELIGIBLE_RESIDUAL, DISTANCE_RECONSTRUCTION_METHOD, DISTANCE_RECONSTRUCTION_VERSION,
@@ -304,11 +305,10 @@ pub fn distance_result_metric(
             }),
             flags,
         )
-        .with_unavailable_note(format!(
-            "residual session {:+.1}%, worst lap {:+.1}%",
-            reconstruction.session_residual.unwrap_or(0.0) * 100.0,
-            reconstruction.worst_lap_residual.unwrap_or(0.0) * 100.0,
-        ))
+        .with_unavailable_note(MetricIssue::Residual {
+            session: reconstruction.session_residual.unwrap_or(0.0) * 100.0,
+            lap: reconstruction.worst_lap_residual.unwrap_or(0.0) * 100.0,
+        })
 }
 
 /// Distance-weighted mean grade over reconstructed intervals with altitude
@@ -337,14 +337,13 @@ pub fn grade_metric(
         ),
     );
     let Some(reconstruction) = reconstruction else {
-        return builder.unavailable("no distance reconstruction for this session");
+        return builder.unavailable(MetricIssue::NoReconstruction);
     };
     if !reconstruction.eligible_for_records {
-        return builder
-            .unavailable("distance reconstruction is not eligible for grade calculation");
+        return builder.unavailable(MetricIssue::GradeIneligible);
     }
     let Some((rise, run)) = smoothed_grade(&reconstruction.intervals) else {
-        return builder.unavailable("no altitude-bearing distance intervals");
+        return builder.unavailable(MetricIssue::NoAltitude);
     };
     let flags = if reconstruction.recorded_samples {
         Vec::new()
@@ -376,28 +375,28 @@ pub fn gap_pace_metric(
         ),
     );
     let Some(reconstruction) = reconstruction else {
-        return builder.unavailable("no distance reconstruction for this session");
+        return builder.unavailable(MetricIssue::NoReconstruction);
     };
     if !reconstruction.eligible_for_records {
-        return builder.unavailable("distance reconstruction is not eligible for GAP calculation");
+        return builder.unavailable(MetricIssue::GapIneligible);
     }
     let Some(grade_value) = grade_metric(session, Some(reconstruction)).value else {
-        return builder.unavailable("no eligible grade for GAP");
+        return builder.unavailable(MetricIssue::NoGrade);
     };
     let flat_cost = minetti_cost(0.0);
     let grade_cost = minetti_cost(grade_value / 100.0);
     if grade_cost <= 0.0 || flat_cost <= 0.0 {
-        return builder.unavailable("grade energy cost is non-positive");
+        return builder.unavailable(MetricIssue::InvalidEnergy);
     }
     let Some(distance_m) = (reconstruction.total_m > 0.0).then_some(reconstruction.total_m) else {
-        return builder.unavailable("no reconstructed distance");
+        return builder.unavailable(MetricIssue::NoDistance);
     };
     let Some(seconds) = timeline.resolved_running_seconds.filter(|s| *s > 0.0) else {
-        return builder.unavailable("no resolved running time");
+        return builder.unavailable(MetricIssue::NoTime);
     };
     let flat_speed = distance_m / seconds * flat_cost / grade_cost;
     if flat_speed <= 0.0 {
-        return builder.unavailable("non-positive grade-adjusted speed");
+        return builder.unavailable(MetricIssue::InvalidSpeed);
     }
     let flags = if reconstruction.recorded_samples {
         Vec::new()
@@ -474,11 +473,12 @@ pub fn minetti_cost(grade: f64) -> f64 {
 }
 
 impl MetricResult {
-    fn with_unavailable_note(mut self, note: String) -> Self {
+    fn with_unavailable_note(mut self, note: MetricIssue) -> Self {
         // Approximate results carry their residual summary even when a value
         // exists, via the unavailable_reason slot reserved for it.
         if self.unavailable_reason.is_none() && self.value.is_some() {
-            self.unavailable_reason = Some(note);
+            self.unavailable_reason = Some(note.diagnostic());
+            self.issue = Some(note);
         }
         self
     }

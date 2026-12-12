@@ -1,3 +1,5 @@
+import { formatDecimal } from "@/lib/locale";
+
 import { invoke } from "@tauri-apps/api/core";
 
 import { m } from "@/paraglide/messages.js";
@@ -34,6 +36,7 @@ export type MetricResult = {
   coverage: MetricCoverage | null;
   qualityFlags: MetricQualityFlag[];
   unavailableReason: string | null;
+  issue?: MetricIssue | null;
 };
 
 export type ZoneBucket = {
@@ -310,9 +313,76 @@ export const METRIC_LABELS: Record<string, () => string> = {
   session_rpe_load: m.activities_metric_session_rpe_load,
 };
 
-/** Maps a Rust metric heading to the registry; unknown metrics keep it as-is. */
+/** A future metric must not leak its backend heading into the UI. */
 export function metricLabel(
   result: Pick<MetricResult, "label" | "metric">,
 ): string {
-  return METRIC_LABELS[result.metric]?.() ?? result.label;
+  return METRIC_LABELS[result.metric]?.() ?? m.activities_metric_unknown();
+}
+
+const ISSUE_LABELS = {
+  no_reconstruction: m.activities_reason_no_reconstruction,
+  grade_ineligible: m.activities_reason_grade_ineligible,
+  no_altitude: m.activities_reason_no_altitude,
+  gap_ineligible: m.activities_reason_gap_ineligible,
+  no_grade: m.activities_reason_no_grade,
+  invalid_energy: m.activities_reason_invalid_energy,
+  no_distance: m.activities_reason_no_distance,
+  no_time: m.activities_reason_no_time,
+  invalid_speed: m.activities_reason_invalid_speed,
+  no_timeline: m.activities_reason_no_timeline,
+  paused: m.activities_reason_paused,
+  no_overlap: m.activities_reason_no_overlap,
+  invalid_heart_rate: m.activities_reason_invalid_heart_rate,
+  missing_distance: m.activities_reason_missing_distance,
+  no_heart_rate: m.activities_reason_no_heart_rate,
+  half_missing: m.activities_reason_half_missing,
+  half_coverage: m.activities_reason_half_coverage,
+  half_heart_rate: m.activities_reason_half_heart_rate,
+  first_efficiency: m.activities_reason_first_efficiency,
+  running_only: m.activities_reason_running_only,
+  no_lap: m.activities_reason_no_lap,
+  records_ineligible: m.activities_reason_records_ineligible,
+  no_cadence_unit: m.activities_reason_no_cadence_unit,
+  no_cadence: m.activities_reason_no_cadence,
+  cadence_sport: m.activities_reason_cadence_sport,
+  no_profile: m.activities_reason_no_profile,
+  profile_range: m.activities_reason_profile_range,
+  no_rpe: m.activities_reason_no_rpe,
+  no_duration: m.activities_reason_no_duration,
+  pace_distance: m.activities_reason_pace_distance,
+  pace_time: m.activities_reason_pace_time,
+} as const;
+
+type MetricIssue =
+  | { code: keyof typeof ISSUE_LABELS }
+  | { code: "short_segment"; seconds: number }
+  | { code: "low_coverage"; percent: number }
+  | { code: "no_window"; seconds: number }
+  | { code: "residual"; session: number; lap: number };
+
+export function metricReason(result: MetricResult): string {
+  const issue = result.issue;
+  if (!issue) return m.activities_reason_unknown();
+  switch (issue.code) {
+    case "short_segment":
+      return m.activities_reason_short_segment({
+        seconds: formatDecimal(issue.seconds, 0),
+      });
+    case "low_coverage":
+      return m.activities_reason_low_coverage({
+        percent: formatDecimal(issue.percent, 1),
+      });
+    case "no_window":
+      return m.activities_reason_no_window({
+        seconds: formatDecimal(issue.seconds, 0),
+      });
+    case "residual":
+      return m.activities_reason_residual({
+        session: formatDecimal(issue.session, 1, true),
+        lap: formatDecimal(issue.lap, 1, true),
+      });
+    default:
+      return ISSUE_LABELS[issue.code]?.() ?? m.activities_reason_unknown();
+  }
 }
