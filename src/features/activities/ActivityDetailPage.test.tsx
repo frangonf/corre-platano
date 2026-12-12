@@ -739,12 +739,10 @@ describe("activity detail", () => {
     fireEvent.change(await screen.findByLabelText(m.activities_notes_label()), {
       target: { value: "Felt smooth" },
     });
-    fireEvent.change(screen.getByLabelText(m.activities_rpe_label()), {
+    fireEvent.change(screen.getByLabelText(m.finish_effort()), {
       target: { value: "6" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: m.activities_notes_save() }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: m.finish_save() }));
 
     await waitFor(() => {
       expect(updateAnnotations).toHaveBeenCalledWith({
