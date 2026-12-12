@@ -197,7 +197,7 @@ export function ActivitiesPage({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               aria-label={m.ux_search()}
-              placeholder={m.ux_search()}
+              placeholder={m.ux_search_short()}
             />
           </label>
           {tracking && activities.data.length > 1 && (

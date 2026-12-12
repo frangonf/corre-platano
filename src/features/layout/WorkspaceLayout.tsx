@@ -38,13 +38,13 @@ export function WorkspaceLayout() {
 
   return (
     <main className="min-h-screen bg-stone-950 text-stone-50">
-      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(var(--nav-height,5rem)+2rem)] sm:px-10 sm:pt-12">
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
+      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-[min(1rem,5vw)] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(var(--nav-height,5rem)+2rem)] sm:px-10 sm:pt-12">
+        <header className="@container flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3 @max-[13rem]:gap-1">
             <img
               src="/brand/correplatano-mobile-launcher.webp"
               alt=""
-              className="size-8 rounded-xl ring-1 ring-yellow-300/30"
+              className="size-8 rounded-xl ring-1 ring-yellow-300/30 @max-[13rem]:hidden"
             />
             <span className="font-semibold tracking-tight wrap-anywhere">
               {m.layout_app_name()}
@@ -98,16 +98,19 @@ function BottomNav() {
     <nav
       ref={nav}
       aria-label={m.layout_nav_region_label()}
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-stone-950/95 backdrop-blur"
+      className="@container fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-stone-950/95 backdrop-blur"
     >
-      <ul className="mx-auto flex max-w-5xl items-stretch justify-around px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <ul className="mx-auto flex max-w-5xl flex-wrap items-stretch justify-around px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
           const isActive =
             to === "/"
               ? pathname === "/"
               : pathname === to || pathname.startsWith(`${to}/`);
           return (
-            <li key={to} className="min-w-0 flex-1">
+            <li
+              key={to}
+              className="min-w-0 flex-1 @max-[19rem]:flex-[1_1_27%] @max-[19rem]:nth-2:basis-[40%]"
+            >
               <Link
                 to={to}
                 id={to === "/activities" ? "nav-activities" : undefined}
@@ -119,10 +122,13 @@ function BottomNav() {
                     : undefined
                 }
                 aria-current={isActive ? "page" : undefined}
-                className="group flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-center text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300"
+                className="group flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-center text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300 @max-[19rem]:py-0.5"
               >
-                <span className="relative flex justify-center rounded-full px-3 py-1 group-aria-[current=page]:bg-yellow-300/10">
-                  <Icon className="size-5" aria-hidden="true" />
+                <span className="relative flex justify-center rounded-full px-3 py-1 group-aria-[current=page]:bg-yellow-300/10 @max-[19rem]:px-2 @max-[19rem]:py-0.5">
+                  <Icon
+                    className="size-5 max-h-6 max-w-6 @max-[19rem]:size-[22px]"
+                    aria-hidden="true"
+                  />
                   {to === "/coach" && coachRun?.status === "streaming" ? (
                     <span
                       className="absolute -top-1 -right-1 size-2 animate-pulse rounded-full bg-emerald-300 motion-reduce:animate-none"

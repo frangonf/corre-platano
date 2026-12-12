@@ -452,7 +452,7 @@ export function CoachPage({
   }, [followLatest, messages.length, proposals.length, run?.status, run?.text]);
 
   return (
-    <section className="mt-8 flex flex-1 flex-col">
+    <section className="@container/coach mt-8 flex flex-1 flex-col">
       <header className="flex items-center gap-3">
         <button
           type="button"
@@ -642,7 +642,7 @@ export function CoachPage({
                 role="log"
                 aria-live="off"
                 aria-label={m.coach_conversation_log_label()}
-                className="h-full space-y-4 overflow-y-auto p-2 pb-64 sm:p-5 sm:pb-64"
+                className="h-full space-y-4 overflow-y-auto p-2 pb-64 sm:p-5 sm:pb-64 @max-[15rem]/coach:pb-2"
                 style={
                   keyboardVisible
                     ? { paddingBottom: `calc(${keyboardOffset}px + 16rem)` }
@@ -808,7 +808,7 @@ export function CoachPage({
 
             <form
               aria-label={m.coach_composer_label()}
-              className="fixed inset-x-0 z-20 px-4"
+              className="fixed inset-x-0 z-20 px-4 @max-[15rem]/coach:static @max-[15rem]/coach:px-0"
               style={{
                 bottom: keyboardVisible
                   ? `calc(${keyboardOffset}px + max(0.5rem, env(safe-area-inset-bottom)))`
@@ -841,7 +841,7 @@ export function CoachPage({
                         void sendMessage();
                       }
                     }}
-                    className="max-h-48 min-h-20 w-full resize-none rounded-2xl bg-stone-900 p-3 pr-16 pb-10 text-stone-50 ring-yellow-300 outline-none focus:ring-2"
+                    className="max-h-48 min-h-20 w-full resize-none rounded-2xl bg-stone-900 p-3 pr-[58px] pb-3 text-stone-50 ring-yellow-300 outline-none focus:ring-2"
                     placeholder={m.coach_prompt_placeholder()}
                   />
                   <button
@@ -866,7 +866,7 @@ export function CoachPage({
                         void sendMessage();
                       }
                     }}
-                    className="absolute right-2 bottom-2 grid size-11 place-items-center rounded-full bg-yellow-300 text-stone-950 transition-colors hover:bg-yellow-200 disabled:pointer-events-none disabled:opacity-40"
+                    className="absolute right-2 bottom-2 grid size-[44px] place-items-center rounded-full bg-yellow-300 text-stone-950 transition-colors hover:bg-yellow-200 disabled:pointer-events-none disabled:opacity-40"
                   >
                     {run?.status === "streaming" ? (
                       <Square
@@ -878,7 +878,7 @@ export function CoachPage({
                     )}
                   </button>
                 </div>
-                <div className="flex min-h-6 items-center gap-3 px-2 text-xs text-stone-400">
+                <div className="flex min-h-6 flex-wrap items-center gap-x-3 px-2 text-xs wrap-anywhere text-stone-400">
                   {visibleRun?.usage ? (
                     <span>
                       {m.coach_usage_tokens({

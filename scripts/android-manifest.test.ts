@@ -113,7 +113,7 @@ await test("offers Android back to the SPA before leaving the app", () => {
   assert.equal(addAndroidBackEventBridge(configured), configured);
 });
 
-await test("sizes the WebView above the Android software keyboard", () => {
+await test("keeps the WebView clear of cutouts, system bars and the keyboard", () => {
   const activity = addAndroidNativeInitialization(
     addAndroidBackEventBridge(`class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,12 +133,25 @@ await test("sizes the WebView above the Android software keyboard", () => {
     /SOFT_INPUT_ADJUST_NOTHING or\n\s+WindowManager\.LayoutParams\.SOFT_INPUT_STATE_UNCHANGED/,
   );
   assert.match(configured, /corre-platano:keyboard-insets/);
+  assert.match(configured, /ColorDrawable\(0xFF0C0A09.toInt\(\)\)/);
+  assert.match(configured, /isAppearanceLightStatusBars = false/);
+  assert.match(configured, /isAppearanceLightNavigationBars = false/);
   assert.match(configured, /WindowInsetsCompat\.Type\.ime\(\)\)\.bottom/);
-  assert.match(configured, /targetHeight = availableHeight - imeBottom/);
   assert.match(
     configured,
-    /params\.height = ViewGroup\.LayoutParams\.MATCH_PARENT/,
+    /Type\.systemBars\(\) or WindowInsetsCompat\.Type\.displayCutout\(\)/,
   );
+  assert.match(configured, /maxOf\(bars.bottom, insets.getInsets/);
+  assert.match(
+    configured,
+    /params\.setMargins\(bars.left, bars.top, bars.right, bottom\)/,
+  );
+  const old = configured.replace(
+    / {6}val bars =[\s\S]*?\n {6}insets\n/,
+    "      val availableHeight = view.rootView.height\n      insets\n",
+  );
+  assert.notEqual(old, configured);
+  assert.equal(addAndroidKeyboardHandling(old), configured);
   assert.equal(addAndroidKeyboardHandling(configured), configured);
   assert.equal(configured.match(/override fun onWebViewCreate/g)?.length, 1);
 });
