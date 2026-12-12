@@ -234,6 +234,19 @@ describe("coach page", () => {
     ).toBeNull();
   });
 
+  it("prepares a four-week follow-up locally without starting a conversation", async () => {
+    const api = fakeApi({ createConversation: vi.fn(), start: vi.fn() });
+    renderPage(api, () => "request-1", undefined, "", vi.fn());
+    fireEvent.click(
+      await screen.findByRole("button", { name: m.coach_follow_label() }),
+    );
+    expect(screen.getByLabelText(m.coach_prompt_label())).toHaveValue(
+      m.coach_follow_prompt(),
+    );
+    expect(api.start).not.toHaveBeenCalled();
+    expect(api.createConversation).not.toHaveBeenCalled();
+  });
+
   it("starts a fresh conversation from the default coach screen", async () => {
     const created: CoachConversation = {
       ...conversation,

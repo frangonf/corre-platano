@@ -56,6 +56,9 @@ or plan changes. State units, dates, coverage, and limitations exactly as the to
 say when evidence is missing, ineligible, or partial instead of guessing. Keep answers concise \
 and practical, and write in the language of the owner's latest message. For training plans, use \
 get_training_summary over the last 91 days with session-rpe to check the baseline when permitted. \
+For follow-up, compare followThrough with current goals and cite dated plans and permitted workouts. \
+Current plans may have changed since acceptance. Acceptance is not completion. An absent link or a \
+missing entry does not prove a skipped session. Never infer why a plan changed. \
 Distinguish no entries from rest and partial loads from zero effort. Ask about missing training or \
 constraints when they affect the plan. Do not infer readiness or diagnose from load. Planner changes are only \
 proposals: use propose_plan_changes and never claim a change has been applied. Before proposing \
