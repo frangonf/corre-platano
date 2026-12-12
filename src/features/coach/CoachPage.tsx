@@ -970,21 +970,24 @@ function SuggestedPrompts({
   onSelect: (prompt: string) => void;
 }) {
   const prompts = [
-    m.coach_suggested_prompt_1(),
-    m.coach_suggested_prompt_2(),
-    m.coach_suggested_prompt_3(),
+    ...[
+      m.coach_suggested_prompt_1(),
+      m.coach_suggested_prompt_2(),
+      m.coach_suggested_prompt_3(),
+    ].map((prompt) => ({ label: prompt, prompt })),
+    { label: m.coach_follow_label(), prompt: m.coach_follow_prompt() },
   ];
   return (
     <section className="rounded-2xl border border-dashed border-white/15 p-5">
       <div className="mt-3 flex flex-wrap gap-2">
-        {prompts.map((prompt) => (
+        {prompts.map(({ label, prompt }) => (
           <button
             key={prompt}
             type="button"
             className="min-h-11 rounded-2xl border border-white/15 px-3 py-2 text-left text-sm text-stone-300 hover:bg-white/5"
             onClick={() => onSelect(prompt)}
           >
-            {prompt}
+            {label}
           </button>
         ))}
       </div>
