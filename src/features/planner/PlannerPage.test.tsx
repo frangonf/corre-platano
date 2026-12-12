@@ -92,6 +92,40 @@ describe("PlannerPage", () => {
     localStorage.setItem("planner-selected-date", "2026-09-16");
   });
 
+  it("opens the selected day editor and previews intervals as they change", () => {
+    render(
+      <PlannerPage
+        api={plannerApi()}
+        calendar={calendar}
+        activities={[]}
+        progress={null}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByText(m.ux_add_plan({ date: formatLocalDate("2026-09-16") })),
+    );
+    expect(screen.getByLabelText(m.planner_form_plan_title())).toHaveFocus();
+    fireEvent.click(screen.getByText(m.planner_structure_heading()));
+    fireEvent.click(screen.getByLabelText(m.planner_structure_enabled()));
+    const fields = within(
+      screen.getByText(m.planner_structure_heading()).closest("details")!,
+    );
+    fireEvent.change(fields.getByLabelText(m.planner_form_repeats()), {
+      target: { value: "4" },
+    });
+    expect(
+      fields.getByText(
+        m.ux_intervals({ count: "4", work: "400", recovery: "200" }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(
+        screen.getByText(m.planner_create_heading()).closest("details")!,
+      ).getByLabelText(m.planner_form_target_minutes()),
+    ).toBeDisabled();
+  });
   it("keeps the chosen month or week date synchronized without remounting the calendar", () => {
     render(
       <PlannerPage
@@ -393,6 +427,11 @@ describe("PlannerPage", () => {
       expect.any(String),
     );
 
+    const structured = within(editor!).getByLabelText(
+      m.planner_structure_enabled(),
+    );
+    expect(structured).not.toBeChecked();
+    fireEvent.click(structured);
     fireEvent.change(
       within(editor!).getByLabelText(m.planner_form_intensity_label()),
       { target: { value: "heartRate" } },
