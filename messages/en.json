@@ -1071,5 +1071,13 @@
   "ux_remove_selection": "Deselect",
   "ux_no_results": "No activities match this search.",
   "ux_clear_search": "Clear search",
-  "ux_rpe": "Effort {value}/10"
+  "ux_rpe": "Effort {value}/10",
+  "ux_jump": "Activity sections",
+  "ux_overview": "Overview",
+  "ux_laps": "Laps",
+  "ux_notes": "Notes",
+  "ux_source": "Source",
+  "ux_charts": "Charts",
+  "ux_all_charts": "Show individual charts and distributions",
+  "ux_fewer_charts": "Hide individual charts and distributions"
 }
