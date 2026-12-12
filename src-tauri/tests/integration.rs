@@ -32,3 +32,5 @@ mod planner;
 mod storage;
 #[path = "integration/tracking.rs"]
 mod tracking;
+#[path = "integration/validation.rs"]
+mod validation;

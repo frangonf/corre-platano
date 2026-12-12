@@ -43,6 +43,10 @@ Run headlessly by default:
 mise run test:android:avd
 ```
 
+To exercise data recovery, run `mise run test:android:avd:archives`. This includes the smoke test, exports the synthetic library, saves a backup, clears the test app's state, restores and checks the imported workout. Only run it on a disposable Pixel 9/API 36 AVD. Synthetic files remain in Downloads.
+
+If installation fails with `INSTALL_FAILED_INSUFFICIENT_STORAGE`, keep the existing AVD intact. Use a fresh Pixel 9/API 36 AVD with a larger data partition (10 GiB worked for S8). Set `CORRE_PLATANO_ANDROID_AVD` to that AVD's name. Check the selected emulator before testing.
+
 To inspect the emulator window interactively:
 
 ```bash

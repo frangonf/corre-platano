@@ -35,6 +35,7 @@ import {
 } from "./activity-route-map";
 import {
   createOfflineMapStyle,
+  offlineMapRequests,
   mapControlLocale,
 } from "../probes/offline-map-style";
 import { SeekableRangeSource } from "../probes/tauri-range-source";
@@ -85,6 +86,7 @@ export const mountActivityRouteMap: ActivityRouteMapFactory = (
   const map = new maplibregl.Map({
     container: element,
     locale: mapControlLocale(),
+    transformRequest: offlineMapRequests(archiveKey, terrainArchiveKey),
     style: archiveKey ? createOfflineMapStyle(archiveKey) : blankRouteStyle(),
     center: initial ? [initial.longitude, initial.latitude] : [-8.02, 42.8],
     zoom: 12,

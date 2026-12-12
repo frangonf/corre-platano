@@ -190,7 +190,7 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
           );
         })}
       </ul>
-      <p className="mt-3 text-xs text-stone-500">
+      <p className="mt-3 text-xs text-stone-400">
         {m.settings_coach_sharing_note()}
       </p>
 
@@ -201,7 +201,7 @@ export function CoachSettings({ api = tauriCoach }: { api?: CoachApi }) {
             : m.settings_coach_key_missing())}
       </p>
       {errorDetail ? (
-        <details className="mt-2 text-xs text-stone-500">
+        <details className="mt-2 text-xs text-stone-400">
           <summary>{m.common_technical_details()}</summary>
           <pre className="whitespace-pre-wrap">{errorDetail}</pre>
         </details>

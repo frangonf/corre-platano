@@ -1,0 +1,77 @@
+appId: com.frangonf.correplatano
+name: Pixel synthetic library export and recovery
+tags:
+  - archives
+---
+# Run after the Pixel smoke, which seeds the synthetic six-kilometre workout.
+# The smoke leaves the app open. Reuse its library until both files are saved.
+- extendedWaitUntil:
+    visible:
+      id: nav-activities
+    timeout: 90000
+- tapOn:
+    id: nav-activities
+- extendedWaitUntil:
+    visible: "6.00 km.*40:00"
+    timeout: 20000
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Export my data
+    direction: DOWN
+    timeout: 60000
+# The WebView exposes the last button while it is still behind the fixed navigation.
+- scroll
+- tapOn: Export my data
+- extendedWaitUntil:
+    visible: "(?i)save"
+    timeout: 20000
+- tapOn: "(?i)save"
+- extendedWaitUntil:
+    visible: Data exported.
+    timeout: 60000
+- tapOn: Back up library
+- extendedWaitUntil:
+    visible: "(?i)save"
+    timeout: 20000
+- tapOn: "CorrePlatano.correplatano-backup"
+- eraseText: 60
+- inputText: "${ARCHIVE_ID}.correplatano-backup"
+- tapOn: "(?i)save"
+- extendedWaitUntil:
+    visible: Portable snapshot created.
+    timeout: 60000
+- launchApp:
+    clearState: true
+    permissions: {}
+- extendedWaitUntil:
+    visible:
+      id: nav-activities
+    timeout: 90000
+- tapOn:
+    id: nav-activities
+- extendedWaitUntil:
+    visible: No activities yet
+    timeout: 20000
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Export my data
+    direction: DOWN
+    timeout: 60000
+- scroll
+- tapOn: Restore library
+- extendedWaitUntil:
+    visible: "${ARCHIVE_ID}.*"
+    timeout: 20000
+- tapOn: "${ARCHIVE_ID}.*"
+- extendedWaitUntil:
+    visible: "(?i)replace library"
+    timeout: 20000
+- tapOn: "(?i)replace library"
+- extendedWaitUntil:
+    visible: Workspace restored.
+    timeout: 60000
+- tapOn:
+    id: nav-activities
+- extendedWaitUntil:
+    visible: "6.00 km.*40:00"
+    timeout: 20000

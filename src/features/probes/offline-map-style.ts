@@ -33,6 +33,28 @@ function removeIconProperties(layer: LayerSpecification): LayerSpecification {
   };
 }
 
+// MapLibre can request both TileJSON and individual tiles. Keep the protocol
+// limited to the exact archives registered for this map and local font files.
+export function offlineMapRequests(...archives: (string | undefined)[]) {
+  const keys = new Set(archives.filter(Boolean));
+  return (url: string) => {
+    const tile =
+      /^pmtiles:\/\/([a-z0-9-]+)(?:\/\d+\/\d+\/\d+(?:\.[a-z]+)?)?$/iu.exec(url);
+    if (tile && keys.has(tile[1])) return { url };
+    const resource = new URL(url, window.location.href);
+    if (
+      resource.protocol === window.location.protocol &&
+      resource.host === window.location.host &&
+      !resource.username &&
+      !resource.password &&
+      resource.pathname.startsWith("/fonts/") &&
+      resource.pathname.endsWith(".pbf")
+    )
+      return { url: resource.href };
+    throw new Error(m.map_blocked_resource());
+  };
+}
+
 export function mapControlLocale() {
   return {
     "Map.Title": m.map_control_title(),

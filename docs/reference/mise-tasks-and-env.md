@@ -39,6 +39,9 @@
 
 | Task                                   | Purpose                                                                           |
 | -------------------------------------- | --------------------------------------------------------------------------------- |
+| `mise run bench:library`               | Measure local debug Rust import and query timings on a synthetic library          |
+| `mise run bench:fixtures`              | Generate the same synthetic FIT workload in a new directory under `.cache`        |
+| `mise run bench:android:memory`        | Read app memory on the device selected with `ANDROID_SERIAL`                      |
 | `mise run android:sdk`                 | Accept licenses and install pinned SDK/NDK packages (idempotent)                  |
 | `mise run android:init`                | Install `aarch64-linux-android` Rust target and generate `src-tauri/gen/android`  |
 | `mise run android:avd:init`            | Install emulator + API 36 x86_64 image + Rust target and create the Pixel 9 AVD   |
@@ -57,6 +60,7 @@
 | `mise run distribute:android`          | Build secret-free ARM64 split APK and upload to Firebase App Distribution         |
 | `mise run test:android`                | Detect device ABI, build, install, and run Pixel Maestro smoke (Pixel AVD-scoped) |
 | `mise run test:android:avd`            | Run `.maestro/flows/smoke.yaml` on the pinned Pixel 9 AVD                         |
+| `mise run test:android:avd:archives`   | Run Pixel smoke plus export and clean restore with synthetic data                 |
 | `mise run test:android:avd:probe`      | Run Pixel smoke plus `.maestro/flows/opencode-go-probe.yaml`                      |
 | `mise run test:android:rerun`          | Rerun `.maestro/flows/smoke.yaml` against an already-installed app                |
 | `mise run test:android:avd:rerun`      | Rerun `.maestro/flows/smoke.yaml` on the dedicated Pixel 9 AVD                    |

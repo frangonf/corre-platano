@@ -979,3 +979,92 @@ fn template_import_smoke() {
     // Keeps the planner template type in the test's dependency surface.
     let _ = std::mem::size_of::<NewPlanTemplate>();
 }
+
+#[test]
+fn failed_provider_turns_survive_restart_without_changing_training_data() {
+    use corre_platano_lib::coach::{
+        CoachErrorCode, provider::normalize_stream_error, records::RunStatus,
+    };
+    use reqwest::StatusCode;
+    use rig_agent::agent::StreamingError;
+    use rig_core::{completion::CompletionError, http_client::Error as HttpError};
+
+    let fixture = fixture(true);
+    let storage = &fixture.storage;
+    let date = relative_date(storage, 2);
+    storage
+        .create_plan(
+            &simple_plan(&date),
+            fixture.calendar_revision,
+            "before-failure",
+        )
+        .unwrap();
+    let calendar = storage.planner_calendar(&date, &date).unwrap();
+    let secret = "private activity context";
+    for (index, (status, code, retryable)) in [
+        (
+            StatusCode::NOT_FOUND,
+            CoachErrorCode::ModelUnavailable,
+            false,
+        ),
+        (
+            StatusCode::TOO_MANY_REQUESTS,
+            CoachErrorCode::RateLimited,
+            true,
+        ),
+        (StatusCode::GATEWAY_TIMEOUT, CoachErrorCode::Timeout, true),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            CoachErrorCode::ProviderProtocol,
+            false,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let run_id = if index == 0 {
+            fixture.run_id.clone()
+        } else {
+            let id = format!("next-{index}");
+            begin_run(storage, &fixture.conversation_id, &id);
+            id
+        };
+        let error =
+            normalize_stream_error(&StreamingError::Completion(CompletionError::HttpError(
+                HttpError::InvalidStatusCodeWithMessage(status, secret.into()),
+            )));
+        assert_eq!(error.code, code);
+        assert_eq!(error.retryable, retryable);
+        assert!(!error.message.contains(secret));
+        let failed = storage
+            .finish_coach_run(
+                &run_id,
+                RunStatus::Failed,
+                Some(1),
+                Default::default(),
+                Some(&error),
+            )
+            .unwrap();
+        assert_eq!(failed.error.as_ref(), Some(&error));
+        // A late stream completion must not erase the terminal failure.
+        assert_eq!(
+            storage
+                .finish_coach_run(
+                    &run_id,
+                    RunStatus::Finished,
+                    Some(2),
+                    Default::default(),
+                    None
+                )
+                .unwrap(),
+            failed
+        );
+        let reopened = LibraryStorage::open(fixture._directory.path(), "Europe/Madrid").unwrap();
+        assert_eq!(reopened.coach_run(&run_id).unwrap(), failed);
+        assert_eq!(reopened.planner_calendar(&date, &date).unwrap(), calendar);
+        assert_eq!(
+            reopened.dataset_revision().unwrap(),
+            fixture.dataset_revision
+        );
+    }
+}

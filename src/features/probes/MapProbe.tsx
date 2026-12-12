@@ -183,7 +183,7 @@ export function MapProbe({
         className="mt-4 h-[55vh] min-h-80 overflow-hidden rounded-2xl bg-stone-900"
         aria-label={m.probe_map_label()}
       />
-      <p className="mt-3 text-xs text-stone-500">
+      <p className="mt-3 text-xs text-stone-400">
         <a
           className="underline underline-offset-2"
           href="https://www.openstreetmap.org/copyright"

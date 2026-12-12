@@ -22,6 +22,7 @@
 !/.maestro/config.yaml
 !/.maestro/flows/opencode-go-probe.yaml
 !/.maestro/flows/smoke.yaml
+!/.maestro/flows/archives.yaml
 !/components.json
 !/docs/README.md
 !/docs/tutorials/*.md

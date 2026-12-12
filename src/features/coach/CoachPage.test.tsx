@@ -454,48 +454,73 @@ describe("coach page", () => {
     ).toBeVisible();
   });
 
-  it("surfaces terminal provider failures with retryability", async () => {
-    let emit: ((event: CoachEvent) => void) | undefined;
-    const api = fakeApi({
-      start: vi.fn(
-        (
-          _conversationId: string,
-          _requestId: string,
-          _prompt: string,
-          onEvent: (event: CoachEvent) => void,
-        ) => {
-          emit = onEvent;
-          return new Promise<void>(() => undefined);
-        },
-      ),
-    });
-    renderPage(api);
-    await screen.findByText("How was my week?");
-    fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
-      target: { value: "Hello" },
-    });
-    fireEvent.click(screen.getByLabelText(m.coach_composer_send_label()));
-    await waitFor(() => expect(api.start).toHaveBeenCalled());
-
-    act(() => {
-      emit?.({
-        requestId: "request-1",
-        sequence: 1,
-        kind: "failed",
-        error: {
-          code: "invalidCredential",
-          message: "OpenCode Go rejected the stored key.",
-          retryable: false,
-        },
+  it.each([
+    ["missingCredential", m.coach_error_missing_credential(), false],
+    ["invalidCredential", m.coach_error_invalid_credential(), false],
+    ["offline", m.coach_error_offline(), true],
+    ["timeout", m.coach_error_timeout(), true],
+    ["rateLimited", m.coach_error_rate_limited(), true],
+    ["modelUnavailable", m.coach_error_model_unavailable(), false],
+    ["providerProtocol", m.coach_error_provider_protocol(), false],
+    ["malformedToolArguments", m.coach_error_tool_arguments(), false],
+    ["toolLimitExceeded", m.coach_error_tool_limit(), false],
+    ["localDataChanged", m.coach_error_local_data_changed(), true],
+    ["storageFailure", m.coach_error_storage(), false],
+    ["cancelled", m.coach_error_cancelled(), false],
+  ] as const)(
+    "shows safe recovery steps for %s",
+    async (code, summary, retryable) => {
+      let emit: ((event: CoachEvent) => void) | undefined;
+      const api = fakeApi({
+        start: vi.fn(
+          (
+            _conversationId: string,
+            _requestId: string,
+            _prompt: string,
+            onEvent: (event: CoachEvent) => void,
+          ) => {
+            emit = onEvent;
+            return new Promise<void>(() => undefined);
+          },
+        ),
       });
-    });
-    expect(
-      await screen.findByText(m.coach_error_invalid_credential()),
-    ).toBeVisible();
-    expect(
-      screen.queryByText("OpenCode Go rejected the stored key."),
-    ).not.toBeInTheDocument();
-  });
+      renderPage(api);
+      await screen.findByText("How was my week?");
+      fireEvent.change(screen.getByLabelText(m.coach_prompt_label()), {
+        target: { value: "Hello" },
+      });
+      fireEvent.click(screen.getByLabelText(m.coach_composer_send_label()));
+      await waitFor(() => expect(api.start).toHaveBeenCalled());
+
+      act(() => {
+        emit?.({
+          requestId: "request-1",
+          sequence: 1,
+          kind: "failed",
+          error: {
+            code,
+            message: "OpenCode Go rejected the stored key.",
+            retryable,
+          },
+        });
+      });
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(summary);
+      const retry = screen.queryByRole("button", {
+        name: m.coach_error_retry_button(),
+      });
+      if (retryable) {
+        expect(alert).toHaveTextContent(m.coach_error_retry_hint());
+        expect(retry).toBeVisible();
+      } else {
+        expect(retry).toBeNull();
+      }
+      expect(api.start).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByText("OpenCode Go rejected the stored key."),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("requires explicit note consent before sharing notes", async () => {
     renderPage(fakeApi());

@@ -5,9 +5,12 @@ tags:
 ---
 - launchApp:
     clearState: true
+    # Use the system picker without pre-granting permissions or copying the APK.
+    permissions: {}
 - extendedWaitUntil:
-    visible: "CorrePlatano.*"
-    timeout: 20000
+    visible:
+      id: nav-activities
+    timeout: 90000
 - tapOn:
     id: nav-activities
 - extendedWaitUntil:
@@ -106,8 +109,12 @@ tags:
 - back # Android back returns from the detail deep link to the library list
 - assertVisible: "6.00 km.*40:00"
 - stopApp
-- launchApp
-- assertVisible: "CorrePlatano.*"
+- launchApp:
+    permissions: {}
+- extendedWaitUntil:
+    visible:
+      id: nav-activities
+    timeout: 90000
 - tapOn:
     id: nav-activities
 - extendedWaitUntil:
