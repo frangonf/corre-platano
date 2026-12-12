@@ -14,6 +14,16 @@ export const RUSTLS_PLATFORM_VERIFIER_MAVEN_URL =
 export const RUSTLS_PLATFORM_VERIFIER_PROGUARD_RULE =
   "-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }";
 
+// The permission-usage screen can open before the WebView exists.
+function privacyText(locale: string) {
+  const catalog = JSON.parse(
+    readFileSync(
+      new URL("../messages/" + locale + ".json", import.meta.url),
+      "utf8",
+    ),
+  ) as { v_health_help: string };
+  return JSON.stringify(catalog.v_health_help);
+}
 export const ANDROID_WORKOUT_INBOX = `package com.frangonf.correplatano
 
 import android.app.Activity
@@ -29,8 +39,51 @@ import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 
-@TauriPlugin
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
+import android.health.connect.*
+import android.health.connect.datatypes.ExerciseSessionRecord
+import android.health.connect.datatypes.ExerciseSessionType
+import android.os.OutcomeReceiver
+import java.time.Instant
+
+class ExercisePrivacy: Activity() {
+  override fun onCreate(state: android.os.Bundle?) {
+    super.onCreate(state)
+    val content = android.widget.TextView(this).apply {
+      setPadding(48,120,48,120)
+      textSize = 18f
+      text = when (java.util.Locale.getDefault().language) {
+        "es" -> ${privacyText("es")}
+        "gl" -> ${privacyText("gl")}
+        else -> ${privacyText("en")}
+      }
+    }
+    setContentView(android.widget.ScrollView(this).apply { addView(content) })
+  }
+}
+
+private const val EXERCISE = "android.permission.health.READ_EXERCISE"
+
+@TauriPlugin(permissions=[Permission(strings=[EXERCISE],alias="exercise")])
 class WorkoutInbox(private val activity: Activity): Plugin(activity) {
+  @Command
+  fun sessions(invoke: Invoke) {
+    if (android.os.Build.VERSION.SDK_INT < 34) { invoke.reject("Unsupported"); return }
+    if (activity.checkSelfPermission(EXERCISE) == 0) readSessions(invoke)
+    else requestPermissionForAlias("exercise",invoke,"readSessions")
+  }
+
+  @PermissionCallback
+  fun readSessions(invoke: Invoke) {
+    if (android.os.Build.VERSION.SDK_INT < 34 || activity.checkSelfPermission(EXERCISE) != 0) {
+      invoke.reject("Permission unavailable")
+      return
+    }
+    try { SessionReader.read(activity,invoke) }
+    catch (e:Exception) { invoke.reject("Exercise data unavailable") }
+  }
+
   private val prefs = activity.getSharedPreferences("workout-inbox", 0)
   private val resolver = activity.contentResolver
   private val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -91,6 +144,44 @@ class WorkoutInbox(private val activity: Activity): Plugin(activity) {
         invoke.resolve(JSObject().apply { put("files", JSArray.from(files.toTypedArray())) })
       } catch (e: Exception) { invoke.reject("Could not read workout folder") }
     }.start()
+  }
+}
+
+@android.annotation.TargetApi(34)
+private object SessionReader {
+  fun read(activity: Activity, invoke: Invoke) {
+    val now = Instant.now()
+    val from = now.minusSeconds(28L * 86400)
+    val manager = checkNotNull(activity.getSystemService(HealthConnectManager::class.java))
+    val request = ReadRecordsRequestUsingFilters.Builder(ExerciseSessionRecord::class.java)
+      .setTimeRangeFilter(TimeInstantRangeFilter.Builder().setStartTime(from).setEndTime(now).build())
+      .setAscending(false).setPageSize(100).build()
+    manager.readRecords(request,activity.mainExecutor,object: OutcomeReceiver<ReadRecordsResponse<ExerciseSessionRecord>,HealthConnectException> {
+      override fun onError(error: HealthConnectException) { invoke.reject("Exercise data unavailable") }
+      override fun onResult(result: ReadRecordsResponse<ExerciseSessionRecord>) {
+        try {
+          val sessions = result.records.mapNotNull { record ->
+            val kind = when (record.exerciseType) {
+              ExerciseSessionType.EXERCISE_SESSION_TYPE_RUNNING, ExerciseSessionType.EXERCISE_SESSION_TYPE_RUNNING_TREADMILL -> "running"
+              ExerciseSessionType.EXERCISE_SESSION_TYPE_WALKING -> "walking"
+              else -> return@mapNotNull null
+            }
+            val elapsed = java.time.Duration.between(record.startTime,record.endTime).seconds
+            if (elapsed < 1 || record.endTime > now || record.startTime < from) return@mapNotNull null
+            val start = record.startTime.atOffset(record.startZoneOffset)
+            JSObject().apply {
+              put("key",record.metadata.id)
+              put("source",record.metadata.dataOrigin.packageName)
+              put("localDate",start.toLocalDate().toString())
+              put("localTime",start.toLocalTime().toString().take(5))
+              put("sport",kind)
+              put("durationSeconds",elapsed)
+            }
+          }
+          invoke.resolve(JSObject().apply { put("sessions", JSArray.from(sessions.toTypedArray())) })
+        } catch (e:Exception) { invoke.reject("Unreadable exercise data") }
+      }
+    })
   }
 }
 `;
@@ -556,6 +647,23 @@ export function hardenAndroidManifest(manifest: string): string {
     configured = configured.replace(activity, activityTag);
   }
 
+  if (!configured.includes("android.permission.health.READ_EXERCISE"))
+    configured = configured.replace(
+      "<application",
+      `<uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <application`,
+    );
+  if (!configured.includes(".ExercisePrivacy"))
+    configured = configured.replace(
+      "</application>",
+      `<activity android:name=".ExercisePrivacy" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity>
+    </application>`,
+    );
   return configured;
 }
 

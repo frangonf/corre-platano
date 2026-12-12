@@ -1216,5 +1216,16 @@
   "v_link": "Revisar posible coincidencia",
   "v_effort": "Añadir esfuerzo percibido",
   "v_open": "{day} · Sin sesiones en el calendario",
-  "v_review": "Revisar sesión sin vincular del {day}"
+  "v_review": "Revisar sesión sin vincular del {day}",
+  "v_hc": "Health Connect · Android 14+",
+  "v_health_help": "CorrePlatano lee a petición los últimos 100 ejercicios en 28 días. Revisa carreras y caminatas con las pausas incluidas. Solo las sesiones que guardes se añaden como registros manuales locales. Se aplican tus ajustes de copias y de datos compartidos con el entrenador. Puedes revocar el acceso al ejercicio en Health Connect.",
+  "v_read": "Revisar sesiones",
+  "v_health_error": "Comprueba Android 14+ y el permiso de ejercicio en Health Connect.",
+  "v_hc_refresh": "No se pudo añadir. Revisa el calendario y actualiza.",
+  "v_hc_empty": "No se encontraron carreras ni caminatas recientes.",
+  "v_hc_exists": "Ya hay una sesión a esta hora",
+  "v_hc_saved": "Guardada en el calendario",
+  "v_hc_add": "Guardar tiempo transcurrido",
+  "v_hc_conflict": "Mismo deporte en esta fecha · {times}",
+  "v_hc_other": "Guardar como sesión distinta"
 }
