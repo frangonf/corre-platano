@@ -10,6 +10,7 @@ pub mod maps;
 pub mod metrics;
 pub mod planner;
 mod platform_credentials;
+pub mod review;
 pub mod storage;
 pub mod tracking;
 
@@ -79,6 +80,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            review::training_review,
             commands::activities::activity_detail,
             commands::activities::list_activities,
             commands::activities::list_duplicate_candidates,
