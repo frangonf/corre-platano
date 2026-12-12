@@ -82,6 +82,11 @@
 !/vite.config.ts
 !/vitest.config.ts
 !/stryker.config.json
+!/playwright.config.ts
+!/tsconfig.browser.json
+!/browser/fixtures.ts
+!/browser/workspace.spec.ts
+!/browser/snapshots/*.png
 
 # Application and CI module sources. Sensitive extensions remain excluded below.
 !/src/**

@@ -513,3 +513,10 @@ run = "python3 scripts/test-rust-mutations.py"
 [tasks."test:mutations:web"]
 description = "Probe planner logic with Stryker and Vitest in temporary copies"
 run = "pnpm exec stryker run"
+
+[tasks."test:browser"]
+description = "Build the production UI and compare synthetic Chromium screenshots"
+run = """
+pnpm build:web
+pnpm exec playwright test
+"""
