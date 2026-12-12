@@ -52,9 +52,25 @@ export function WeekReview({
         {m.rd_retry_week()}
       </button>
     );
-  return result.data ? (
-    <ReviewCard data={result.data} calendar={calendar} />
-  ) : null;
+  const data = result.data;
+  if (!data || (!data.sports.length && !data.plans.length)) return null;
+  const card = <ReviewCard data={data} calendar={calendar} />;
+  return calendar ? (
+    <details className="border-divider mt-4 border-t pt-2">
+      <summary className="text-brand font-semibold">
+        {m.focus_week()}
+        <span className="mt-1 block text-sm font-normal text-stone-300">
+          {m.rd_active({
+            days: data.activeDays.filter(Boolean).length,
+            total: data.activeDays.length,
+          })}
+        </span>
+      </summary>
+      {card}
+    </details>
+  ) : (
+    card
+  );
 }
 export function ReviewCard({
   data,

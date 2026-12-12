@@ -417,6 +417,7 @@ describe("application shell", () => {
     };
     renderApp(emptyLibraryApi(), metrics);
 
+    fireEvent.click(await screen.findByText(m.focus_stats()));
     fireEvent.click(
       await screen.findByRole("button", {
         name: m.today_load_method_session_rpe(),
