@@ -505,3 +505,11 @@ set -eu
 : "${ANDROID_SERIAL:?Select a device with ANDROID_SERIAL first}"
 node scripts/run-android.ts adb -s "$ANDROID_SERIAL" shell dumpsys meminfo -s com.frangonf.correplatano
 """
+
+[tasks."test:mutations:rust"]
+description = "Probe journal window and eligibility boundaries in a temporary crate copy"
+run = "python3 scripts/test-rust-mutations.py"
+
+[tasks."test:mutations:web"]
+description = "Probe planner logic with Stryker and Vitest in temporary copies"
+run = "pnpm exec stryker run"

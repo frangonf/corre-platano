@@ -334,6 +334,58 @@ pub async fn training_insights(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig {
+            cases: 64,
+            rng_seed: proptest::test_runner::RngSeed::Fixed(20260918),
+            ..ProptestConfig::default()
+        })]
+
+        #[test]
+        fn journal_weeks_match_independent_day_offsets(
+            entries in prop::collection::vec(
+                (-2i64..=93, any::<bool>(), prop::option::of(0u32..=180), prop::option::of(0i64..=10)),
+                0..64
+            )
+        ) {
+            let end = NaiveDate::from_ymd_opt(2028, 3, 1).unwrap();
+            let rows = entries.iter().enumerate().map(|(i, &(age, run, minutes, rpe))| CalendarActualActivity {
+                activity_id: i.to_string(),
+                local_date: (end - chrono::Duration::days(age)).to_string(),
+                sport: if run { "running" } else { "walking" }.into(),
+                origin: "manual".into(),
+                duration_seconds: minutes.map(|m| f64::from(m) * 60.),
+                session_rpe: rpe,
+                local_time: None, distance_m: None, note: None, linked_plan_id: None,
+            }).collect::<Vec<_>>();
+            let baseline = history(&rows, "running", end).unwrap();
+            prop_assert_eq!(baseline.weeks.len(), 13);
+            let mut active = 0;
+            let mut complete = 0;
+            for (i, week) in baseline.weeks.iter().rev().enumerate() {
+                let first = 7 * i as i64;
+                let group: Vec<_> = entries.iter().filter(|(age, run, ..)| *run && (first..first+7).contains(age)).collect();
+                let duration: Option<u32> = group.iter().map(|r| r.2.filter(|m| *m != 0)).sum();
+                let load: Option<i64> = group.iter().map(|r| Some(i64::from(r.2.filter(|m| *m != 0)?) * r.3?)).sum();
+                let rated = group.iter().filter(|r| r.2.unwrap_or_default() > 0 && r.3.is_some()).count();
+                prop_assert_eq!(week.sessions, group.len());
+                prop_assert_eq!(week.rated, rated);
+                prop_assert_eq!(week.duration, duration.map(|m| f64::from(m) * 60.));
+                prop_assert_eq!(week.load, load.map(|v| v as f64));
+                if i > 0 && !group.is_empty() {
+                    active += usize::from(duration.is_some());
+                    complete += usize::from(load.is_some());
+                }
+            }
+            prop_assert_eq!(baseline.time_weeks, active);
+            prop_assert_eq!(baseline.load_weeks, complete);
+            prop_assert_eq!(baseline.typical_time.is_some(), active >= 3);
+            prop_assert_eq!(baseline.typical_load.is_some(), complete >= 3);
+        }
+    }
+
     #[test]
     fn repeated_pace_changes_require_consecutive_valid_laps() {
         let mut laps = vec![300., 410., 310., 425., 300., 430.]

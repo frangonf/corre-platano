@@ -47,6 +47,8 @@
   "devDependencies": {
     "@inlang/paraglide-js": "3.3.0",
     "@inlang/plugin-message-format": "4.6.3",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.170.0",
     "@tauri-apps/cli": "2.13.0",
@@ -56,6 +58,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "fast-check": "4.11.0",
     "jsdom": "31.0.1",
     "oxlint": "1.82.0",
     "oxlint-tsgolint": "7.0.2009",

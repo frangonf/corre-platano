@@ -13,6 +13,10 @@
   },
   "ignorePatterns": [
     "ci/**",
+    ".cache/**",
+    ".stryker-tmp/**",
+    "reports/**",
+    "src-tauri/mutants.out*/**",
     "dist/**",
     "src-tauri/gen/**",
     "src/paraglide/**",
