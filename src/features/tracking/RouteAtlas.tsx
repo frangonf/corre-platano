@@ -2,7 +2,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { Link } from "@tanstack/react-router";
-import { formatDuration, formatSport } from "@/features/activities/format";
+import { Button } from "@/components/ui/button";
+import {
+  formatDistance,
+  formatDuration,
+  formatSport,
+} from "@/features/activities/format";
 import { formatLocalDateWithYear } from "@/lib/date";
 import { m } from "@/paraglide/messages.js";
 
@@ -10,7 +15,8 @@ export type Track = {
   id: string;
   date: string;
   sport: string;
-  points: [number, number, number][];
+  length: number;
+  points: [number, number, number, number | null][];
   matches: string[];
 };
 type Atlas = { examined: number; tracks: Track[] };
@@ -58,6 +64,17 @@ export function RouteAtlas() {
 export function AtlasView({ data }: { data: Atlas }) {
   const [id, select] = useState("");
   const [start, seek] = useState(0);
+  const [span, setSpan] = useState(20);
+  const end = start + span;
+  const [goal, setGoal] = useState("");
+  const best =
+    Number(goal) > 0
+      ? [...data.tracks].sort(
+          (a, b) =>
+            Math.abs(a.length - Number(goal) * 1000) -
+            Math.abs(b.length - Number(goal) * 1000),
+        )[0]
+      : undefined;
   const current = data.tracks.find((t) => t.id === id);
   const visible = current
     ? data.tracks.filter((t) => current.matches.includes(t.id) || t.id === id)
@@ -79,7 +96,7 @@ export function AtlasView({ data }: { data: Atlas }) {
     );
   const line = (t: Track, segment = false) =>
     t.points
-      .slice(segment ? start : 0, segment ? start + 21 : undefined)
+      .slice(segment ? start : 0, segment ? end + 1 : undefined)
       .map((p) =>
         [150 + (p[0] - x) * scale * aspect, 110 - (p[1] - y) * scale].join(","),
       )
@@ -89,6 +106,33 @@ export function AtlasView({ data }: { data: Atlas }) {
       <p className="text-sm">
         {m.rd_atlas_note({ count: data.tracks.length, total: data.examined })}
       </p>
+      <label className="block text-sm">
+        {m.v_near()}
+        <input
+          type="number"
+          step="0.1"
+          min="0.1"
+          value={goal}
+          onChange={(e) => setGoal(e.target.value)}
+          className="ml-2 w-24 rounded-xl bg-stone-950 px-2"
+        />
+      </label>
+      {best && (
+        <button
+          type="button"
+          className="action-row text-teal-300"
+          onClick={() => {
+            select(best.id);
+            seek(0);
+            setSpan(100);
+          }}
+        >
+          {m.v_best({
+            date: formatLocalDateWithYear(best.date),
+            km: formatDistance(best.length),
+          })}
+        </button>
+      )}
       <svg
         role="img"
         aria-label={m.rd_atlas()}
@@ -137,6 +181,7 @@ export function AtlasView({ data }: { data: Atlas }) {
           onChange={(e) => {
             select(e.target.value);
             seek(0);
+            setSpan(20);
           }}
         >
           <option value="">{m.rd_all_routes()}</option>
@@ -154,16 +199,49 @@ export function AtlasView({ data }: { data: Atlas }) {
       {current && (
         <>
           <label className="grid gap-1">
-            {m.rd_slice({ start, end: start + 20 })}
+            {m.rd_slice({ start, end })}
             <input
               type="range"
               min={0}
-              max={80}
+              max={100 - span}
               step={1}
               value={start}
               onChange={(e) => seek(Number(e.target.value))}
             />
           </label>
+          <label className="block text-sm">
+            {m.v_percent()}
+            <input
+              type="range"
+              className="block w-full rounded-xl bg-stone-950 px-2"
+              value={span}
+              min={1}
+              max={100 - start}
+              onChange={(e) =>
+                setSpan(
+                  Math.min(
+                    100 - start,
+                    Math.max(1, Math.trunc(Number(e.target.value))),
+                  ),
+                )
+              }
+            />
+          </label>
+          <Button
+            variant="outline"
+            onClick={() => {
+              seek(0);
+              setSpan(100);
+            }}
+          >
+            {m.v_whole()}
+          </Button>
+          <Course
+            key={current.id + ":" + start + ":" + end}
+            track={current}
+            start={start}
+            end={end}
+          />
           <p className="text-sm text-stone-300">{m.rd_atlas_limits()}</p>
           {visible.map((t) => (
             <Link
@@ -176,13 +254,119 @@ export function AtlasView({ data }: { data: Atlas }) {
                 {formatLocalDateWithYear(t.date)}
               </span>
               <strong>
-                {formatDuration(t.points[start + 20]![2] - t.points[start]![2])}{" "}
-                ↗
+                {formatDuration(t.points[end]![2] - t.points[start]![2])} ↗
               </strong>
             </Link>
           ))}
         </>
       )}
+    </div>
+  );
+}
+
+function Course({
+  track,
+  start,
+  end,
+}: {
+  track: Track;
+  start: number;
+  end: number;
+}) {
+  const [direction, choose] = useState("forward");
+  const [status, report] = useState("");
+  const [busy, lock] = useState(false);
+  const heights = track.points.slice(start, end + 1).map((p) => p[3]);
+  if (direction === "reverse") heights.reverse();
+  if (direction === "return") heights.push(...heights.slice(0, -1).reverse());
+  const values = heights.filter((h): h is number => h != null);
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  return (
+    <div className="rounded-2xl bg-stone-950 p-4">
+      <div className="mb-3 flex flex-wrap gap-2">
+        {[
+          ["forward", m.v_forward()],
+          ["reverse", m.v_back()],
+          ["return", m.v_both()],
+        ].map(([key, title]) => (
+          <button
+            key={key}
+            className="min-h-11 rounded-xl border border-white/15 px-2 text-sm aria-pressed:bg-teal-300 aria-pressed:text-black"
+            type="button"
+            disabled={busy}
+            aria-pressed={direction === key}
+            onClick={() => {
+              choose(key!);
+              report("");
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <strong>
+        {formatDistance(
+          ((track.length * (end - start)) / 100) *
+            (direction === "return" ? 2 : 1),
+        )}
+      </strong>
+      {values.length === heights.length ? (
+        <>
+          <p className="text-sm">
+            {m.v_alt({ low: Math.round(low), high: Math.round(high) })}
+          </p>
+          <svg
+            role="img"
+            aria-label={m.v_alt({
+              low: Math.round(low),
+              high: Math.round(high),
+            })}
+            viewBox="0 0 300 80"
+            className="w-full"
+          >
+            <polyline
+              fill="none"
+              stroke="#2dd4bf"
+              strokeWidth="2"
+              points={values
+                .map((h, i) =>
+                  [
+                    (i * 300) / (values.length - 1),
+                    76 - (72 * (h - low)) / Math.max(high - low, 1),
+                  ].join(","),
+                )
+                .join(" ")}
+            />
+          </svg>
+        </>
+      ) : (
+        <p>{m.v_nodata()}</p>
+      )}
+      <p className="my-2 text-sm text-stone-300">{m.v_course_help()}</p>
+      <Button
+        disabled={busy}
+        onClick={() => {
+          lock(true);
+          report("");
+          void invoke<boolean>("save_course", {
+            activityId: track.id,
+            start,
+            end,
+            direction,
+          })
+            .then((saved) =>
+              report(
+                saved ? m.v_course_saved() : m.settings_workspace_cancelled(),
+              ),
+            )
+            .catch(() => report(m.common_error_generic()))
+            .finally(() => lock(false));
+        }}
+      >
+        {m.v_save_course()}
+      </Button>
+      <p role="status">{status}</p>
     </div>
   );
 }

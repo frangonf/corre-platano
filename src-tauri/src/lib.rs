@@ -99,6 +99,7 @@ pub fn run() {
             review::training_review,
             insights::training_insights,
             atlas::route_atlas,
+            atlas::save_course,
             inbox::workout_inbox,
             inbox::exercise_sessions,
             commands::activities::activity_detail,

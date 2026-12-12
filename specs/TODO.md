@@ -23,6 +23,8 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 
 - S20–S22 add 13-week sport-specific baselines, a buffered rescheduling proposal with undo, lap pacing and possible interval recognition, and ascent-matched evidence. RPE load describes recorded training. Fitness, fatigue and race readiness cannot be inferred from it alone. Compare decisions with a real training cycle before accepting these heuristics.
 
+- S23–S24 add local route suggestions by length, adjustable segments, sampled elevation when available, and forward, reversed or out-and-back [GPX tracks](https://www.topografix.com/GPX/1/1/) from existing paths. Exports contain real coordinates and omit timestamps. Review the course before use. The yearly recap adds an interactive timeline of active months.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).

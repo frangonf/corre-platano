@@ -8,7 +8,7 @@ it("opens the recap on demand and asks for a full previous year", async () => {
   invoke.mockResolvedValue({
     sessions: 5,
     days: 4,
-    months: [5, ...Array<number>(11).fill(0)],
+    months: [2, 0, 3, ...Array<number>(9).fill(0)],
     metres: 25000,
     seconds: null,
     milestone: 5,
@@ -22,6 +22,8 @@ it("opens the recap on demand and asks for a full previous year", async () => {
   expect(invoke).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Your year in motion"));
   expect(await screen.findByText("25.00 km")).toBeVisible();
+  fireEvent.click(screen.getByLabelText("Next active month"));
+  expect(screen.getByText("March · 3")).toBeVisible();
   fireEvent.click(screen.getByLabelText("Previous year"));
   expect(invoke).toHaveBeenLastCalledWith("training_year", {
     sport: "running",

@@ -11,11 +11,13 @@ it("shows only comparable passes and a selectable section", () => {
     id,
     date: "2026-03-04",
     sport: "running",
+    length: 1500,
     matches,
     points: Array.from({ length: 101 }, (_, i) => [
       -8,
       43 + i / 10000,
       i * step,
+      10 + i,
     ]),
   });
   render(
@@ -30,6 +32,12 @@ it("shows only comparable passes and a selectable section", () => {
   expect(screen.getByText(/0:40/)).toBeVisible();
   expect(screen.getByText(/1:00/)).toBeVisible();
   expect(screen.queryByText(/1:20/)).toBeNull();
-  fireEvent.change(screen.getByRole("slider"), { target: { value: 40 } });
+  fireEvent.change(screen.getAllByRole("slider")[0]!, {
+    target: { value: 40 },
+  });
   expect(screen.getByText(/40%.*60%/)).toBeVisible();
+  expect(screen.getByText(/50–70 m/)).toBeVisible();
+  fireEvent.click(screen.getByText("Full track"));
+  fireEvent.click(screen.getByText("Out and back"));
+  expect(screen.getByText("3.00 km")).toBeVisible();
 });
