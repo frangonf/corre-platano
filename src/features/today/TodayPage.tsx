@@ -82,7 +82,7 @@ export function TodayPage({
   );
 
   return (
-    <section className="flex flex-1 flex-col justify-center py-16 sm:py-24">
+    <section className="workspace-page">
       <h1 className="text-5xl leading-none font-black sm:text-6xl">
         {m.today_page_title()}
       </h1>

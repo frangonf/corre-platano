@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useSoftwareKeyboard } from "@/lib/use-software-keyboard";
+import { formatLocalDate, localDateOffset } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
@@ -37,18 +38,24 @@ export function WorkspaceLayout() {
 
   return (
     <main className="min-h-screen bg-stone-950 text-stone-50">
-      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 pt-8 pb-[calc(var(--nav-height,5rem)+2rem)] sm:px-10 sm:pt-12">
-        <header className="flex items-center justify-between">
+      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(var(--nav-height,5rem)+2rem)] sm:px-10 sm:pt-12">
+        <header className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <img
               src="/brand/correplatano-mobile-launcher.webp"
               alt=""
-              className="size-10 rounded-2xl ring-1 ring-yellow-300/30"
+              className="size-8 rounded-xl ring-1 ring-yellow-300/30"
             />
             <span className="font-semibold tracking-tight wrap-anywhere">
               {m.layout_app_name()}
             </span>
           </div>
+          <time
+            className="text-sm font-medium text-stone-400"
+            dateTime={localDateOffset(0)}
+          >
+            {formatLocalDate(localDateOffset(0))}
+          </time>
         </header>
         <SharedImportBanner />
         <Outlet />
@@ -112,9 +119,9 @@ function BottomNav() {
                     : undefined
                 }
                 aria-current={isActive ? "page" : undefined}
-                className="group flex flex-col items-center gap-1 rounded-xl px-0.5 py-2 text-center text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300"
+                className="group flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-center text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300"
               >
-                <span className="relative">
+                <span className="relative flex justify-center rounded-full px-3 py-1 group-aria-[current=page]:bg-yellow-300/10">
                   <Icon className="size-5" aria-hidden="true" />
                   {to === "/coach" && coachRun?.status === "streaming" ? (
                     <span
