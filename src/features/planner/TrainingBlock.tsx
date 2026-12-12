@@ -1,3 +1,5 @@
+import { reservedDay } from "./reschedule";
+import type { PlanningContext } from "@/lib/planner";
 import { occupiedDate } from "./journal";
 import { useEffect, useRef, useState } from "react";
 import { Temporal } from "temporal-polyfill";
@@ -13,6 +15,8 @@ type Draft = { key: string; revision: number; entries: Entry[] };
 export function TrainingBlock({
   start,
   scenario,
+  disabled = false,
+  context,
   api,
   calendar,
   saved,
@@ -20,6 +24,8 @@ export function TrainingBlock({
 }: {
   ask?: (() => void) | undefined;
   start: string;
+  context?: PlanningContext;
+  disabled?: boolean;
   scenario?: Scenario | undefined;
   api: Pick<PlannerApi, "applyBatch">;
   calendar: PlannerCalendar;
@@ -33,10 +39,12 @@ export function TrainingBlock({
     }
   }, [scenario]);
   const [draft, setDraft] = useState<Draft>();
-  const [busy, lock] = useState(false);
+  const [saving, lock] = useState(false);
+  const busy = saving || disabled;
   const [error, setError] = useState("");
   const anchor = Temporal.PlainDate.from(start);
-  const occupied = (date: string) => occupiedDate(calendar, date);
+  const occupied = (date: string) =>
+    occupiedDate(calendar, date) || reservedDay(date, context);
   const selected =
     draft?.entries.filter((e) => e.included).map((e) => e.plan) ?? [];
   const stale = draft && draft.revision !== calendar.calendarRevision;
@@ -55,6 +63,7 @@ export function TrainingBlock({
         }}
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
           const form = new FormData(e.currentTarget);
           const text = (name: string) => {
             const v = form.get(name);
@@ -198,7 +207,9 @@ export function TrainingBlock({
                     : m.rd_race_km({ km: step.targetValue / 1000 })}
                   {occupied(plan.localDate) && (
                     <strong className="block text-amber-300">
-                      {m.rd_collision()}
+                      {reservedDay(plan.localDate, context)
+                        ? m.schedule_blocked()
+                        : m.rd_collision()}
                     </strong>
                   )}
                 </span>

@@ -179,6 +179,7 @@ export type PlannerBatchResult = {
 };
 
 export type PlanningContext = {
+  unavailableWeekdays?: number[];
   availability: string[];
   keyDates: string[];
   preferences?: string;

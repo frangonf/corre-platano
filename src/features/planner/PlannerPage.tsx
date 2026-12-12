@@ -15,7 +15,8 @@ import {
   targetSummary,
 } from "./calendar-labels";
 import { ChevronRight } from "lucide-react";
-import { reschedule } from "./reschedule";
+import { adjustmentCandidates, reschedule } from "./reschedule";
+import { ScheduleEditor } from "./ScheduleEditor";
 import { GuidedWorkout } from "./GuidedWorkout";
 import type { Scenario } from "./training-block";
 import { TrainingBlock } from "./TrainingBlock";
@@ -46,6 +47,7 @@ import type {
   Plan,
   PlanActualSuggestion,
   PlannerApi,
+  PlanningContext,
   StepIntensityKind,
   PlannerCalendar,
   WorkoutBlockInput,
@@ -240,6 +242,7 @@ function WeekList({
 }
 
 function CalendarSurface({
+  context,
   sessionActions,
   loadingCalendar,
   addButton,
@@ -249,6 +252,7 @@ function CalendarSurface({
   onSelectDate,
   onSelectActivity,
 }: {
+  context: PlanningContext | undefined;
   sessionActions: (plan: Plan) => ReactNode;
   loadingCalendar: boolean;
   addButton: ReactNode;
@@ -302,6 +306,7 @@ function CalendarSurface({
       {view === "month" ? (
         <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
           <MonthCalendar
+            context={context}
             loading={loadingCalendar}
             plans={plans}
             actualActivities={actualActivities}
@@ -454,7 +459,41 @@ export function PlannerPage({
       initialDate ??
       rememberedCalendarDate().toString(),
   );
-  const proposal = reschedule(calendar, localDateOffset(0), initialPlanId);
+  const [planningContext, setPlanningContext] =
+    useState<PlanningContext | null>();
+  const [contextRevision, setContextRevision] = useState<number>();
+  const schedulePending =
+    loadingCalendar || contextRevision !== calendar.calendarRevision;
+  const [chosen, setChosen] = useState(initialPlanId);
+  const today = localDateOffset(0);
+  const candidates =
+    planningContext && !schedulePending
+      ? adjustmentCandidates(calendar, today, planningContext)
+      : [];
+  const proposal =
+    planningContext && candidates.length
+      ? reschedule(calendar, today, chosen, planningContext)
+      : undefined;
+  const upcomingConflict = proposal && proposal.plan.localDate >= today;
+  const contextReady = planningContext !== undefined;
+  const [contextRetry, retryContext] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void api
+      .context()
+      .then((value) => {
+        if (current) {
+          setContextRevision(calendar.calendarRevision);
+          setPlanningContext(value);
+        }
+      })
+      .catch(() => {
+        if (current) setPlanningContext(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, calendar.calendarRevision, contextRetry]);
   const review = useRef<HTMLDetailsElement>(null);
   const [reviewError, setReviewError] = useState(false);
   const [moved, setMoved] = useState<{ key: string; original: string }>();
@@ -462,14 +501,14 @@ export function PlannerPage({
   const [structured, setStructured] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (!initialPlanId) return;
+    if (!initialPlanId || !contextReady) return;
     if (review.current) {
       review.current.open = true;
       review.current.querySelector("summary")?.focus();
     } else {
       document.getElementById("plan-" + initialPlanId)?.focus();
     }
-  }, [initialPlanId]);
+  }, [initialPlanId, contextReady]);
   const [status, setStatus] = useState<string>();
   const [error, setError] = useState<string>();
   const [formError, setFormError] = useState<string>();
@@ -490,7 +529,7 @@ export function PlannerPage({
   };
 
   async function resolvePlan(action: "move" | "skip") {
-    if (!proposal || saving) return;
+    if (!proposal || saving || (action === "skip" && upcomingConflict)) return;
     const { plan, day } = proposal;
     const destination = action === "skip" ? plan.localDate : day;
     if (!destination) return;
@@ -511,6 +550,7 @@ export function PlannerPage({
       );
       setUndoKey(key);
       setMoved({ key, original: plan.localDate });
+      if (!initialPlanId) setChosen(undefined);
       setStatus(
         action === "skip"
           ? m.week_skipped({ title: planTitle(plan) })
@@ -687,25 +727,29 @@ export function PlannerPage({
       ) : (
         <div className="space-y-3">
           <CalendarSurface
-            sessionActions={(plan) => (
-              <AgendaActions
-                plan={plan}
-                calendar={calendar}
-                api={api}
-                busy={saving}
-                onBusy={setSaving}
-                onSaved={async (key, destination, message) => {
-                  setMoved({ key, original: plan.localDate });
-                  setUndoKey(key);
-                  setStatus(message);
-                  setError(undefined);
-                  selectDate(destination);
-                  await Promise.resolve(onChanged()).catch(() =>
-                    setError(m.common_error_generic()),
-                  );
-                }}
-              />
-            )}
+            context={planningContext ?? undefined}
+            sessionActions={(plan) =>
+              planningContext && (
+                <AgendaActions
+                  plan={plan}
+                  calendar={calendar}
+                  context={planningContext}
+                  api={api}
+                  busy={saving || schedulePending}
+                  onBusy={setSaving}
+                  onSaved={async (key, destination, message) => {
+                    setMoved({ key, original: plan.localDate });
+                    setUndoKey(key);
+                    setStatus(message);
+                    setError(undefined);
+                    selectDate(destination);
+                    await Promise.resolve(onChanged()).catch(() =>
+                      setError(m.common_error_generic()),
+                    );
+                  }}
+                />
+              )
+            }
             loadingCalendar={loadingCalendar}
             addButton={
               <Button
@@ -739,23 +783,44 @@ export function PlannerPage({
             </button>
           )}
           {proposal && (
-            <details
-              ref={review}
-              className="panel group scroll-mt-20"
-              key={proposal.plan.id}
-            >
+            <details ref={review} className="panel group scroll-mt-20">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-bold wrap-anywhere text-yellow-200">
                 <ChevronRight
                   className="size-4 shrink-0 group-open:rotate-90"
                   aria-hidden="true"
                 />
                 <span>
-                  {m.v_replan({
-                    title: planTitle(proposal.plan),
-                    date: formatLocalDate(proposal.plan.localDate),
-                  })}
+                  {upcomingConflict
+                    ? m.schedule_conflict({
+                        title: planTitle(proposal.plan),
+                        date: formatLocalDate(proposal.plan.localDate),
+                      })
+                    : m.v_replan({
+                        title: planTitle(proposal.plan),
+                        date: formatLocalDate(proposal.plan.localDate),
+                      })}
                 </span>
               </summary>
+              {candidates.length > 1 && (
+                <label className="mt-2 grid gap-1 text-sm">
+                  {m.schedule_pick()}
+                  <select
+                    className="w-full min-w-0 rounded-xl bg-stone-950 px-3"
+                    disabled={saving}
+                    value={proposal.plan.id}
+                    onChange={(event) => {
+                      setChosen(event.target.value);
+                      setReviewError(false);
+                    }}
+                  >
+                    {candidates.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {formatLocalDate(p.localDate)} · {planTitle(p)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <p className="mt-3 text-sm text-stone-300">
                 {[
                   formatLocalDateWithYear(proposal.plan.localDate),
@@ -766,7 +831,11 @@ export function PlannerPage({
               </p>
               <p className="my-3 text-sm">
                 {proposal.day
-                  ? m.v_buffer({ date: formatLocalDate(proposal.day) })
+                  ? upcomingConflict
+                    ? m.schedule_alternative({
+                        date: formatLocalDate(proposal.day),
+                      })
+                    : m.v_buffer({ date: formatLocalDate(proposal.day) })
                   : m.v_full()}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -778,13 +847,15 @@ export function PlannerPage({
                     {m.v_move({ date: formatLocalDate(proposal.day) })}
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => void resolvePlan("skip")}
-                >
-                  {m.week_skip()}
-                </Button>
+                {!upcomingConflict && (
+                  <Button
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => void resolvePlan("skip")}
+                  >
+                    {m.week_skip()}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -799,6 +870,12 @@ export function PlannerPage({
                   {m.v_original()}
                 </Button>
               </div>
+              {planningContext?.unavailableWeekdays?.length ||
+              planningContext?.keyDates.length ? (
+                <p className="mt-3 text-xs text-stone-300">
+                  {m.schedule_explain()}
+                </p>
+              ) : null}
               {reviewError && (
                 <p role="alert" className="mt-3 text-sm text-red-300">
                   {m.week_preview_failed()}
@@ -806,24 +883,67 @@ export function PlannerPage({
               )}
             </details>
           )}
-          <TrainingBlock
-            scenario={scenario}
-            key={selectedDate}
-            start={selectedDate}
-            api={api}
-            calendar={calendar}
-            ask={
-              onAskCoach ? () => onAskCoach("block", selectedDate) : undefined
-            }
-            saved={(key, count) => {
-              setUndoKey(key);
-              setStatus(m.rd_added({ count }));
-              setError(undefined);
-              void Promise.resolve(onChanged()).catch(() =>
-                setError(m.common_error_generic()),
-              );
-            }}
-          />
+          {planningContext === null ? (
+            <div className="panel">
+              <p role="alert">{m.schedule_problem()}</p>
+              <Button
+                variant="outline"
+                onClick={() => retryContext((n) => n + 1)}
+              >
+                {m.common_retry()}
+              </Button>
+            </div>
+          ) : planningContext ? (
+            <ScheduleEditor
+              key={planningContext.rowRevision}
+              context={planningContext}
+              busy={saving || schedulePending}
+              save={async (input) => {
+                if (saving) return;
+                setSaving(true);
+                try {
+                  const saved = await api.updateContext(
+                    input,
+                    planningContext.rowRevision,
+                  );
+                  setPlanningContext(saved);
+                  setError(undefined);
+                  setStatus(m.planner_context_saved_status());
+                  setUndoKey(undefined);
+                  if (!initialPlanId) setChosen(undefined);
+                  await Promise.resolve(onChanged()).catch(() =>
+                    setError(m.common_error_generic()),
+                  );
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            />
+          ) : (
+            <p role="status">{m.planner_context_loading()}</p>
+          )}
+          {planningContext && (
+            <TrainingBlock
+              context={planningContext}
+              disabled={saving || schedulePending}
+              scenario={scenario}
+              key={selectedDate}
+              start={selectedDate}
+              api={api}
+              calendar={calendar}
+              ask={
+                onAskCoach ? () => onAskCoach("block", selectedDate) : undefined
+              }
+              saved={(key, count) => {
+                setUndoKey(key);
+                setStatus(m.rd_added({ count }));
+                setError(undefined);
+                void Promise.resolve(onChanged()).catch(() =>
+                  setError(m.common_error_generic()),
+                );
+              }}
+            />
+          )}
           <details ref={editor} className="panel">
             <summary className="cursor-pointer font-semibold text-yellow-200">
               {m.planner_create_heading()}
@@ -1197,92 +1317,8 @@ function JournalAndTemplates({
   setError: (value: string | undefined) => void;
   setUndoKey: (value: string | undefined) => void;
 }) {
-  const [planningContext, setPlanningContext] =
-    useState<Awaited<ReturnType<PlannerApi["context"]>>>();
-  useEffect(() => {
-    void api
-      .context()
-      .then(setPlanningContext)
-      .catch((reason: unknown) => setError(String(reason)));
-  }, [api, setError]);
-
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <details className="rounded-3xl border border-white/10 bg-stone-900 p-5 lg:col-span-2">
-        <summary className="cursor-pointer font-semibold text-yellow-200">
-          {m.planner_context_heading()}
-        </summary>
-        {planningContext ? (
-          <form
-            className="mt-5 grid grid-cols-1 gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              const lines = (name: string) =>
-                formString(data, name)
-                  .split("\n")
-                  .map((value) => value.trim())
-                  .filter(Boolean);
-              void api
-                .updateContext(
-                  {
-                    availability: lines("availability"),
-                    keyDates: lines("keyDates"),
-                    preferences: formString(data, "preferences"),
-                    constraints: formString(data, "constraints"),
-                  },
-                  planningContext.rowRevision,
-                )
-                .then((saved) => {
-                  setPlanningContext(saved);
-                  setStatus(m.planner_context_saved_status());
-                })
-                .catch((reason: unknown) => setError(String(reason)));
-            }}
-          >
-            <label className="grid gap-1 text-xs text-stone-300">
-              {m.planner_context_availability()}
-              <textarea
-                name="availability"
-                defaultValue={planningContext.availability.join("\n")}
-                className="min-h-20 rounded-xl bg-stone-950 p-3"
-              />
-            </label>
-            <label className="grid gap-1 text-xs text-stone-300">
-              {m.planner_context_key_dates()}
-              <textarea
-                name="keyDates"
-                defaultValue={planningContext.keyDates.join("\n")}
-                className="min-h-20 rounded-xl bg-stone-950 p-3"
-              />
-            </label>
-            <label className="grid gap-1 text-xs text-stone-300">
-              {m.planner_context_preferences()}
-              <textarea
-                name="preferences"
-                defaultValue={planningContext.preferences}
-                className="min-h-20 rounded-xl bg-stone-950 p-3"
-              />
-            </label>
-            <label className="grid gap-1 text-xs text-stone-300">
-              {m.planner_context_constraints()}
-              <textarea
-                name="constraints"
-                defaultValue={planningContext.constraints}
-                className="min-h-20 rounded-xl bg-stone-950 p-3"
-              />
-            </label>
-            <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold wrap-anywhere">
-              {m.planner_context_save()}
-            </button>
-          </form>
-        ) : (
-          <p role="status" className="mt-3 text-sm text-stone-400">
-            {m.planner_context_loading()}
-          </p>
-        )}
-      </details>
-
       <details className="rounded-3xl border border-white/10 bg-stone-900 p-5">
         <summary className="cursor-pointer font-semibold text-yellow-200">
           {m.planner_manual_heading()}

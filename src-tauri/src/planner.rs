@@ -412,6 +412,8 @@ pub struct CoachProposalUndoResult {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanningContextInput {
+    /// Omission preserves rules for clients that only edit the free-text fields.
+    pub unavailable_weekdays: Option<Vec<u8>>,
     pub availability: Vec<String>,
     pub key_dates: Vec<String>,
     pub preferences: Option<String>,
@@ -421,6 +423,7 @@ pub struct PlanningContextInput {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanningContext {
+    pub unavailable_weekdays: Vec<u8>,
     pub availability: Vec<String>,
     pub key_dates: Vec<String>,
     pub preferences: Option<String>,
@@ -481,7 +484,8 @@ pub(crate) enum PlannerInverse {
 impl LibraryStorage {
     pub fn planning_context(&self) -> Result<PlanningContext, StorageError> {
         self.connection()?.query_row(
-            "SELECT availability_json, key_dates_json, preferences, constraints_text, row_revision
+            "SELECT availability_json, key_dates_json, preferences, constraints_text, row_revision,
+                (SELECT json_group_array(weekday) FROM (SELECT weekday FROM planning_days_off ORDER BY weekday))
              FROM planning_context WHERE singleton = 1",
             [],
             |row| {
@@ -493,12 +497,15 @@ impl LibraryStorage {
                     row.get(2)?,
                     row.get(3)?,
                     row.get(4)?,
+                    row.get::<_, String>(5)?,
                 ))
             },
         )
         .map_err(StorageError::from)
-        .and_then(|(availability, key_dates, preferences, constraints, row_revision)| {
+        .and_then(|(availability, key_dates, preferences, constraints, row_revision, days)| {
             Ok(PlanningContext {
+                unavailable_weekdays: serde_json::from_str(&days)
+                    .map_err(|error| StorageError::new(error.to_string()))?,
                 availability: serde_json::from_str(&availability)
                     .map_err(|error| StorageError::new(error.to_string()))?,
                 key_dates: serde_json::from_str(&key_dates)
@@ -536,8 +543,10 @@ impl LibraryStorage {
         let key_dates_json = serde_json::to_string(&key_dates)
             .map_err(|error| StorageError::new(error.to_string()))?;
         let _guard = self.mutation_guard()?;
-        let connection = self.connection()?;
-        let changed = connection.execute(
+        let mut connection = self.connection()?;
+        let transaction =
+            connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let changed = transaction.execute(
             "UPDATE planning_context
              SET availability_json = ?1, key_dates_json = ?2, preferences = ?3,
                  constraints_text = ?4, row_revision = row_revision + 1, updated_at_utc = ?5
@@ -556,6 +565,18 @@ impl LibraryStorage {
                 "planning context changed since it was loaded",
             ));
         }
+        if let Some(days) = &input.unavailable_weekdays {
+            if days.len() > 7 || days.iter().any(|d| !(1..=7).contains(d)) {
+                return Err(StorageError::new("invalid weekday"));
+            }
+            transaction.execute("DELETE FROM planning_days_off", [])?;
+            for day in days {
+                transaction.execute("INSERT INTO planning_days_off(weekday) VALUES (?1)", [day])?;
+            }
+        }
+        // A preview made before a schedule edit must not be applied afterwards.
+        transaction.execute("UPDATE calendar_state SET calendar_revision = calendar_revision + 1 WHERE singleton = 1", [])?;
+        transaction.commit()?;
         self.planning_context()
     }
 
