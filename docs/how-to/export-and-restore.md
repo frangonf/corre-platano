@@ -2,6 +2,13 @@
 
 Open **Settings → Backup and export** after imports finish. Plain backups and readable exports contain unencrypted routes, notes and conversations. Prefer **Encrypted backup** for recovery. Save them to a private location outside the app. Keep the last known good backup until a separate test installation can open its replacement.
 
+## Before a schema 13 upgrade
+
+1. In the previous build, make a library backup and keep that build available. Keep the backup outside the app and separate from any new backups.
+2. Check recovery on a disposable installation before opening the original library with the candidate. A readable ZIP or a nearby transfer cannot replace a recovery backup.
+3. After upgrading, verify key dates, days off, notes, plan links, goals and activity counts. Add a test phase to a disposable library and check it survives a new backup and restore.
+4. Older builds cannot open a schema 13 library. Recover the pre-upgrade backup with its matching build on a clean installation if you need the earlier state. It will lack later edits. See [signed upgrades](sign-android.md#verify-an-upgrade).
+
 ## Protect a backup
 
 Choose **Encrypted backup**, enter and repeat a long unique passphrase of at least 12 characters, then select **Save encrypted backup**. Save the passphrase separately. There is no reset or recovery key. Choose **Restore encrypted backup** with the passphrase entered once and follow the replacement steps below. The plain restore button only accepts plain backups.
@@ -24,7 +31,7 @@ This experimental path uses [Noise](https://noiseprotocol.org/noise.html) NNpsk0
 
 ## Read the data outside CorrePlatano
 
-Choose **Export my data**. Extract the ZIP and open README.md. CSV files summarize active FIT sessions. Use JSON for exact notes, missing values, manual entries, metric provenance, plans, links and tracking history. Conversation numbers correspond to the order in conversations.json. Original workout filenames are their SHA-256 digests. The manifest lists each payload's size and digest.
+Choose **Export my data**. Extract the ZIP and open README.md. CSV files summarize active imported sessions. Use JSON for exact notes, missing values, manual entries, metric provenance, plans, links and tracking history. Conversation numbers correspond to the order in conversations.json. Original filenames use their SHA-256 digests and the corresponding file extension. The manifest lists each payload's size and digest.
 
 ## Move or recover a library
 

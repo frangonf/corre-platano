@@ -4,6 +4,8 @@ Updated: 2026-10-18
 
 Status: S10 adds the owner-selected workout folder. Direct device support remains unverified. This records desired outcomes and candidate approaches, not a validated implementation contract or supported device list. The existing [FIT ingestion contract](./S1-fit-library.md) remains authoritative.
 
+**12 December 2026 update.** Since S18, users can [review Health Connect exercise sessions](../../docs/how-to/manage-workouts.md) on Android 14 and later. This foreground import creates journal entries. Route extraction, continuous synchronization, HealthKit and direct hardware pairing remain research topics.
+
 ## Goal and boundary
 
 Reduce manual workout transfer while retaining local ownership of original FIT files. Reuse the durable import queue, source/session identity and duplicate review; avoid a separate parser or database for synchronized data. Hardware sync remains outside the personal MVP.
@@ -41,4 +43,4 @@ Use Android's [system document tree picker](https://developer.android.com/traini
 4. Review privacy, sender/file trust, permission scope and licensing before selecting the architecture.
 5. Write a small implementation contract and acceptance journey for the proven path. Keep UI onboarding and background behavior out of the product until those prerequisites are known.
 
-Health Connect/HealthKit remain separate post-MVP ingestion candidates. Their suitability depends on the fields and granularity actually exported by each tested vendor/version; no vendor capability or motive is assumed here.
+Richer Health Connect imports and HealthKit remain separate candidates. Their suitability depends on the fields and granularity actually exported by each tested vendor/version; no vendor capability or motive is assumed here.

@@ -1,0 +1,40 @@
+# Bring workouts into the journal and resolve duplicates
+
+Start in **Activities**. For a first import, follow [Import and inspect your first workout](../tutorials/first-run-and-import.md). Keep your original exports until you have [verified a backup](export-and-restore.md).
+
+## Import a folder or timed track
+
+1. Put completed exports in a dedicated folder. Finish copying files before putting them under their final names.
+2. Open **Import folder · FIT, GPX, TCX → Choose folder** and grant read access. The app scans the top level when you open Activities or return to it. Choose **Check now** to rescan. Re-select the folder if permissions change.
+3. Review the import results. Discovery skips invalid files, repeats and subfolders. It considers up to 512 candidate filenames and queues up to 64 new files or 64 MiB per pass. Use the individual picker to see why a file was skipped.
+4. Choose **Disconnect** to stop discovery. Your existing workouts and the source files stay in place.
+
+The file picker also accepts a single timed GPX track with one segment or one TCX activity with timed track points. Timestamps must increase at whole-second resolution. GPX supplies neither timer time nor a measured session distance here. TCX uses complete lap totals when present. A course exported without timestamps cannot serve as a timed workout.
+
+## Review Health Connect sessions on Android 14 or later
+
+1. Open **Health Connect · Android 14+ → Review sessions** and allow exercise access. The request covers up to 100 recent exercise records from the last 28 days. It shows supported runs and walks.
+2. Compare the source, start time, sport and elapsed time with your journal. Elapsed time includes pauses. If you already have the recording, leave the matching summary unsaved.
+3. Choose **Save elapsed time** to create a manual journal entry. Use **Save as separate session** only for a distinct workout on that day. If an entry already exists at that time, check the calendar first.
+4. Revoke exercise access in Health Connect when wanted. Previously saved entries remain local and follow your backup and Coach sharing choices.
+
+A watch app must have written the session to Health Connect for this route to work. Use the detailed FIT export for laps and recorded samples.
+
+## Choose the right match
+
+| What you see                                                      | Action                                                                                       | Result                                                                                                         |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| The exact same file again                                         | Check the import result                                                                      | The existing workout stays in place.                                                                           |
+| Two imported recordings for review                                | Compare start, duration and source. Choose **Same workout** or **Keep both separate**.       | The first choice keeps both files and counts the existing workout once. The second counts distinct activities. |
+| A manual entry and a FIT file still outside the library           | Open the manual entry in **Plan** and use **Replace with FIT**. Choose the matching session. | The new recording takes over the manual entry's identity.                                                      |
+| A manual or Health Connect entry and a recording already imported | Follow the steps below.                                                                      | The imported recording keeps its identity.                                                                     |
+| An imported activity that fulfils a plan                          | Open the recording, check the proposed plan and choose **Link and mark complete**.           | The plan can now show actual versus target. Linking does not remove a separate manual entry.                   |
+
+## Combine an existing recording with a log entry
+
+1. Resolve any pending imported duplicate first. Open **View activity** for the recording. Save any intended edits to effort and notes.
+2. Under **Already logged this workout?**, compare the same-day entries for this sport. If two workouts really took place, leave both alone.
+3. For the matching entry choose **Same workout · count once**. Check the calendar total, note, rating, shoes and plan link.
+4. If you chose incorrectly, use **Undo** immediately. A later journal or calendar change can prevent reversal.
+
+A conflicting note, effort rating, shoe assignment or plan link can block the operation. Refresh and compare both entries before retrying. Keep both if you cannot establish which details belong to the recording. See [how entries count](../explanation/training-evidence.md).

@@ -1,21 +1,54 @@
 # CorrePlatano documentation
 
-This documentation follows [Diátaxis](https://diataxis.fr/) and is organized by what you need right now:
+**Reviewing the frozen build?** [Run the review](how-to/review-frozen-stack.md) with the [14–18 December checklist](../specs/evidence/review-week-2026-12-14.md). [Check the evidence](../specs/evidence/S8-integrated-personal-release.md#frozen-candidate) before deciding what still needs testing.
 
-| Quadrant          | Purpose                                                             | Documents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tutorials**     | Guided, repeatable lessons to go from zero to a working result.     | [Developer quickstart](./tutorials/getting-started.md) · [First run and FIT import](./tutorials/first-run-and-import.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| **How-to guides** | Step-by-step directions to solve a specific task or problem.        | [Export and restore](./how-to/export-and-restore.md) · [Set up Android SDK & Pixel AVD](./how-to/set-up-android-and-avd.md) · [Deploy & debug on Android](./how-to/deploy-and-debug-android.md) · [Sign and recover an Android release](./how-to/sign-android.md) · [Distribute to Firebase testers](./how-to/distribute-to-firebase-testers.md) · [Prepare & verify offline maps](./how-to/prepare-and-verify-offline-maps.md) · [Test training regressions](./how-to/test-training-regressions.md) · [Test the Android coach probe](./how-to/test-the-coach-probe.md) · [Configure OpenCode Go coach](./how-to/configure-opencode-go-coach.md) |
-| **Reference**     | Accurate lookup tables, commands, formulas, and pinned asset specs. | [Offline map data](./reference/map-data.md) · [Mise tasks, env vars & probe specs](./reference/mise-tasks-and-env.md) · [Metrics, formulas & eligibility](./reference/metrics-and-zones.md) · [UI copy & message registry](./reference/ui-copy-registry.md)                                                                                                                                                                                                                                                                                                                                                                                      |
-| **Explanation**   | Design rationale, boundaries, trade-offs, and mental models.        | [Architecture & ownership](./explanation/architecture.md) · [Android testing & security model](./explanation/android-testing-and-security.md) · [Local-first storage & AI privacy](./explanation/local-first-and-ai-privacy.md)                                                                                                                                                                                                                                                                                                                                                                                                                  |
+## Tutorials
 
-## Engineering specs and delivery records
+Start here to learn the app by doing one task at a time.
 
-Point-in-time product planning, phase architectural contracts, and QA verification logs live outside Diátaxis in [`specs/`](../specs/):
+- [Set up a development copy and import a synthetic run](tutorials/getting-started.md)
+- [Import and inspect your first workout](tutorials/first-run-and-import.md)
+- [Plan a walk and compare it with your journal](tutorials/plan-a-week.md)
 
-- **Product scope:** [CorrePlatano PRD](../specs/CorrePlatano.md)
-- **Delivery history & acceptance:** [MVP plan](../specs/MVP-plan.md)
-- **Correctness risks:** [MVP review](../specs/MVP-review.md)
-- **Current status:** [Implementation tracker](../specs/TODO.md)
-- **Phase contracts & evidence:** [`specs/decisions/`](../specs/decisions/) and [`specs/evidence/`](../specs/evidence/)
-- **Agent development rules:** [AGENTS.md](../AGENTS.md)
+## How-to guides
+
+### Training and data
+
+- [Import from a folder, GPX, TCX or Health Connect and resolve duplicates](how-to/manage-workouts.md)
+- [Adjust a training week, protect dates and edit phases](how-to/adjust-training-week.md)
+- [Configure OpenCode Go, review evidence or ask another model](how-to/configure-opencode-go-coach.md)
+- [Export, check a backup, restore or sync with another device](how-to/export-and-restore.md)
+- [Prepare and verify offline maps](how-to/prepare-and-verify-offline-maps.md)
+
+### Development and testing
+
+- [Review a frozen stack](how-to/review-frozen-stack.md)
+- [Test training regressions, mutations and browser snapshots](how-to/test-training-regressions.md)
+- [Set up the Android SDK and disposable Pixel emulator](how-to/set-up-android-and-avd.md)
+- [Deploy, debug and profile Android](how-to/deploy-and-debug-android.md)
+- [Test the Android Coach probe](how-to/test-the-coach-probe.md)
+- [Sign and recover an Android release](how-to/sign-android.md)
+- [Distribute to invited Firebase testers](how-to/distribute-to-firebase-testers.md)
+
+## Reference
+
+Look up exact behavior, limits and commands.
+
+- [Calendar dates, journal totals and review outcomes](reference/training-calendar.md)
+- [Metric formulas, versions and eligibility](reference/metrics-and-zones.md)
+- [Offline map data and attribution](reference/map-data.md)
+- [Mise tasks, environment variables and probe specifications](reference/mise-tasks-and-env.md)
+- [Paraglide messages, locales and UI vocabulary](reference/ui-copy-registry.md)
+
+## Explanation
+
+- [Why a plan, a recording and a journal entry can disagree](explanation/training-evidence.md)
+- [Why Rust owns training data and calculations](explanation/architecture.md)
+- [What stays local and what you can share](explanation/local-first-and-ai-privacy.md)
+- [Why Pixel tests and physical phone checks answer different questions](explanation/android-testing-and-security.md)
+
+## Engineering records
+
+The [implementation tracker](../specs/TODO.md#current-snapshot) owns delivery status. The [PRD](../specs/CorrePlatano.md), [MVP plan](../specs/MVP-plan.md) and [risk review](../specs/MVP-review.md) preserve the original requirements and acceptance criteria. Consult [decisions](../specs/decisions/), [test records](../specs/evidence/) and the [development guide](../AGENTS.md) for technical work.
+
+This index follows [Diátaxis](https://diataxis.fr/). Choose a tutorial to learn, a how-to guide to complete a task, reference to look up a fact or explanation to understand a decision.

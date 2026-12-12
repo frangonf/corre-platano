@@ -3,6 +3,8 @@
 Status: accepted for S5 implementation  
 Product requirement: CP-10
 
+**12 December 2026 update.** For the December 2026 candidate, see the [calendar reference](../../docs/reference/training-calendar.md) for protected dates and phases through schema 13. S33 adds [reconciliation after import](../../docs/how-to/manage-workouts.md#combine-an-existing-recording-with-a-log-entry). It keeps the imported identity and can transfer compatible annotations and plan links. Later edits can block undo. The S5 replacement procedure below applies to a new file.
+
 ## Purpose
 
 CorrePlatano provides a useful local planner without requiring an AI provider. The later coach may propose the same validated mutations, but it does not receive a separate write path. Rust and SQLite remain authoritative for plans, journal entries, links, derived targets, comparisons, revisions, and undo.

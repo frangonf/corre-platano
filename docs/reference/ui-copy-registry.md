@@ -1,6 +1,6 @@
 # UI copy and message registry
 
-Use `messages/en.json` for app-authored interface text, including the splash screen, accessibility labels, status announcements, map controls, chart labels and developer probes. Paraglide compiles the catalogue into typed functions in the generated `src/paraglide/` directory.
+Maintain app-authored interface text in the English, Spanish and Galician catalogues, including the splash screen, accessibility labels, status announcements, map controls, chart labels and developer probes. Paraglide compiles the catalogue into typed functions in the generated `src/paraglide/` directory.
 
 Keep user content, provider responses, stored coach evidence and tool transcripts, imported metadata, proper names and required attribution in their original form. Technical disclosures can show the original diagnostic, method version or data definition. Native file pickers and third-party widgets supply their own system text.
 
@@ -8,10 +8,10 @@ Rust sends stable metric identifiers and structured `MetricIssue` values. Map th
 
 ## How the registry works
 
-- `project.inlang/settings.json` sets `baseLocale` to `en`, lists `locales` (currently only `en`) and loads the message-format plugin from `node_modules`, so compilation is offline and lockfile-pinned.
+- `project.inlang/settings.json` sets `baseLocale` to `en`, registers `en`, `es` and `gl` and loads the message-format plugin from `node_modules`, so compilation is offline and lockfile-pinned.
 - Vite and Vitest compile the messages on startup through `paraglideVitePlugin`. `pnpm typecheck` and `pnpm build:web` run `pnpm messages:compile` first (`scripts/compile-messages.ts`) so a clean checkout has the declarations `tsc` needs.
-- Only `messages/en.json` is edited by hand. `src/paraglide/` is git-ignored, prettier-ignored and oxlint-ignored.
-- To add a locale, register it in `locales`, provide `messages/<locale>.json` and verify locale selection and third-party calendar support. `src/lib/locale.ts` uses the active Paraglide locale and preserves British date formatting for English.
+- Edit `messages/en.json`, `messages/es.json` and `messages/gl.json` together. `src/paraglide/` is git-ignored, prettier-ignored and oxlint-ignored.
+- Settings changes the active Paraglide locale. For dates and decimal formatting, `src/lib/locale.ts` maps English to `en-GB` and passes Spanish and Galician through as `es` and `gl`.
 - The developer probes gate on the `import.meta.env.DEV || VITE_ENABLE_PROBES === "1"` check in the probe routes and the settings probe section. Development and explicit probe builds (`VITE_ENABLE_PROBES=1`, set by the `:probe` mise tasks) keep them; shipped builds fold the check and tree-shake the probe screens.
 
 ```ts
@@ -23,14 +23,12 @@ m.today_recent_activity_count({ count: 3 }); // "3 activities"
 
 ## Adding or changing a message
 
-1. Add the key to `messages/en.json` in its feature group. Groups are separated by a blank line; keys inside a group are alphabetical.
-2. Name keys `<feature>_<element>_<purpose>` in `snake_case`, after what the string is for, never after its current wording: `activities_import_button`, not `import_fit`. Feature prefixes in use: `common`, `layout`, `today`, `activities`, `chart`, `map`, `coach`, `planner`, `tracking`, `settings`, `probe`.
+1. Add the key in the same feature group in all three catalogues. Translate the wording and preserve the interpolation names and plural branches.
+2. Name keys for their purpose using `<feature>_<element>_<purpose>` in `snake_case`, such as `activities_import_button`.
 3. Use `{name}` for interpolation. For plurals, follow `today_recent_activity_count` in `messages/en.json`. Declare `input count` and `local countPlural = count :plural`, select on `countPlural` and provide `match` entries for `countPlural=one` and `countPlural=other`. For enumerated values, follow `tracking_goal_summary_label`, including its wildcard fallback.
-4. Pass values already formatted: dates through the helpers in `src/lib/date.ts`, decimal values through `formatDecimal`, durations and distances through the existing `format` helpers. Raw ISO dates appear only in `datetime` attributes.
-5. Use the function wherever the text appears: the component, the plain module that builds a label map, and the test — `screen.getByRole("button", { name: m.activities_import_button() })`.
-6. Run `pnpm typecheck` (compiles) and the feature's tests.
-
-Never render `String(error)`. Map the error `code` to an `error_*` message and show the raw detail only inside a Technical details disclosure.
+4. Format dates with `src/lib/date.ts`, decimals with `formatDecimal` and durations and distances with the existing format helpers. Pass numeric counts to plural selectors.
+5. Call the message function in components, label maps and tests. Map known error codes to `error_*` messages and reserve raw diagnostics for technical details.
+6. Run `mise run typecheck`, `mise run test:tooling` and the feature tests. Check calendar layout with `mise run test:browser` in all three languages.
 
 ## Copy rules
 
@@ -69,8 +67,8 @@ Metrics, plans, coach messages and map packs expose method versions, coverage, q
 
 ## Tests and end-to-end
 
-Run `mise run test:tooling` to check for hardcoded JSX text, text attributes, direct status strings and DOM accessibility labels. The check parses source files with Vite. It cannot infer the content of arbitrary variables, function calls or backend payloads. Review those at their rendering sites and test their mappings with representative data.
+The `scripts/ui-copy.test.ts` suite in `mise run test:tooling` compares keys, plural branches and interpolations across the three catalogues. It also checks for hardcoded JSX text, text attributes, direct status strings and DOM accessibility labels. The check parses source files with Vite. It cannot infer the content of arbitrary variables, function calls or backend payloads. Review those at their rendering sites and test their mappings with representative data.
 
 - Assert by role and name through the registry: `getByRole(name: m.key())`, `getByLabelText(m.key())`, `getByText(m.key({ count }))`. Literal strings remain only in data-format assertions such as `"6.00 km.*40:00"`.
 - `aria-label` matches the visible text (label-in-name). Toggle buttons keep one stable label and expose state through `aria-pressed`.
-- Both Pixel AVD Maestro flows use visible text. The smoke flow also uses stable accessibility identifiers such as `nav-activities` and `route-replay-play`. When changing copy, check `.maestro/flows/smoke.yaml` and `.maestro/flows/opencode-go-probe.yaml` for affected selectors and assertions.
+- Check visible English selectors and assertions in all three Pixel AVD flows under `.maestro/flows/` (`smoke.yaml`, `archives.yaml` and `opencode-go-probe.yaml`). Keep stable accessibility identifiers such as `nav-activities` and `route-replay-play` intact.
