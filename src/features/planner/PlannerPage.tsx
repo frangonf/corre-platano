@@ -467,13 +467,21 @@ export function PlannerPage({
       initialDate ??
       rememberedCalendarDate().toString(),
   );
-  const proposal = reschedule(calendar, localDateOffset(0));
+  const proposal = reschedule(calendar, localDateOffset(0), initialPlanId);
+  const review = useRef<HTMLDetailsElement>(null);
+  const [reviewError, setReviewError] = useState(false);
+  const [moved, setMoved] = useState<{ key: string; original: string }>();
   const editor = useRef<HTMLDetailsElement>(null);
   const [structured, setStructured] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (initialPlanId)
+    if (!initialPlanId) return;
+    if (review.current) {
+      review.current.open = true;
+      review.current.querySelector("summary")?.focus();
+    } else {
       document.getElementById("plan-" + initialPlanId)?.focus();
+    }
   }, [initialPlanId]);
   const [status, setStatus] = useState<string>();
   const [error, setError] = useState<string>();
@@ -493,6 +501,47 @@ export function PlannerPage({
     setSelectedDate(date);
     localStorage.setItem("planner-selected-date", date);
   };
+
+  async function resolvePlan(action: "move" | "skip") {
+    if (!proposal || saving) return;
+    const { plan, day } = proposal;
+    const destination = action === "skip" ? plan.localDate : day;
+    if (!destination) return;
+    const key = mutationKey(action);
+    setReviewError(false);
+    setError(undefined);
+    setSaving(true);
+    try {
+      await api.updatePlan(
+        plan.id,
+        {
+          plan: planToInput(plan, destination),
+          status: action === "skip" ? "skipped" : "planned",
+        },
+        plan.rowRevision,
+        calendar.calendarRevision,
+        key,
+      );
+      setUndoKey(key);
+      setMoved({ key, original: plan.localDate });
+      setStatus(
+        action === "skip"
+          ? m.week_skipped({ title: planTitle(plan) })
+          : m.week_move_done({
+              title: planTitle(plan),
+              date: formatLocalDate(destination),
+            }),
+      );
+      selectDate(destination);
+      await Promise.resolve(onChanged()).catch(() =>
+        setError(m.common_error_generic()),
+      );
+    } catch {
+      setReviewError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function submitPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -684,56 +733,65 @@ export function PlannerPage({
             </button>
           )}
           {proposal && (
-            <details className="panel" key={proposal.plan.id}>
-              <summary className="font-bold text-yellow-200">
+            <details
+              ref={review}
+              className="panel scroll-mt-20"
+              key={proposal.plan.id}
+            >
+              <summary className="cursor-pointer font-bold wrap-anywhere text-yellow-200">
                 {m.v_replan({
                   title: planTitle(proposal.plan),
                   date: formatLocalDate(proposal.plan.localDate),
                 })}
               </summary>
+              <p className="mt-3 text-sm text-stone-300">
+                {[
+                  formatLocalDateWithYear(proposal.plan.localDate),
+                  targetSummary(proposal.plan),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
               <p className="my-3 text-sm">
                 {proposal.day
                   ? m.v_buffer({ date: formatLocalDate(proposal.day) })
                   : m.v_full()}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => selectDate(proposal.plan.localDate)}
-                >
-                  {m.v_original()}
-                </Button>
                 {proposal.day && (
                   <Button
                     disabled={saving}
-                    onClick={() => {
-                      const { plan, day } = proposal;
-                      if (!day || saving) return;
-                      const key = mutationKey("recover");
-                      setSaving(true);
-                      setError(undefined);
-                      void api
-                        .updatePlan(
-                          plan.id,
-                          { plan: planToInput(plan, day), status: plan.status },
-                          plan.rowRevision,
-                          calendar.calendarRevision,
-                          key,
-                        )
-                        .then(async () => {
-                          setStatus(m.planner_moved_status());
-                          setUndoKey(key);
-                          selectDate(day);
-                          await onChanged();
-                        })
-                        .catch(() => setError(m.common_error_generic()))
-                        .finally(() => setSaving(false));
-                    }}
+                    onClick={() => void resolvePlan("move")}
                   >
                     {m.v_move({ date: formatLocalDate(proposal.day) })}
                   </Button>
                 )}
+                <Button
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => void resolvePlan("skip")}
+                >
+                  {m.week_skip()}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    selectDate(proposal.plan.localDate);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById("plan-" + proposal.plan.id)
+                        ?.focus(),
+                    );
+                  }}
+                >
+                  {m.v_original()}
+                </Button>
               </div>
+              {reviewError && (
+                <p role="alert" className="mt-3 text-sm text-red-300">
+                  {m.week_preview_failed()}
+                </p>
+              )}
             </details>
           )}
           <TrainingBlock
@@ -875,16 +933,23 @@ export function PlannerPage({
             <button
               type="button"
               className="min-h-11 rounded-xl border border-emerald-200/30 px-4 font-semibold"
+              disabled={saving}
               onClick={() => {
+                if (saving) return;
+                setSaving(true);
+                setError(undefined);
                 const undoMutationKey = mutationKey("undo");
                 void api
                   .undo(undoKey, calendar.calendarRevision, undoMutationKey)
                   .then(async () => {
                     setStatus(m.planner_undone_status());
                     setUndoKey(undefined);
+                    if (moved?.key === undoKey) selectDate(moved.original);
+                    setMoved(undefined);
                     await onChanged();
                   })
-                  .catch((reason: unknown) => setError(String(reason)));
+                  .catch((reason: unknown) => setError(String(reason)))
+                  .finally(() => setSaving(false));
               }}
             >
               {m.planner_undo_button()}

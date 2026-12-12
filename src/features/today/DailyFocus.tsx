@@ -14,12 +14,15 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
   const active = plans.filter((p) => p.status === "planned");
   const sessions = actualActivities.filter((a) => a.localDate === day);
   const planned = active.filter((p) => p.localDate === day);
+  // This week has its own review below. Retain the previous weekend across Monday.
+  const current = Temporal.PlainDate.from(today);
+  const monday = current.subtract({ days: current.dayOfWeek - 1 }).toString();
   const recent =
     day === today
       ? active
           .filter(
             (p) =>
-              p.localDate < today &&
+              p.localDate < monday &&
               p.localDate >= days[0]! &&
               !p.actuals.length,
           )

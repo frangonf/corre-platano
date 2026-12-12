@@ -1,3 +1,6 @@
+import { Temporal } from "temporal-polyfill";
+import type { PlannerCalendar } from "@/lib/planner";
+import { reviewablePlans } from "@/features/planner/reschedule";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -33,7 +36,11 @@ export type Review = {
     actualSeconds: number | null;
   }[];
 };
-export function WeekReview({ day }: { day: string }) {
+type ReviewCalendar = { calendar?: PlannerCalendar | undefined };
+export function WeekReview({
+  day,
+  calendar,
+}: { day: string } & ReviewCalendar) {
   const result = useQuery({
     queryKey: ["planner-calendar", "review", day],
     queryFn: () => invoke<Review>("training_review", { onDate: day }),
@@ -45,12 +52,32 @@ export function WeekReview({ day }: { day: string }) {
         {m.rd_retry_week()}
       </button>
     );
-  return result.data ? <ReviewCard data={result.data} /> : null;
+  return result.data ? (
+    <ReviewCard data={result.data} calendar={calendar} />
+  ) : null;
 }
-export function ReviewCard({ data }: { data: Review }) {
+export function ReviewCard({
+  data,
+  calendar,
+}: { data: Review } & ReviewCalendar) {
   if (!data.sports.length && !data.plans.length) return null;
+  const nextMonday = Temporal.PlainDate.from(data.start)
+    .add({ days: 7 })
+    .toString();
+  const review = calendar ? reviewablePlans(calendar, data.end) : [];
+  const unlinked = calendar?.actualActivities
+    .filter(
+      (a) =>
+        !a.linkedPlanId &&
+        a.localDate >= data.start &&
+        a.localDate <= data.end &&
+        (a.sport === "running" || a.sport === "walking"),
+    )
+    .map((a) => a.localDate)
+    .sort()
+    .at(-1);
   return (
-    <section className="panel mt-5 space-y-3">
+    <section aria-label={m.rd_week()} className="panel mt-5 space-y-3">
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="text-lg font-bold">{m.rd_week()}</h2>
         <span className="text-sm text-stone-300">
@@ -91,46 +118,86 @@ export function ReviewCard({ data }: { data: Review }) {
           </p>
         </div>
       ))}
-      {data.plans.map((p) => (
-        <Link
-          className="border-divider block min-h-11 border-t pt-2"
-          to="/plan"
-          search={{ planId: p.id, day: p.date }}
-          key={p.id}
-        >
-          <strong className="text-brand">
-            {formatLocalDate(p.date)} · {formatSport(p.sport)} ↗
-          </strong>
-          <p>
-            {p.linked ? m.rd_linked({ count: p.linked }) : m.rd_link_plan()}
-          </p>
-          {p.linked > 0 && p.targetMetres != null && (
-            <p>
-              {m.rd_actual_target({
-                actual: formatDistance(p.actualMetres),
-                target: formatDistance(p.targetMetres),
-              })}
-            </p>
-          )}
-          {p.linked > 0 && p.targetSeconds != null && (
-            <p>
-              {m.rd_actual_target({
-                actual: formatDuration(p.actualSeconds),
-                target: formatDuration(p.targetSeconds),
-              })}
-            </p>
-          )}
-        </Link>
-      ))}
+      {data.plans.length > 0 && (
+        <div className="border-divider border-t pt-3">
+          <h3 className="text-sm font-bold">
+            {m.week_plan_count({
+              linked: data.plans.filter((p) => p.linked > 0).length,
+              total: data.plans.length,
+            })}
+          </h3>
+          {data.plans.map((p) => {
+            const plan = calendar?.plans.find((item) => item.id === p.id);
+            const pending =
+              p.linked === 0 &&
+              review.some(
+                (item) => item.id === p.id && item.localDate === p.date,
+              );
+            const due =
+              p.date === data.end &&
+              plan?.status === "planned" &&
+              !calendar?.actualActivities.some(
+                (a) => a.localDate === p.date && a.sport === p.sport,
+              );
+            let detail = m.rd_link_plan();
+            if (p.linked > 0) detail = m.rd_linked({ count: p.linked });
+            else if (pending) detail = m.week_review_plan();
+            else if (due) detail = m.week_planned_today();
+            return (
+              <Link
+                className="border-divider mt-2 block min-h-11 border-t py-2 text-sm"
+                to="/plan"
+                search={{ planId: p.id, day: p.date }}
+                key={p.id}
+              >
+                <strong className="block wrap-anywhere">
+                  {formatLocalDate(p.date)} ·{" "}
+                  {plan?.title || formatSport(p.sport)} ↗
+                </strong>
+                <span
+                  className={
+                    pending ? "text-brand font-semibold" : "text-stone-300"
+                  }
+                >
+                  {detail}
+                </span>
+                {p.linked > 0 && p.targetMetres != null && (
+                  <p>
+                    {m.rd_actual_target({
+                      actual: formatDistance(p.actualMetres),
+                      target: formatDistance(p.targetMetres),
+                    })}
+                  </p>
+                )}
+                {p.linked > 0 && p.targetSeconds != null && (
+                  <p>
+                    {m.rd_actual_target({
+                      actual: formatDuration(p.actualSeconds),
+                      target: formatDuration(p.targetSeconds),
+                    })}
+                  </p>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      )}
       {data.unlinked > 0 && (
         <Link
           className="action-row text-brand"
           to="/plan"
-          search={{ day: data.end }}
+          search={{ day: unlinked ?? data.end }}
         >
           {m.rd_unlinked({ count: data.unlinked })}
         </Link>
       )}
+      <Link
+        className="bg-brand flex min-h-12 items-center justify-center rounded-xl p-3 text-center font-bold text-stone-950 hover:bg-yellow-200"
+        to="/plan"
+        search={{ day: nextMonday }}
+      >
+        {m.week_next({ date: formatLocalDate(nextMonday) })}
+      </Link>
       <Link
         className="action-row text-brand"
         to="/coach"

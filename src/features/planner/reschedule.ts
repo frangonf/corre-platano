@@ -1,12 +1,12 @@
 import { Temporal } from "temporal-polyfill";
 import type { PlannerCalendar } from "@/lib/planner";
 
-export function reschedule(calendar: PlannerCalendar, today: string) {
-  const date = (days: number) =>
-    Temporal.PlainDate.from(today).add({ days }).toString();
-  const lastWeek = date(-7);
+export function reviewablePlans(calendar: PlannerCalendar, today: string) {
+  const lastWeek = Temporal.PlainDate.from(today)
+    .subtract({ days: 7 })
+    .toString();
   const { plans, actualActivities } = calendar;
-  const missed = plans
+  return plans
     .filter(
       (p) =>
         p.localDate >= lastWeek &&
@@ -17,7 +17,22 @@ export function reschedule(calendar: PlannerCalendar, today: string) {
           (a) => a.localDate === p.localDate && a.sport === p.sport,
         ),
     )
-    .sort((a, b) => b.localDate.localeCompare(a.localDate))[0];
+    .sort((a, b) => b.localDate.localeCompare(a.localDate));
+}
+
+export function reschedule(
+  calendar: PlannerCalendar,
+  today: string,
+  planId?: string,
+) {
+  const { plans, actualActivities } = calendar;
+  const date = (days: number) =>
+    Temporal.PlainDate.from(today).add({ days }).toString();
+  const candidates = reviewablePlans(calendar, today);
+  const missed =
+    planId === undefined
+      ? candidates[0]
+      : candidates.find((p) => p.id === planId);
   if (!missed) return;
   const busy = new Set(
     [
