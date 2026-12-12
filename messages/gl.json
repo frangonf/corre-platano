@@ -1180,7 +1180,7 @@
   "rd_restore_help": "Para restaurar, introduce o contrasinal unha vez. A restauración substituirá esta biblioteca.",
   "rd_secret_failure": "Non se puido completar. Comproba o contrasinal, o ficheiro, o espazo dispoñible e as importacións activas.",
   "rd_near": "Sincronización próxima de actividades",
-  "rd_near_scope": "Vincula só dispositivos propios de confianza. Ambos enviarán os ficheiros orixinais que falten, incluídos datos GPS, de saúde e identificadores do dispositivo. As notas da app, os plans, as claves e as eliminacións quedan en cada dispositivo.",
+  "rd_near_scope": "Vincula só dispositivos propios de confianza. Ambos enviarán os ficheiros orixinais que falten, incluídos datos GPS, de saúde e identificadores do dispositivo. Os plans, as claves e as eliminacións quedan en cada dispositivo.",
   "rd_host": "Crear sesión",
   "rd_join": "Unirse",
   "rd_local_ip": "Enderezo IPv4 privado da rede wifi deste dispositivo",
@@ -1260,5 +1260,14 @@
   "v_next": "Outro mes en movemento",
   "v_record": "Nova distancia máxima · {day} · {distance}",
   "v_prev_month": "Mes activo anterior",
-  "v_next_month": "Seguinte mes activo"
+  "v_next_month": "Seguinte mes activo",
+  "v_share": "Se ambos os dispositivos aceptan, intercambiar notas e esforzo de ata 100 sesións recentes anotadas por dispositivo. Revisa as diferenzas antes de aplicar.",
+  "v_unshared": "As notas quedaron aquí porque o outro dispositivo non aceptou.",
+  "v_pending": "Cambios por revisar · {count}",
+  "v_rating": "Esforzo percibido · {rpe}",
+  "v_local": "Neste dispositivo",
+  "v_proposed": "Tras aplicar",
+  "v_keep": "Conservar o meu",
+  "v_accept": "Aplicar valores propostos",
+  "v_stale": "Non se puido aplicar. Conserva a túa versión e sincroniza de novo para revisar os cambios."
 }
