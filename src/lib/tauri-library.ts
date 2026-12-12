@@ -137,9 +137,14 @@ export async function exportLibrary(): Promise<boolean> {
   return true;
 }
 
-export async function createPortableSnapshot(): Promise<boolean> {
+export async function createPortableSnapshot(
+  passphrase?: string,
+): Promise<boolean> {
   const destination = await saveDialog({
-    defaultPath: "CorrePlatano.correplatano-backup",
+    defaultPath:
+      passphrase === undefined
+        ? "CorrePlatano.correplatano-backup"
+        : "CorrePlatano-private.correplatano-backup",
     filters: [
       {
         name: m.common_picker_backup(),
@@ -153,11 +158,15 @@ export async function createPortableSnapshot(): Promise<boolean> {
   if (destination === null) {
     return false;
   }
-  await invoke("create_library_snapshot", { destination });
+  if (passphrase === undefined)
+    await invoke("create_library_snapshot", { destination });
+  else await invoke("create_encrypted_snapshot", { destination, passphrase });
   return true;
 }
 
-export async function restorePortableSnapshot(): Promise<boolean> {
+export async function restorePortableSnapshot(
+  passphrase?: string,
+): Promise<boolean> {
   const source = await openDialog({
     directory: false,
     multiple: false,
@@ -182,7 +191,9 @@ export async function restorePortableSnapshot(): Promise<boolean> {
     cancelLabel: m.settings_workspace_keep(),
   });
   if (!replace) return false;
-  await invoke("restore_library_snapshot", { source });
+  if (passphrase === undefined)
+    await invoke("restore_library_snapshot", { source });
+  else await invoke("restore_encrypted_snapshot", { source, passphrase });
   return true;
 }
 
