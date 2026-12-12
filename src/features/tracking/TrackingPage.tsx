@@ -1,3 +1,5 @@
+import { Seasons } from "./Seasons";
+import type { Scenario } from "@/features/planner/training-block";
 import { TrainingYear } from "./TrainingYear";
 import { RouteAtlas } from "./RouteAtlas";
 import { Insights } from "./Insights";
@@ -24,9 +26,15 @@ export type TrackingPageProps = {
   api: TrackingApi;
   activities: ActivityListItem[];
   onDate: string;
+  draft?: (s: Scenario) => void;
 };
 
-export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
+export function TrackingPage({
+  api,
+  activities,
+  onDate,
+  draft,
+}: TrackingPageProps) {
   const dashboard = useQuery({
     queryKey: ["tracking-dashboard", onDate],
     queryFn: () => api.dashboard(onDate),
@@ -78,8 +86,11 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
         )}
       </TrackingSection>
 
-      <Insights day={onDate} />
-      <RouteAtlas />
+      <Seasons day={onDate} draft={draft} />
+      <div className="grid items-start gap-x-4 lg:grid-cols-2">
+        <Insights day={onDate} />
+        <RouteAtlas />
+      </div>
       <TrainingYear />
       <TrackingSection icon={Trophy} title={m.tracking_achievements_title()}>
         {data.achievements.length === 0 ? (
