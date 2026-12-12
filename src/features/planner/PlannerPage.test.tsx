@@ -281,6 +281,7 @@ describe("PlannerPage", () => {
       .getByText(m.planner_create_heading())
       .closest("details");
     expect(editor).not.toBeNull();
+    await screen.findByText(m.planner_context_heading());
     fireEvent.click(screen.getByText(m.planner_create_heading()));
     fireEvent.change(
       within(editor!).getByLabelText(m.planner_form_plan_date()),
@@ -349,6 +350,7 @@ describe("PlannerPage", () => {
       .getByText(m.planner_create_heading())
       .closest("details");
     expect(editor).not.toBeNull();
+    await screen.findByText(m.planner_context_heading());
     fireEvent.click(screen.getByText(m.planner_create_heading()));
     fireEvent.change(
       within(editor!).getByLabelText(m.planner_form_plan_date()),
@@ -451,6 +453,7 @@ describe("PlannerPage", () => {
       .getByText(m.planner_create_heading())
       .closest("details");
     expect(editor).not.toBeNull();
+    await screen.findByText(m.planner_context_heading());
     fireEvent.click(screen.getByText(m.planner_create_heading()));
     fireEvent.change(
       within(editor!).getByLabelText(m.planner_form_plan_date()),
@@ -969,4 +972,37 @@ it("warns before saving a second workout of the same sport and day", async () =>
   fireEvent.click(screen.getByText(m.planner_manual_save()));
   await screen.findByText(m.planner_manual_saved_status());
   expect(api.createManualActivity).toHaveBeenCalledOnce();
+});
+it("confirms exceptions for the selected date only", async () => {
+  const api = plannerApi();
+  vi.mocked(api.context).mockResolvedValue({
+    availability: [],
+    keyDates: ["2026-09-16 race", "2026-09-17"],
+    rowRevision: 2,
+  });
+  render(
+    <PlannerPage
+      initialDate="2026-09-16"
+      api={api}
+      calendar={calendar}
+      activities={[]}
+      progress={null}
+      onChanged={vi.fn()}
+      onSelectActivity={vi.fn()}
+    />,
+  );
+  const summary = screen.getByText(m.planner_create_heading());
+  fireEvent.click(summary);
+  const form = within(summary.closest("details")!);
+  const consent = await form.findByLabelText(m.schedule_override());
+  fireEvent.click(form.getByText(m.planner_create_submit()));
+  expect(api.createPlan).not.toHaveBeenCalled();
+  fireEvent.click(consent);
+  fireEvent.change(form.getByLabelText(m.planner_form_plan_date()), {
+    target: { value: "2026-09-17" },
+  });
+  expect(form.getByLabelText(m.schedule_override())).not.toBeChecked();
+  fireEvent.click(form.getByLabelText(m.schedule_override()));
+  fireEvent.click(form.getByText(m.planner_create_submit()));
+  await waitFor(() => expect(api.createPlan).toHaveBeenCalledOnce());
 });

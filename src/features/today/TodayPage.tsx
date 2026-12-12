@@ -19,9 +19,13 @@ import {
   formatDuration,
   formatSport,
 } from "@/features/activities/format";
-import { reviewablePlans } from "@/features/planner/reschedule";
+import {
+  adjustmentCandidates,
+  reservedDay,
+  reviewablePlans,
+} from "@/features/planner/reschedule";
 import { DailyFocus } from "./DailyFocus";
-import type { Plan, PlannerCalendar } from "@/lib/planner";
+import type { Plan, PlannerCalendar, PlanningContext } from "@/lib/planner";
 import { WeekReview } from "./WeekReview";
 import { localDateOffset, formatLocalDate } from "@/lib/date";
 import {
@@ -44,6 +48,7 @@ type TodayPageProps = {
   importFailed?: boolean;
   api: MetricsApi;
   method?: LoadMethod;
+  schedule?: PlanningContext | null | undefined;
   calendar?: PlannerCalendar | undefined;
   upcomingPlans?: Plan[];
   onMethodChange?: (method: LoadMethod) => void;
@@ -60,6 +65,7 @@ export function TodayPage({
   importFailed,
   method = "hr-reserve-trimp",
   calendar,
+  schedule,
   upcomingPlans = [],
   onMethodChange,
 }: TodayPageProps) {
@@ -180,7 +186,12 @@ export function TodayPage({
     (next?.localDate !== today
       ? recorded?.find((a) => a.sessionRpe == null)
       : undefined);
-  const outstanding = calendar && reviewablePlans(calendar, today)[0];
+  const outstanding =
+    calendar &&
+    schedule !== null &&
+    (schedule
+      ? adjustmentCandidates(calendar, today, schedule)
+      : reviewablePlans(calendar, today))[0];
   const goal = dashboard?.goalProgress.find((g) => g.goal.cadence === "weekly");
   const formatGoal =
     goal?.goal.measure === "distance" ? formatDistance : formatDuration;
@@ -283,7 +294,9 @@ export function TodayPage({
                 .join(" · ")}
             </p>
             <span className="mt-4 inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl bg-stone-950 px-4 py-2 text-sm font-bold wrap-anywhere text-white">
-              {m.ux_view_session()}
+              {reservedDay(next.localDate, schedule ?? undefined)
+                ? m.schedule_blocked()
+                : m.ux_view_session()}
               <ArrowUpRight size={16} aria-hidden="true" />
             </span>
           </div>
@@ -299,13 +312,19 @@ export function TodayPage({
           search={{ day: today }}
           className="session-hero panel mt-3"
         >
-          <p className="text-sm text-stone-300">{m.focus_open()}</p>
+          <p className="text-sm text-stone-300">
+            {reservedDay(today, schedule ?? undefined)
+              ? m.schedule_blocked()
+              : m.focus_open()}
+          </p>
           <span className="text-brand mt-1 flex min-h-11 items-center gap-2 font-semibold">
             {m.ux_plan_next()} <ArrowUpRight size={16} aria-hidden="true" />
           </span>
         </Link>
       ) : null}
-      {calendar && <DailyFocus calendar={calendar} key={today} />}
+      {calendar && (
+        <DailyFocus schedule={schedule} calendar={calendar} key={today} />
+      )}
       {outstanding && (
         <Link
           to="/plan"
@@ -323,10 +342,23 @@ export function TodayPage({
           />
           <span>
             <strong className="block">
-              {m.v_review({ day: formatLocalDate(outstanding.localDate) })} ·{" "}
-              {outstanding.title || formatSport(outstanding.sport)}
+              {outstanding.localDate >= today ? (
+                m.schedule_conflict({
+                  title: outstanding.title || formatSport(outstanding.sport),
+                  date: formatLocalDate(outstanding.localDate),
+                })
+              ) : (
+                <>
+                  {m.v_review({ day: formatLocalDate(outstanding.localDate) })}{" "}
+                  · {outstanding.title || formatSport(outstanding.sport)}
+                </>
+              )}
             </strong>
-            <span className="text-stone-300">{m.week_review_plan()}</span>
+            <span className="text-stone-300">
+              {outstanding.localDate >= today
+                ? m.ux_view_session()
+                : m.week_review_plan()}
+            </span>
           </span>
           <ChevronRight className="ml-auto shrink-0" aria-hidden="true" />
         </Link>
@@ -365,7 +397,7 @@ export function TodayPage({
           )}
         </Link>
       )}
-      <WeekReview day={today} calendar={calendar} />
+      <WeekReview schedule={schedule} day={today} calendar={calendar} />
       <details
         className="border-divider mt-4 border-t py-2"
         open={showStats || recentActivities.isError}
