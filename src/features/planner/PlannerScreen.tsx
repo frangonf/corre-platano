@@ -16,7 +16,7 @@ export function PlannerScreen() {
     from: "/plan",
   });
   const navigate = useNavigate();
-  const { planId } = useSearch({ from: "/plan" });
+  const { planId, tab } = useSearch({ from: "/plan" });
   const rangeStart = localDateOffset(-366);
   const rangeEnd = localDateOffset(730);
   const calendar = useQuery({
@@ -62,7 +62,8 @@ export function PlannerScreen() {
 
   return (
     <PlannerPage
-      key={planId}
+      key={JSON.stringify([planId, tab])}
+      initialTab={tab}
       initialPlanId={planId}
       api={planner}
       calendar={calendar.data}
