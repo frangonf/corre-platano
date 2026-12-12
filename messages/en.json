@@ -983,7 +983,7 @@
   "settings_workspace_export_hint": "Save a private, unencrypted ZIP with original FIT files, readable activities, metrics, plans, tracking data and chats. Use a library backup to restore the app.",
   "settings_workspace_export_done": "Data exported.",
   "settings_workspace_heading": "Workspace",
-  "settings_workspace_privacy_note": "Backups are not encrypted and contain your private activity data. Store and share them securely.",
+  "settings_workspace_privacy_note": "Plain backups and readable exports contain unencrypted private data. For recovery, prefer an encrypted backup.",
   "settings_workspace_restore_button": "Restore library",
   "settings_workspace_restored": "Workspace restored.",
 
@@ -1202,5 +1202,20 @@
   "rd_wait": "Waiting for both devices to finish…",
   "rd_synced": "Files sent · {sent} / Received · {received}",
   "rd_more": "More workouts remain. Pair again to continue.",
-  "rd_near_failed": "Sync stopped or incomplete. Check Activities and use a new invitation to retry."
+  "rd_near_failed": "Sync stopped or incomplete. Check Activities and use a new invitation to retry.",
+  "rd_single": "Ask another model",
+  "rd_single_scope": "One question only. No library access, chat history or calendar changes. CorrePlatano does not save the reply.",
+  "rd_engine": "Choose a model service",
+  "rd_llama": "llama.cpp · local",
+  "rd_router": "OpenRouter · online",
+  "rd_external": "This sends the question to OpenRouter and OpenAI using GPT-4o mini. Charges may apply. Leave out personal data.",
+  "rd_llama_help": "Run a trusted llama.cpp server with a model on this device at 127.0.0.1:8080. No model is bundled.",
+  "rd_router_key": "OpenRouter API key",
+  "rd_question": "Question for this model",
+  "rd_send_router": "Send to OpenRouter",
+  "rd_send_local": "Ask on this device",
+  "rd_clear_answer": "Clear reply",
+  "rd_key_error": "Cannot access secure key storage.",
+  "rd_remote_error": "No reply. Check your OpenRouter key, model availability and connection.",
+  "rd_local_error": "No local reply. Check the server and installed model. No online fallback was used."
 }

@@ -161,7 +161,7 @@ Verify local random/range reads in Android with the full style bundle and a loca
 
 ## 8. BYOK coach: OpenCode Go, provider-neutral core
 
-Rig (`rig-core`) in Rust executes the fixed OpenCode Go `deepseek-v4-flash` configuration. The owner supplies an eligible API key/subscription; the app does not embed a provider CLI or login flow. OpenRouter remains an isolated developer probe until post-MVP acceptance. The [S7 contract](./decisions/S7-grounded-byok-coach.md) owns the exact endpoint, session affinity, consent categories, schemas, runtime bounds, events, persistence and error behavior.
+Rig (`rig-core`) in Rust executes the fixed OpenCode Go `deepseek-v4-flash` configuration. The owner supplies an eligible API key/subscription; the app does not embed a provider CLI or login flow. OpenCode Go remains the provider for the grounded conversation. In the S15 draft, a separate question form uses only llama.cpp for local inference. Choosing OpenRouter explicitly enables a hosted question. Both options receive only the typed question, with no tools or history. The [S7 contract](./decisions/S7-grounded-byok-coach.md) owns the exact endpoint, session affinity, consent categories, schemas, runtime bounds, events, persistence and error behavior.
 
 Product requirements:
 

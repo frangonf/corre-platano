@@ -91,15 +91,21 @@ Audit these throughout development and at the release gate:
 
 S9–S15 are authorized for implementation above the mobile UX drafts. They extend the personal MVP. The signed release and owner acceptance gates remain open.
 
-| Slice | Scope                                                                           |
-| ----- | ------------------------------------------------------------------------------- |
-| S9    | Weekly reviews, post-workout context and links to plan and Coach                |
-| S10   | Import discovery, GPX/TCX and hardware feasibility                              |
-| S11   | Baselines, comparisons, consistency and intervals                               |
-| S12   | Offline route atlas, repeat discovery and segment comparison                    |
-| S13   | Training blocks, race dates, reviewable adaptations and coaching memory         |
-| S14   | Recaps, milestones, stories, sharing and languages                              |
-| S15   | Encrypted recovery, peer exchange and provider choice including local inference |
+| Slice | Scope                                                                     |
+| ----- | ------------------------------------------------------------------------- |
+| S9    | Weekly reviews, post-workout context and links to plan and Coach          |
+| S10   | Import discovery, GPX/TCX and hardware feasibility                        |
+| S11   | Baselines, comparisons, consistency and intervals                         |
+| S12   | Offline route atlas, repeat discovery and segment comparison              |
+| S13   | Training blocks, race dates, reviewable adaptations and coaching memory   |
+| S14   | Recaps, milestones, stories, sharing and languages                        |
+| S15   | Encrypted recovery, workout sync, local llama.cpp and optional OpenRouter |
+
+### Draft validation still needed
+
+- S9–S12 need real exporter samples, Android folder permission and revocation tests, and field checks of comparable workouts and repeated routes. Health Connect and watch pairing remain research.
+- S13–S14 need a real race plan review, owner review of saved planning preferences, and speaker review of Spanish and Galician. The Pixel test verified the annual recap and a distance-only PNG. The Galician draft used offline translation assistance.
+- S15 keeps OpenCode Go for grounded coaching. Standalone questions use llama.cpp locally or OpenRouter by explicit choice. The Pixel test verified encrypted recovery and the desktop test exercised a real llama.cpp server. Independent review of recovery and sync, two-device tests and checks with the owner's chosen models remain open. [Recovery and sync](../docs/how-to/export-and-restore.md) and [model setup](../docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) describe the supported scope.
 
 ## Outside the original MVP
 

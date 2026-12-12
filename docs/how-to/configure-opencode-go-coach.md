@@ -2,6 +2,17 @@
 
 Use this guide to connect your personal OpenCode Go API key, control which training categories the coach can access, and review or undo coach calendar proposals.
 
+## Ask a different model
+
+Open **Coach → Ask another model**. This optional, separate form sends only the question you enter. Switching providers clears the draft and reply. The main conversation, its tools, and reviewed plan changes continue to use OpenCode Go.
+
+- For [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server), run your trusted model with the server bound to `127.0.0.1:8080` on this device. Choose **llama.cpp · local**. The app uses the server's model.
+- For [OpenRouter](https://openrouter.ai/docs/api/reference/overview), select **OpenRouter · online**, save a separate OpenRouter key, review the question and explicitly send it. Requests use the existing GPT-4o mini configuration with only OpenAI allowed upstream and fallbacks disabled. Remove the key here when finished.
+
+CorrePlatano includes no model weights or model server. Local inference requires a running llama.cpp server on the same device, including on Android. A desktop server is outside a phone's loopback interface. Local requests use a fixed loopback address with no proxy, redirect, API key or automatic online fallback. Only run a service you trust. It can log or forward requests independently. Cancelling stops waiting for a response and cannot recall data already sent.
+
+To check an installed llama.cpp server with a synthetic question, run `mise exec -- cargo test --manifest-path src-tauri/Cargo.toml --lib local_llama_smoke -- --ignored`. This checks transport and a nonempty reply. Model quality requires separate evaluation.
+
 ## 1. Get and save an OpenCode Go API key
 
 1. Sign in at `https://opencode.ai/zen`, subscribe to OpenCode Go, and copy your API key.
