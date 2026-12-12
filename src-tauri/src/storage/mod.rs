@@ -11,7 +11,7 @@ use std::{
     collections::HashMap,
     fmt, fs,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, OnceLock, Weak},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -75,6 +75,7 @@ impl From<rusqlite::Error> for StorageError {
 struct WorkspaceLock {
     _file: fs::File,
     mutation_gate: Mutex<()>,
+    connections: RwLock<()>,
 }
 
 static OPEN_WORKSPACES: OnceLock<Mutex<HashMap<PathBuf, Weak<WorkspaceLock>>>> = OnceLock::new();
@@ -86,6 +87,24 @@ pub struct LibraryStorage {
     originals_path: PathBuf,
     staging_path: PathBuf,
     workspace_lock: Arc<WorkspaceLock>,
+}
+
+// A still-open SQLite connection may write WAL sidecars on close. Drop the
+// connection before releasing the lease, including on early returns.
+pub(crate) struct WorkspaceConnection<'a> {
+    connection: Connection,
+    _lease: RwLockReadGuard<'a, ()>,
+}
+impl std::ops::Deref for WorkspaceConnection<'_> {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        &self.connection
+    }
+}
+impl std::ops::DerefMut for WorkspaceConnection<'_> {
+    fn deref_mut(&mut self) -> &mut Connection {
+        &mut self.connection
+    }
 }
 
 impl LibraryStorage {
@@ -117,6 +136,7 @@ impl LibraryStorage {
         let workspace_lock = Arc::new(WorkspaceLock {
             _file: file,
             mutation_gate: Mutex::new(()),
+            connections: RwLock::new(()),
         });
         validate_recovery_paths(&root)?;
         crate::backup::recover_workspace(&root)
@@ -204,6 +224,7 @@ impl LibraryStorage {
             .mutation_gate
             .lock()
             .map_err(|_| StorageError::new("library mutation lock is poisoned"))?;
+        let _exclusive = self.exclusive_connections()?;
         validate_recovery_paths(&self.root)?;
         crate::backup::recover_workspace(&self.root)
             .map_err(|error| StorageError::new(error.to_string()))?;
@@ -216,9 +237,40 @@ impl LibraryStorage {
         Ok(())
     }
 
-    pub(crate) fn connection(&self) -> Result<Connection, StorageError> {
+    pub(crate) fn connection(&self) -> Result<WorkspaceConnection<'_>, StorageError> {
+        let lease = self
+            .workspace_lock
+            .connections
+            .try_read()
+            .map_err(|_| StorageError::new("workspace replacement in progress"))?;
         ensure_workspace_ready(&self.root)?;
-        self.open_connection(false)
+        Ok(WorkspaceConnection {
+            connection: self.open_connection(false)?,
+            _lease: lease,
+        })
+    }
+
+    fn exclusive_connections(&self) -> Result<RwLockWriteGuard<'_, ()>, StorageError> {
+        self.workspace_lock
+            .connections
+            .try_write()
+            .map_err(|_| StorageError::new("cannot restore while the database is in use"))
+    }
+
+    pub(crate) fn checkpoint_for_replacement(
+        &self,
+    ) -> Result<RwLockWriteGuard<'_, ()>, StorageError> {
+        let lease = self.exclusive_connections()?;
+        ensure_workspace_ready(&self.root)?;
+        let connection = self.open_connection(false)?;
+        let busy: i64 =
+            connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
+        if busy != 0 {
+            return Err(StorageError::new(
+                "cannot restore while the database is in use",
+            ));
+        }
+        Ok(lease)
     }
 
     fn open_connection(&self, create: bool) -> Result<Connection, StorageError> {
@@ -234,6 +286,35 @@ impl LibraryStorage {
         Ok(connection)
     }
 
+    fn validate_history(connection: &Connection, through: i64) -> Result<(), StorageError> {
+        for version in 1..=through {
+            let checksum: Option<String> = connection
+                .query_row(
+                    "SELECT checksum FROM schema_migrations WHERE version = ?1",
+                    [version],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let expected = match version {
+                1 => sha256(MIGRATION_1.as_bytes()),
+                2 => sha256(MIGRATION_2.as_bytes()),
+                3 => sha256(MIGRATION_3.as_bytes()),
+                4 => sha256(MIGRATION_4.as_bytes()),
+                5 => sha256(MIGRATION_5.as_bytes()),
+                6 => sha256(MIGRATION_6.as_bytes()),
+                7 => sha256(MIGRATION_7.as_bytes()),
+                8 => sha256(MIGRATION_8.as_bytes()),
+                9 => sha256(MIGRATION_9.as_bytes()),
+                10 => sha256(MIGRATION_10.as_bytes()),
+                _ => sha256(MIGRATION_11.as_bytes()),
+            };
+            if checksum.as_deref() != Some(&expected) {
+                return Err(StorageError::new("database migration checksum mismatch"));
+            }
+        }
+        Ok(())
+    }
+
     fn migrate(
         &self,
         connection: &mut Connection,
@@ -244,7 +325,6 @@ impl LibraryStorage {
         if application_id != 0 && application_id != APPLICATION_ID {
             return Err(StorageError::new("database belongs to another application"));
         }
-        connection.pragma_update(None, "application_id", APPLICATION_ID)?;
 
         let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if version > CURRENT_SCHEMA_VERSION {
@@ -252,6 +332,8 @@ impl LibraryStorage {
                 "database schema {version} is newer than supported schema {CURRENT_SCHEMA_VERSION}"
             )));
         }
+        Self::validate_history(connection, version)?;
+        connection.pragma_update(None, "application_id", APPLICATION_ID)?;
         if version == 0 {
             let transaction = connection.transaction()?;
             transaction.execute_batch(MIGRATION_1)?;
@@ -376,31 +458,7 @@ impl LibraryStorage {
             transaction.commit()?;
         }
 
-        for version in 1..=CURRENT_SCHEMA_VERSION {
-            let checksum: Option<String> = connection
-                .query_row(
-                    "SELECT checksum FROM schema_migrations WHERE version = ?1",
-                    [version],
-                    |row| row.get(0),
-                )
-                .optional()?;
-            let expected = match version {
-                1 => sha256(MIGRATION_1.as_bytes()),
-                2 => sha256(MIGRATION_2.as_bytes()),
-                3 => sha256(MIGRATION_3.as_bytes()),
-                4 => sha256(MIGRATION_4.as_bytes()),
-                5 => sha256(MIGRATION_5.as_bytes()),
-                6 => sha256(MIGRATION_6.as_bytes()),
-                7 => sha256(MIGRATION_7.as_bytes()),
-                8 => sha256(MIGRATION_8.as_bytes()),
-                9 => sha256(MIGRATION_9.as_bytes()),
-                10 => sha256(MIGRATION_10.as_bytes()),
-                _ => sha256(MIGRATION_11.as_bytes()),
-            };
-            if checksum.as_deref() != Some(&expected) {
-                return Err(StorageError::new("database migration checksum mismatch"));
-            }
-        }
+        Self::validate_history(connection, CURRENT_SCHEMA_VERSION)?;
         let integrity: String = connection.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
         if integrity != "ok" {
             return Err(StorageError::new(format!(

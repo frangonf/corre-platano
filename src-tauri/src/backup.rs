@@ -8,12 +8,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension as _};
 use sha2::{Digest as _, Sha256};
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::storage::{CURRENT_SCHEMA_VERSION, LibraryStorage, StorageError, now_utc};
 
+pub(crate) const MAX_ARCHIVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const SNAPSHOT_FORMAT_VERSION: u32 = 1;
 const MAX_RESTORE_DATABASE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_RESTORE_ORIGINAL_BYTES: u64 = 32 * 1024 * 1024;
@@ -72,6 +73,8 @@ struct SnapshotManifest {
     created_at_utc: i64,
     database: SnapshotEntry,
     originals: Vec<SnapshotEntry>,
+    #[serde(default)]
+    map_packs: serde_json::Value,
 }
 
 #[derive(Debug, serde::Deserialize, serde::Serialize)]
@@ -82,9 +85,22 @@ struct SnapshotEntry {
     sha256: String,
 }
 
+// Maps are independently installed. Never copy device paths or archive bytes.
+fn map_inventory(storage: &LibraryStorage) -> serde_json::Value {
+    use serde_json::json;
+    match crate::maps::MapPackService::for_workspace(storage.root()).status() {
+        Ok(status) => json!({
+            "included":false,
+            "vector":status.pack.map(|p|json!({"id":p.id,"sha256":p.sha256,"bytes":p.bytes,"origin":p.origin})),
+            "terrain":status.terrain_pack.map(|p|json!({"id":p.id,"sha256":p.sha256,"bytes":p.bytes})),
+        }),
+        Err(_) => json!({"included":false,"status":"unavailable"}),
+    }
+}
+
 pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(), BackupError> {
     let _guard = storage.mutation_guard()?;
-    if has_active_imports(&storage.connection()?)? {
+    if has_active_imports(&*storage.connection()?)? {
         return Err(BackupError::new(
             "wait for active FIT imports before creating a snapshot",
         ));
@@ -96,7 +112,10 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
         .connection()?
         .backup(rusqlite::MAIN_DB, &database_snapshot, None)?;
 
-    let database_bytes = fs::read(&database_snapshot)?;
+    if fs::metadata(&database_snapshot)?.len() > MAX_RESTORE_DATABASE_BYTES {
+        return Err(BackupError::new("database exceeds restore size limit"));
+    }
+
     let snapshot_connection = Connection::open(&database_snapshot)?;
     let schema_version: i64 =
         snapshot_connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
@@ -120,9 +139,36 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
     drop(snapshot_connection);
 
     let mut originals = Vec::with_capacity(original_rows.len());
-    let mut original_payloads = Vec::with_capacity(original_rows.len());
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let temporary = temporary_archive_path(destination);
+    let _ = fs::remove_file(&temporary);
+    let output = fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temporary)?;
+    let mut archive = ZipWriter::new(output);
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    archive.start_file("library.sqlite3", options)?;
+    let mut database = fs::File::open(&database_snapshot)?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 65536];
+    loop {
+        let n = database.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+        archive.write_all(&buffer[..n])?;
+    }
+    let database_size = database.metadata()?.len();
+    drop(database);
     for (expected_hash, storage_name, expected_bytes) in original_rows {
-        if storage_name != format!("{expected_hash}.fit") {
+        if !is_original_name(&storage_name)
+            || storage_name != format!("{expected_hash}.fit")
+            || !(1..=MAX_RESTORE_ORIGINAL_BYTES as i64).contains(&expected_bytes)
+        {
             return Err(BackupError::new("original storage name is not canonical"));
         }
         let bytes = fs::read(storage.originals_path().join(&storage_name))?;
@@ -138,7 +184,8 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
             bytes: bytes.len() as u64,
             sha256: actual_hash,
         });
-        original_payloads.push((path, bytes));
+        archive.start_file(path, options)?;
+        archive.write_all(&bytes)?;
     }
 
     let manifest = SnapshotManifest {
@@ -148,34 +195,24 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
         created_at_utc: now_utc(),
         database: SnapshotEntry {
             path: "library.sqlite3".to_string(),
-            bytes: database_bytes.len() as u64,
-            sha256: sha256(&database_bytes),
+            bytes: database_size,
+            sha256: hash.finalize().iter().map(|b| format!("{b:02x}")).collect(),
         },
         originals,
+        map_packs: map_inventory(storage),
     };
     let manifest_bytes = serde_json::to_vec_pretty(&manifest)
         .map_err(|error| BackupError::new(error.to_string()))?;
 
-    if let Some(parent) = destination.parent() {
-        fs::create_dir_all(parent)?;
+    if manifest_bytes.len() > 1024 * 1024 {
+        return Err(BackupError::new("manifest exceeds restore size limit"));
     }
-    let temporary = temporary_archive_path(destination);
-    let _ = fs::remove_file(&temporary);
-    let output = fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&temporary)?;
-    let mut archive = ZipWriter::new(output);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     archive.start_file("manifest.json", options)?;
     archive.write_all(&manifest_bytes)?;
-    archive.start_file("library.sqlite3", options)?;
-    archive.write_all(&database_bytes)?;
-    for (path, bytes) in original_payloads {
-        archive.start_file(path, options)?;
-        archive.write_all(&bytes)?;
-    }
     let output = archive.finish()?;
+    if output.metadata()?.len() > MAX_ARCHIVE_BYTES {
+        return Err(BackupError::new("backup exceeds restore size limit"));
+    }
     output.sync_all()?;
     fs::rename(&temporary, destination)?;
     let _ = fs::remove_dir_all(work);
@@ -208,6 +245,9 @@ pub fn restore_snapshot(storage: &LibraryStorage, source: &Path) -> Result<(), B
     fs::create_dir_all(work.join("originals"))?;
 
     let input = fs::File::open(source)?;
+    if input.metadata()?.len() > MAX_ARCHIVE_BYTES {
+        return Err(BackupError::new("backup exceeds restore size limit"));
+    }
     let mut archive = ZipArchive::new(input)?;
     let manifest: SnapshotManifest = {
         let mut entry = archive.by_name("manifest.json")?;
@@ -273,7 +313,7 @@ pub fn restore_snapshot(storage: &LibraryStorage, source: &Path) -> Result<(), B
     let foreign_key_error: Option<String> = staged
         .connection()?
         .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
-        .ok();
+        .optional()?;
     if foreign_key_error.is_some() {
         return Err(BackupError::new("snapshot database has invalid references"));
     }
@@ -342,11 +382,15 @@ fn validate_original_inventory(
     manifest: &SnapshotManifest,
 ) -> Result<(), BackupError> {
     let connection = staged.connection()?;
-    let mut statement =
-        connection.prepare("SELECT sha256, byte_length FROM original_files ORDER BY sha256")?;
+    let mut statement = connection
+        .prepare("SELECT sha256, byte_length, storage_name FROM original_files ORDER BY sha256")?;
     let database_originals = statement
         .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, String>(2)?,
+            ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     if database_originals.len() != manifest.originals.len() {
@@ -354,7 +398,10 @@ fn validate_original_inventory(
             "snapshot original inventory does not match its database",
         ));
     }
-    for (sha256, byte_length) in database_originals {
+    for (sha256, byte_length, name) in database_originals {
+        if name != format!("{sha256}.fit") {
+            return Err(BackupError::new("invalid original storage name"));
+        }
         let matches = manifest.originals.iter().any(|original| {
             original.sha256 == sha256 && i64::try_from(original.bytes).ok() == Some(byte_length)
         });
@@ -386,15 +433,30 @@ fn extract_checked(
             expected.path
         )));
     }
-    let mut bytes = Vec::with_capacity(entry.size() as usize);
-    entry.read_to_end(&mut bytes)?;
-    if sha256(&bytes) != expected.sha256 {
+    let mut output = fs::File::create_new(destination)?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 65536];
+    let mut total = 0;
+    loop {
+        let n = entry.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+        if total > expected.bytes {
+            return Err(BackupError::new("entry exceeded declared size"));
+        }
+        hash.update(&buffer[..n]);
+        output.write_all(&buffer[..n])?;
+    }
+    let digest: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if total != expected.bytes || digest != expected.sha256 {
         return Err(BackupError::new(format!(
             "snapshot entry {} failed checksum validation",
             expected.path
         )));
     }
-    fs::write(destination, bytes)?;
+    output.sync_all()?;
     Ok(())
 }
 
@@ -453,16 +515,7 @@ pub(crate) fn recover_workspace(root: &Path) -> Result<(), BackupError> {
 }
 
 fn replace_workspace(storage: &LibraryStorage, staged_root: &Path) -> Result<(), BackupError> {
-    {
-        let connection = storage.connection()?;
-        let busy: i64 =
-            connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
-        if busy != 0 {
-            return Err(BackupError::new(
-                "cannot restore while the database is in use",
-            ));
-        }
-    }
+    let _exclusive = storage.checkpoint_for_replacement()?;
     remove_sidecars(storage.database_path())?;
     remove_sidecars(&staged_root.join("library.sqlite3"))?;
 
@@ -848,6 +901,25 @@ mod tests {
             fs::read(root.path().join("originals.restore-old/old.fit")).unwrap(),
             b"old original"
         );
+    }
+
+    #[test]
+    fn open_readers_prevent_replacement_until_closed() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = LibraryStorage::open(root.path(), "UTC").unwrap();
+        let file = root.path().join("backup.zip");
+        create_snapshot(&storage, &file).unwrap();
+        let other = LibraryStorage::open(root.path(), "UTC").unwrap();
+        let reader = other.connection().unwrap();
+        assert!(
+            restore_snapshot(&storage, &file)
+                .unwrap_err()
+                .to_string()
+                .contains("in use")
+        );
+        assert_eq!(storage.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
+        drop(reader);
+        restore_snapshot(&storage, &file).unwrap();
     }
 
     #[test]

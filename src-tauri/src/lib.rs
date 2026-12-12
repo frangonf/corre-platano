@@ -47,17 +47,7 @@ pub fn run() {
         .setup(|app| {
             let root = app.path().app_data_dir()?;
             let storage = storage::LibraryStorage::open(&root, "Europe/Madrid")?;
-            #[cfg(target_os = "android")]
-            let map_packs = {
-                let map_root = root.join("map-packs");
-                maps::MapPackService::with_bundled_terrain(
-                    &map_root,
-                    map_root.join("bundled.pmtiles"),
-                    map_root.join("bundled-terrain.pmtiles"),
-                )
-            };
-            #[cfg(not(target_os = "android"))]
-            let map_packs = maps::MapPackService::new(root.join("map-packs"));
+            let map_packs = maps::MapPackService::for_workspace(&root);
             app.manage(map_packs);
             let runtime = library::LibraryRuntime::open(storage)?;
             let _ = runtime.storage.interrupt_active_coach_runs()?;

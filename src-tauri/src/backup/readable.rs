@@ -116,6 +116,7 @@ pub fn create_readable_export(
     // Remaining queries and calculations run against the same detached database.
     drop(guard);
     export.file("README.md", b"# CorrePlatano data export\n\nPrivate, unencrypted data. Use a library backup for restore.\n\nThe CSV files summarize active FIT sessions and metrics. Empty values mean unavailable. JSON preserves notes, units, quality, provenance and identifiers. See manual_activities.json for manual entries, removed.json for removed activities, plans.json and workout_items.json for workouts. Original FIT filenames are SHA-256 digests. Conversation numbers follow conversations.json in order. Map files are separate.\n")?;
+    export.json("maps/manifest.json", &super::map_inventory(storage))?;
     let activities = frozen.list_activities()?;
     export.json("activities.json", &activities)?;
     export.json("removed.json", &frozen.list_removed_activities()?)?;

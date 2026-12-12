@@ -265,3 +265,195 @@ fn readable_export_is_portable_and_separate_from_restore() {
     assert!(restore_snapshot(&storage, &file).is_err());
     assert_eq!(storage.list_activities().unwrap()[0].session_rpe, Some(7));
 }
+
+#[test]
+fn clean_install_preserves_linked_history_and_keeps_maps_separate() {
+    use corre_platano_lib::{
+        metrics::load::{AthleteProfileEntry, CadenceUnit},
+        tracking::{GoalCadence, GoalMeasure, NewGoal, NewShoe},
+    };
+    use std::io::Read;
+    let origin = tempfile::tempdir().unwrap();
+    let s = LibraryStorage::open(origin.path(), "Europe/Madrid").unwrap();
+    let shoe = s
+        .create_shoe(&NewShoe {
+            name: "Daily".into(),
+            brand: None,
+            model: None,
+            notes: None,
+            reminder_distance_m: None,
+        })
+        .unwrap();
+    s.set_default_shoe(Some(&shoe.id)).unwrap();
+    let id = FitImportService::new(s.clone())
+        .import_bytes("baseline.fit", BASELINE_FIT)
+        .unwrap()
+        .activity_ids[0]
+        .clone();
+    s.update_activity_annotations(&id, 1, Some("Easy"), Some(4))
+        .unwrap();
+    s.upsert_profile_entry(&AthleteProfileEntry {
+        effective_date: "2026-01-01".into(),
+        resting_hr_bpm: 50,
+        max_hr_bpm: 190,
+        zone1_max_bpm: 110,
+        zone2_max_bpm: 130,
+        zone3_max_bpm: 150,
+        zone4_max_bpm: 170,
+        cadence_unit: CadenceUnit::Steps,
+    })
+    .unwrap();
+    s.create_goal(&NewGoal {
+        sport: "running".into(),
+        cadence: GoalCadence::Weekly,
+        measure: GoalMeasure::Distance,
+        target: 20000.0,
+        effective_date: "2026-09-01".into(),
+    })
+    .unwrap();
+    let date = "2026-09-18";
+    let created = s
+        .create_plan(
+            &NewPlan {
+                local_date: date.into(),
+                local_time: None,
+                sport: "running".into(),
+                title: Some("Easy".into()),
+                notes: Some("Steady".into()),
+                target_rpe: Some(4),
+                blocks: vec![WorkoutBlockInput {
+                    repeat_count: None,
+                    steps: vec![WorkoutStepInput {
+                        role: StepRole::Work,
+                        target_kind: StepTargetKind::Duration,
+                        target_value: 2400.0,
+                        intensity_kind: None,
+                        intensity_low: None,
+                        intensity_high: None,
+                    }],
+                }],
+            },
+            0,
+            "create",
+        )
+        .unwrap();
+    s.link_plan_actual(
+        &created.plan.id,
+        &id,
+        created.plan.row_revision,
+        created.calendar_revision,
+        "link",
+    )
+    .unwrap();
+    s.create_coach_conversation(Some("Review")).unwrap();
+    let file = origin.path().join("archive");
+    create_snapshot(&s, &file).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&file).unwrap()).unwrap();
+    let mut text = String::new();
+    zip.by_name("manifest.json")
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(manifest["mapPacks"]["included"], false);
+    assert!(!text.contains("archivePath"));
+    let clean = tempfile::tempdir().unwrap();
+    let dest = LibraryStorage::open(clean.path(), "UTC").unwrap();
+    std::fs::create_dir(clean.path().join("map-packs")).unwrap();
+    let pack = clean.path().join("map-packs/local.pmtiles");
+    std::fs::write(&pack, b"device map").unwrap();
+    restore_snapshot(&dest, &file).unwrap();
+    drop(dest);
+    let restored = LibraryStorage::open(clean.path(), "UTC").unwrap();
+    assert_eq!(
+        restored.list_activities().unwrap(),
+        s.list_activities().unwrap()
+    );
+    assert_eq!(
+        restored.profile_history().unwrap(),
+        s.profile_history().unwrap()
+    );
+    assert_eq!(
+        restored.tracking_dashboard(date).unwrap(),
+        s.tracking_dashboard(date).unwrap()
+    );
+    assert_eq!(
+        restored.planner_calendar(date, date).unwrap(),
+        s.planner_calendar(date, date).unwrap()
+    );
+    assert_eq!(
+        restored.list_coach_conversations().unwrap(),
+        s.list_coach_conversations().unwrap()
+    );
+    assert_eq!(std::fs::read(pack).unwrap(), b"device map");
+}
+
+#[test]
+fn legacy_snapshot_migrates_and_bad_history_leaves_current_data_untouched() {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    let checksum = |bytes: &[u8]| {
+        Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    let root = tempfile::tempdir().unwrap();
+    let dest = LibraryStorage::open(root.path(), "UTC").unwrap();
+    let migration = include_str!("../../migrations/0001_s1_library.sql");
+    for valid in [true, false] {
+        let source = root.path().join(format!("v1-{valid}"));
+        let db = rusqlite::Connection::open(&source).unwrap();
+        db.execute_batch(migration).unwrap();
+        db.execute(
+            "INSERT INTO schema_migrations VALUES(1,'s1_library',?1,1)",
+            [if valid {
+                checksum(migration.as_bytes())
+            } else {
+                "broken".into()
+            }],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO workspace_state VALUES(1,42,'Europe/Madrid',1,1)",
+            [],
+        )
+        .unwrap();
+        db.pragma_update(None, "user_version", 1).unwrap();
+        drop(db);
+        let bytes = std::fs::read(&source).unwrap();
+        let manifest = serde_json::json!({"formatVersion":1,"schemaVersion":1,"datasetRevision":42,"createdAtUtc":1,"database":{"path":"library.sqlite3","sha256":checksum(&bytes),"bytes":bytes.len()},"originals":[]});
+        let file = root.path().join("legacy.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&file).unwrap());
+        for (name, data) in [
+            ("manifest.json", manifest.to_string().into_bytes()),
+            ("library.sqlite3", bytes),
+        ] {
+            zip.start_file(
+                name,
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),
+            )
+            .unwrap();
+            zip.write_all(&data).unwrap();
+        }
+        zip.finish().unwrap();
+        if valid {
+            restore_snapshot(&dest, &file).unwrap();
+            assert_eq!(dest.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
+            assert_eq!(dest.dataset_revision().unwrap(), 42);
+            dest.create_coach_conversation(Some("Keep")).unwrap();
+        } else {
+            assert!(
+                restore_snapshot(&dest, &file)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("checksum")
+            );
+            assert_eq!(
+                dest.list_coach_conversations().unwrap()[0].title.as_deref(),
+                Some("Keep")
+            );
+        }
+    }
+}
