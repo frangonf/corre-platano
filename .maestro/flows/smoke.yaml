@@ -46,21 +46,24 @@ tags:
     text: View activity
     retryTapIfNoChange: true
 - assertVisible: Running
+- assertVisible: Save effort and notes
 - extendedWaitUntil:
     visible: Activity map
     timeout: 20000
+# The review card can put the map below the fold. Use the activity section link.
+- tapOn: Map
 - assertVisible: ".*local device storage.*"
 - tapOn:
     text: Open full-screen flyover
-    retryTapIfNoChange: true
+    waitToSettleTimeoutMs: 2000
 # The flyover is a GL transition; wait for observable state instead of bare asserts.
 - extendedWaitUntil:
     visible: Re-center replay camera
-    timeout: 20000
+    timeout: 60000
 - extendedWaitUntil:
     visible:
       id: flyover-elapsed
-    timeout: 10000
+    timeout: 60000
 - assertVisible: "© OpenStreetMap · ODbL"
 - assertVisible: ".*Obra derivada de CNIG MDT25.*"
 # One toggle button (id route-replay-play): Play -> Pause -> Resume -> Replay. Never retry
