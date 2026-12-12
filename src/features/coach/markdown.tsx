@@ -102,7 +102,7 @@ function renderInline(
           <a
             key={key}
             href={`#coach-evidence-${token.value}`}
-            className="text-lime-300 underline"
+            className="text-yellow-300 underline"
             aria-label={token.value}
           >
             [{token.value}]

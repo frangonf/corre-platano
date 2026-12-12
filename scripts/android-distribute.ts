@@ -55,6 +55,8 @@ export function distributionBuildEnv(
   // The probe build can compile this key into a debug binary.
   delete clean.CORRE_PLATANO_DEV_OPENCODE_API_KEY;
   delete clean.OPENCODE_API_KEY;
+  // Probe builds also enable the in-app probe screens.
+  delete clean.VITE_ENABLE_PROBES;
   return clean;
 }
 

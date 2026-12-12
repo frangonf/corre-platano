@@ -47,6 +47,8 @@ vi.mock("@schedule-x/events-service", () => ({
 }));
 
 import type { PlannerApi, PlannerCalendar } from "@/lib/planner";
+import { formatLocalDate, formatLocalDateWithYear } from "@/lib/date";
+import { m } from "@/paraglide/messages.js";
 
 import { PlannerPage } from "./PlannerPage";
 
@@ -105,13 +107,32 @@ describe("PlannerPage", () => {
     const renderedCalendar = screen.getByLabelText("Training calendar");
     fireEvent.click(renderedCalendar);
 
-    expect(screen.getByText("Day agenda · 2026-09-22")).toBeInTheDocument();
-    expect(screen.getByLabelText("Plan date")).toHaveValue("2026-09-22");
+    expect(
+      screen.getByRole("heading", {
+        name: m.planner_agenda_heading({
+          weekday: "Tuesday",
+          date: formatLocalDateWithYear("2026-09-22"),
+        }),
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
+      "2026-09-22",
+    );
     expect(screen.getByLabelText("Training calendar")).toBe(renderedCalendar);
 
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
-    fireEvent.click(screen.getByRole("button", { name: "Select 2026-09-24" }));
-    expect(screen.getByLabelText("Plan date")).toHaveValue("2026-09-24");
+    fireEvent.click(
+      screen.getByRole("button", { name: m.planner_view_week() }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: m.planner_day_select_label({
+          date: formatLocalDate("2026-09-24"),
+        }),
+      }),
+    );
+    expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
+      "2026-09-24",
+    );
   });
 
   it("shows recorded activities and opens them from month and week views", () => {
@@ -146,30 +167,52 @@ describe("PlannerPage", () => {
     expect(trainingCalendar.parentElement?.parentElement).toHaveClass("h-fit");
     const recordedEvent = within(
       screen.getByLabelText("Calendar events"),
-    ).getByText("Recorded running · 7.50 km");
+    ).getByText(
+      `${m.planner_actual_title_recorded({ sport: "running" })} · 7.50 km`,
+    );
     expect(recordedEvent).toBeInTheDocument();
     expect(recordedEvent).toHaveAttribute(
       "data-event-id",
       "actual-fit-fictional-0",
     );
     const dayAgenda = screen
-      .getByText("Day agenda · 2024-04-12")
+      .getByRole("heading", {
+        name: m.planner_agenda_heading({
+          weekday: "Friday",
+          date: formatLocalDateWithYear("2024-04-12"),
+        }),
+      })
       .closest("section");
     expect(dayAgenda).not.toBeNull();
-    expect(within(dayAgenda!).getByText("View activity →")).toBeInTheDocument();
+    expect(
+      within(dayAgenda!).getByText(m.planner_actual_view_link()),
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(dayAgenda!).getByRole("button", { name: /Recorded running/ }),
+      within(dayAgenda!).getByRole("button", {
+        name: m.planner_actual_open_label({
+          title: m.planner_actual_title_recorded({ sport: "running" }),
+        }),
+      }),
     );
     expect(onSelectActivity).toHaveBeenLastCalledWith("fit:fictional:0");
 
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
-    expect(screen.getByText("40:00 · 7.50 km")).toBeInTheDocument();
-    expect(screen.queryByText(/RPE null/)).not.toBeInTheDocument();
     fireEvent.click(
-      within(screen.getByRole("list", { name: "Weekly plan" })).getByRole(
-        "button",
-        { name: /Recorded running/ },
+      screen.getByRole("button", { name: m.planner_view_week() }),
+    );
+    expect(screen.getByText("40:00 · 7.50 km")).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        new RegExp(m.planner_actual_summary_rpe({ value: "null" })),
       ),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(
+        screen.getByRole("list", { name: m.planner_week_list_label() }),
+      ).getByRole("button", {
+        name: m.planner_actual_open_label({
+          title: m.planner_actual_title_recorded({ sport: "running" }),
+        }),
+      }),
     );
     expect(onSelectActivity).toHaveBeenCalledTimes(2);
   });
@@ -188,36 +231,50 @@ describe("PlannerPage", () => {
     );
 
     expect(screen.getByLabelText("Training calendar")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
     expect(
-      within(screen.getByRole("list", { name: "Weekly plan" })).getAllByRole(
-        "listitem",
-      ),
+      screen.getByRole("button", { name: m.planner_view_month() }),
+    ).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(
+      screen.getByRole("button", { name: m.planner_view_week() }),
+    );
+    expect(
+      within(
+        screen.getByRole("list", { name: m.planner_week_list_label() }),
+      ).getAllByRole("listitem"),
     ).toHaveLength(7);
-    fireEvent.click(screen.getByRole("button", { name: "Progress" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.planner_tab_progress() }),
+    );
     expect(screen.getByText("Recorded progress")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.planner_tab_calendar() }),
+    );
 
     const editor = screen
-      .getByText("Create planned session")
+      .getByText(m.planner_create_heading())
       .closest("details");
     expect(editor).not.toBeNull();
-    fireEvent.click(screen.getByText("Create planned session"));
-    fireEvent.change(within(editor!).getByLabelText("Plan date"), {
-      target: { value: "2026-09-21" },
-    });
-    fireEvent.change(within(editor!).getByLabelText("Plan title"), {
-      target: { value: "Easy run" },
-    });
-    fireEvent.change(within(editor!).getByLabelText("Target minutes"), {
-      target: { value: "45" },
-    });
+    fireEvent.click(screen.getByText(m.planner_create_heading()));
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_plan_date()),
+      {
+        target: { value: "2026-09-21" },
+      },
+    );
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_plan_title()),
+      {
+        target: { value: "Easy run" },
+      },
+    );
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_target_minutes()),
+      {
+        target: { value: "45" },
+      },
+    );
     fireEvent.click(
-      within(editor!).getByRole("button", { name: "Save planned session" }),
+      within(editor!).getByRole("button", { name: m.planner_create_submit() }),
     );
 
     await waitFor(() => expect(api.createPlan).toHaveBeenCalledOnce());
@@ -241,5 +298,146 @@ describe("PlannerPage", () => {
       3,
       expect.any(String),
     );
+  });
+
+  it("converts m:ss pace inputs to seconds and keeps numeric inputs for other intensities", async () => {
+    const api = plannerApi();
+    render(
+      <PlannerPage
+        api={api}
+        calendar={calendar}
+        activities={[]}
+        progress={<p>Recorded progress</p>}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+      />,
+    );
+
+    const editor = screen
+      .getByText(m.planner_create_heading())
+      .closest("details");
+    expect(editor).not.toBeNull();
+    fireEvent.click(screen.getByText(m.planner_create_heading()));
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_plan_date()),
+      {
+        target: { value: "2026-09-21" },
+      },
+    );
+    fireEvent.click(
+      within(editor!).getByLabelText(m.planner_structure_enabled()),
+    );
+
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_label()),
+      { target: { value: "pace" } },
+    );
+    const low = within(editor!).getByLabelText(m.planner_form_intensity_low());
+    const high = within(editor!).getByLabelText(
+      m.planner_form_intensity_high(),
+    );
+    expect(low).toHaveAttribute("type", "text");
+    expect(low).toHaveValue("5:00");
+    expect(high).toHaveAttribute("type", "text");
+    expect(high).toHaveValue("5:30");
+    fireEvent.change(low, { target: { value: "4:30" } });
+    fireEvent.change(high, { target: { value: "5:00" } });
+
+    fireEvent.click(
+      within(editor!).getByRole("button", { name: m.planner_create_submit() }),
+    );
+    await waitFor(() => expect(api.createPlan).toHaveBeenCalledOnce());
+    expect(api.createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          {
+            steps: [
+              expect.objectContaining({
+                role: "warmup",
+                targetKind: "duration",
+                targetValue: 600,
+              }),
+            ],
+          },
+          {
+            repeatCount: 6,
+            steps: [
+              expect.objectContaining({
+                role: "work",
+                targetKind: "distance",
+                targetValue: 400,
+                intensityKind: "pace",
+                intensityLow: 270,
+                intensityHigh: 300,
+              }),
+              expect.objectContaining({ role: "recovery" }),
+            ],
+          },
+          {
+            steps: [
+              expect.objectContaining({
+                role: "cooldown",
+                targetKind: "duration",
+                targetValue: 600,
+              }),
+            ],
+          },
+        ],
+      }),
+      3,
+      expect.any(String),
+    );
+
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_label()),
+      { target: { value: "heartRate" } },
+    );
+    expect(
+      within(editor!).getByLabelText(m.planner_form_intensity_low()),
+    ).toHaveAttribute("type", "number");
+  });
+
+  it("rejects an unparseable pace range instead of dropping the intensity", async () => {
+    const api = plannerApi();
+    render(
+      <PlannerPage
+        api={api}
+        calendar={calendar}
+        activities={[]}
+        progress={<p>Recorded progress</p>}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+      />,
+    );
+
+    const editor = screen
+      .getByText(m.planner_create_heading())
+      .closest("details");
+    expect(editor).not.toBeNull();
+    fireEvent.click(screen.getByText(m.planner_create_heading()));
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_plan_date()),
+      { target: { value: "2026-09-21" } },
+    );
+    fireEvent.click(
+      within(editor!).getByLabelText(m.planner_structure_enabled()),
+    );
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_label()),
+      { target: { value: "pace" } },
+    );
+    fireEvent.change(
+      within(editor!).getByLabelText(m.planner_form_intensity_low()),
+      { target: { value: "5 min" } },
+    );
+
+    fireEvent.click(
+      within(editor!).getByRole("button", { name: m.planner_create_submit() }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      m.planner_form_intensity_invalid(),
+    );
+    expect(api.createPlan).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+use super::MetricIssue;
 use crate::metrics::{
     CADENCE_METHOD, CADENCE_VERSION, HR_RESERVE_TRIMP_METHOD, HR_RESERVE_TRIMP_VERSION,
     MetricOrigin, MetricResultBuilder, input_ref,
@@ -111,10 +112,10 @@ pub fn normalized_average_cadence(
         ),
     );
     let Some(profile) = profile else {
-        return builder.unavailable("no effective profile cadence unit");
+        return builder.unavailable(MetricIssue::NoCadenceUnit);
     };
     let Some(raw) = session.raw_avg_cadence.filter(|value| *value > 0.0) else {
-        return builder.unavailable("source session has no average cadence");
+        return builder.unavailable(MetricIssue::NoCadence);
     };
     let value = match (session.sport.as_str(), profile.cadence_unit) {
         ("running", CadenceUnit::Steps) => raw * 2.0,
@@ -122,8 +123,7 @@ pub fn normalized_average_cadence(
         ("walking", CadenceUnit::Steps) => raw,
         ("walking", CadenceUnit::Strides) => raw / 2.0,
         _ => {
-            return builder
-                .unavailable("cadence normalization is defined only for running and walking");
+            return builder.unavailable(MetricIssue::CadenceSport);
         }
     };
     builder.value(value, None, Vec::new())
@@ -161,10 +161,10 @@ pub fn hr_reserve_trimp(
         ),
     );
     let Some(profile) = profile else {
-        return builder.unavailable("no effective athlete profile with resting and max HR");
+        return builder.unavailable(MetricIssue::NoProfile);
     };
     if timeline.active_seconds <= 0.0 {
-        return builder.unavailable("no resolved running timeline for this session");
+        return builder.unavailable(MetricIssue::NoTimeline);
     }
     let mut total = 0.0;
     let mut covered = 0.0;
@@ -193,9 +193,7 @@ pub fn hr_reserve_trimp(
         total_seconds: timeline.active_seconds,
     };
     if incompatible_hr {
-        let mut result = builder.unavailable(
-            "heart-rate values outside the effective profile need correction before load interpretation",
-        );
+        let mut result = builder.unavailable(MetricIssue::ProfileRange);
         result.coverage = Some(coverage);
         result
             .quality_flags
@@ -203,7 +201,7 @@ pub fn hr_reserve_trimp(
         return result;
     }
     if ratio <= 0.0 {
-        return builder.unavailable("no accepted heart-rate intervals for this session");
+        return builder.unavailable(MetricIssue::NoHeartRate);
     }
     let mut flags = Vec::new();
     if timeline.assumed_unpaused {
@@ -298,13 +296,13 @@ pub fn session_rpe_load(
         ),
     );
     let Some(rpe) = session.session_rpe else {
-        return builder.unavailable("no session RPE recorded");
+        return builder.unavailable(MetricIssue::NoRpe);
     };
     let (minutes, duration_source) =
         match (timeline.resolved_running_seconds, session.elapsed_seconds) {
             (Some(seconds), _) if seconds > 0.0 => (seconds / 60.0, "fit-timer"),
             (_, Some(seconds)) if seconds > 0.0 => (seconds / 60.0, "source-elapsed"),
-            _ => return builder.unavailable("no identified session duration"),
+            _ => return builder.unavailable(MetricIssue::NoDuration),
         };
     // The identified duration is part of the contract: timer minutes when
     // available, otherwise the explicitly identified source duration.

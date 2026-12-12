@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { open, SeekMode } from "@tauri-apps/plugin-fs";
 import * as maplibregl from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -32,7 +33,10 @@ import {
   terrainHillshadePaint,
   type RouteLineFeature,
 } from "./activity-route-map";
-import { createOfflineMapStyle } from "../probes/offline-map-style";
+import {
+  createOfflineMapStyle,
+  mapControlLocale,
+} from "../probes/offline-map-style";
 import { SeekableRangeSource } from "../probes/tauri-range-source";
 
 const protocol = new Protocol();
@@ -80,6 +84,7 @@ export const mountActivityRouteMap: ActivityRouteMapFactory = (
   const initial = route.startPosition ?? route.endPosition;
   const map = new maplibregl.Map({
     container: element,
+    locale: mapControlLocale(),
     style: archiveKey ? createOfflineMapStyle(archiveKey) : blankRouteStyle(),
     center: initial ? [initial.longitude, initial.latitude] : [-8.02, 42.8],
     zoom: 12,
@@ -105,7 +110,7 @@ export const mountActivityRouteMap: ActivityRouteMapFactory = (
   const lapMarkerElements = lapMarkerCandidates(route, laps).map((lap) => ({
     element: lapMarkerElement(
       lap.label,
-      `Recorded lap ${lap.lapOrdinal + 1} end at ${lap.label}`,
+      m.map_marker_lap({ number: lap.lapOrdinal + 1, label: lap.label }),
     ),
     point: lap.point,
   }));
@@ -118,14 +123,14 @@ export const mountActivityRouteMap: ActivityRouteMapFactory = (
     markerForEndpoint(
       map,
       route.startPosition,
-      "S",
-      "First recorded GPS position",
+      m.map_marker_start(),
+      m.map_marker_first(),
     ),
     markerForEndpoint(
       map,
       route.endPosition,
-      "E",
-      "Last recorded GPS position",
+      m.map_marker_end(),
+      m.map_marker_last(),
     ),
   ].filter((marker): marker is maplibregl.Marker => marker !== undefined);
   const markers = [...endpointMarkers, ...lapMarkers];
@@ -140,7 +145,7 @@ export const mountActivityRouteMap: ActivityRouteMapFactory = (
   };
   updateLapMarkerVisibility();
   map.on("zoom", updateLapMarkerVisibility);
-  const cursorElement = markerElement("", "Chart cursor GPS position", true);
+  const cursorElement = markerElement("", m.map_marker_cursor(), true);
   const cursorMarker = new maplibregl.Marker({ element: cursorElement });
   let cursorVisible = false;
   const runnerElement = runnerMarkerElement(RUNNER_MARKER_SIZE_PX);

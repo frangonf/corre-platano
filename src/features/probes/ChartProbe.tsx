@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { useQuery } from "@tanstack/react-query";
 
 import type { ActivityLibraryApi } from "@/lib/activity-library";
@@ -65,37 +66,29 @@ function ProductionChartData({
   });
 
   if (api === undefined || metricsApi === undefined) {
-    return (
-      <p className="text-sm text-stone-400">
-        The production chart probe needs the native activity APIs.
-      </p>
-    );
+    return <p className="text-sm text-stone-400">{m.probe_chart_native()}</p>;
   }
   if (activities.isPending) {
     return (
       <p role="status" className="text-sm text-stone-400">
-        Loading an imported activity chart…
+        {m.probe_chart_activity()}
       </p>
     );
   }
   if (activityId === undefined) {
-    return (
-      <p className="text-sm text-stone-400">
-        Import an activity before opening the production chart probe.
-      </p>
-    );
+    return <p className="text-sm text-stone-400">{m.probe_chart_import()}</p>;
   }
   if (chart.isPending) {
     return (
       <p role="status" className="text-sm text-stone-400">
-        Loading the production chart…
+        {m.probe_chart_loading()}
       </p>
     );
   }
   if (chart.isError || chart.data === null || chart.data === undefined) {
     return (
       <p role="alert" className="text-sm text-amber-200">
-        Production chart data is unavailable for this activity.
+        {m.probe_chart_unavailable()}
       </p>
     );
   }

@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import type { RangeResponse, Source } from "pmtiles";
 
 export type SeekableReader = {
@@ -36,7 +37,7 @@ export class SeekableRangeSource implements Source {
         const count = await reader.read(bytes.subarray(cursor));
         if (count === null || count === 0) {
           throw new Error(
-            `PMTiles archive ended before range ${offset}-${offset + length - 1}`,
+            m.map_range_error({ start: offset, end: offset + length - 1 }),
           );
         }
         cursor += count;

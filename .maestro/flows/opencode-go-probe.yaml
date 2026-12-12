@@ -7,10 +7,12 @@ tags:
 - launchApp:
     clearState: true
 - assertVisible: CorrePlatano
+- tapOn: Settings
 - scrollUntilVisible:
-    element: Open coach probe
+    element: Coach probe
     direction: DOWN
-- tapOn: Open coach probe
+    timeout: 10000
+- tapOn: Coach probe
 - scrollUntilVisible:
     element: ".*deepseek-v4-flash.*"
     direction: DOWN

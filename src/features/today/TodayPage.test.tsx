@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { AnchorHTMLAttributes } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { m } from "@/paraglide/messages.js";
 import type { Plan } from "@/lib/planner";
 import type {
   DailySeries,
@@ -90,11 +91,13 @@ describe("today page", () => {
   it("explains zero history and links to setup", async () => {
     renderPage(api(emptySeries));
 
-    expect(await screen.findByText("No load history yet")).toBeVisible();
+    expect(await screen.findByText(m.today_empty_title())).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Set up your profile" }),
+      screen.getByRole("link", { name: m.today_empty_profile_link() }),
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: "Open activities" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: m.today_empty_activities_link() }),
+    ).toBeVisible();
   });
 
   it("shows recorded activity stats for the seven days including today by sport", async () => {
@@ -124,13 +127,17 @@ describe("today page", () => {
       }),
     );
 
-    expect(await screen.findByText("Last 7 days")).toBeVisible();
-    expect(screen.getByText("3 activities")).toBeVisible();
+    expect(await screen.findByText(m.today_recent_title())).toBeVisible();
+    expect(
+      screen.getByText(m.today_recent_activity_count({ count: 3 })),
+    ).toBeVisible();
     expect(screen.getByText("Running")).toBeVisible();
     expect(screen.getByText("10.00 km")).toBeVisible();
-    expect(screen.getAllByText("1 missing distance")).toHaveLength(2);
+    expect(
+      screen.getAllByText(m.today_sport_missing_distance({ count: 1 })),
+    ).toHaveLength(2);
     expect(screen.getByText("Walking")).toBeVisible();
-    expect(screen.getByText("Distance unavailable")).toBeVisible();
+    expect(screen.getByText(m.common_distance_unavailable())).toBeVisible();
   });
 
   it("shows upcoming planned sessions without changing their status", async () => {
@@ -152,7 +159,7 @@ describe("today page", () => {
       },
     ]);
 
-    expect(await screen.findByText("Coming up")).toBeVisible();
+    expect(await screen.findByText(m.today_upcoming_title())).toBeVisible();
     expect(screen.getByRole("link", { name: /Easy run/ })).toHaveAttribute(
       "href",
       "/plan",
@@ -178,18 +185,23 @@ describe("today page", () => {
       onMethodChange,
     );
 
-    expect(await screen.findByText("CTL · Fitness")).toBeVisible();
-    expect(screen.getByText("Owner seed")).toBeVisible();
+    expect(await screen.findByText(m.today_trend_ctl())).toBeVisible();
     expect(
       screen.getByText(
-        (_, element) => element?.textContent === "Today: Partial",
+        m.today_day_kind_current({
+          kind: m.today_day_kind_known_partial(),
+        }),
       ),
     ).toBeVisible();
     expect(
-      screen.getByRole("img", { name: "Daily load over the last 7 days" }),
+      screen.getByRole("img", {
+        name: m.today_daily_load_chart_label({ count: 7 }),
+      }),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "Session RPE" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: m.today_load_method_session_rpe() }),
+    );
     expect(onMethodChange).toHaveBeenCalledWith("session-rpe");
   });
 });

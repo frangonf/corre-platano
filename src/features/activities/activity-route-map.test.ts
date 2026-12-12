@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { describe, expect, it } from "vitest";
 
 import type { ActivityRoute, ActivityTerrainProfile } from "@/lib/maps";
@@ -303,9 +304,7 @@ describe("activity route map projection", () => {
 
   it("builds the Platanito runner marker at the requested size", () => {
     const element = runnerMarkerElement(44);
-    expect(element.getAttribute("aria-label")).toBe(
-      "Recorded route replay position",
-    );
+    expect(element.getAttribute("aria-label")).toBe(m.map_replay_marker());
     expect(element.style.width).toBe("44px");
     expect(element.style.height).toBe("44px");
     expect(element.style.pointerEvents).toBe("none");

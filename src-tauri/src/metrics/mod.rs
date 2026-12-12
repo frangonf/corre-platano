@@ -99,6 +99,91 @@ pub enum MetricQualityFlag {
     ProfileIncompatible,
 }
 
+/// Machine-readable explanation for the UI. Keep the original text for coach evidence and diagnostics.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+pub enum MetricIssue {
+    NoReconstruction,
+    GradeIneligible,
+    NoAltitude,
+    GapIneligible,
+    NoGrade,
+    InvalidEnergy,
+    NoDistance,
+    NoTime,
+    InvalidSpeed,
+    ShortSegment { seconds: f64 },
+    NoTimeline,
+    Paused,
+    NoOverlap,
+    LowCoverage { percent: f64 },
+    InvalidHeartRate,
+    MissingDistance,
+    NoHeartRate,
+    HalfMissing,
+    HalfCoverage,
+    HalfHeartRate,
+    FirstEfficiency,
+    RunningOnly,
+    NoLap,
+    RecordsIneligible,
+    NoWindow { seconds: f64 },
+    NoCadenceUnit,
+    NoCadence,
+    CadenceSport,
+    NoProfile,
+    ProfileRange,
+    NoRpe,
+    NoDuration,
+    PaceDistance,
+    PaceTime,
+    Residual { session: f64, lap: f64 },
+}
+
+impl MetricIssue {
+    fn diagnostic(&self) -> String {
+        match self {
+            Self::NoReconstruction => "no distance reconstruction for this session",
+            Self::GradeIneligible => "distance reconstruction is not eligible for grade calculation",
+            Self::NoAltitude => "no altitude-bearing distance intervals",
+            Self::GapIneligible => "distance reconstruction is not eligible for GAP calculation",
+            Self::NoGrade => "no eligible grade for GAP",
+            Self::InvalidEnergy => "grade energy cost is non-positive",
+            Self::NoDistance => "no reconstructed distance",
+            Self::NoTime => "no resolved running time",
+            Self::InvalidSpeed => "non-positive grade-adjusted speed",
+            Self::ShortSegment { seconds } => return format!("segment shorter than the 20 minute minimum ({seconds:.0} s)"),
+            Self::NoTimeline => "no resolved running timeline for this session",
+            Self::Paused => "segment contains timer pauses",
+            Self::NoOverlap => "no common speed and heart-rate intervals in the segment",
+            Self::LowCoverage { percent } => return format!("common speed/HR coverage {percent:.1}% below the 95% gate"),
+            Self::InvalidHeartRate => "non-positive mean heart rate in the segment",
+            Self::MissingDistance => "no identified positive distance for this session",
+            Self::NoHeartRate => "no accepted heart-rate intervals for this session",
+            Self::HalfMissing => "a segment half has no common speed and heart-rate intervals",
+            Self::HalfCoverage => "a segment half is below the 95% common speed/HR coverage gate",
+            Self::HalfHeartRate => "non-positive mean heart rate in a segment half",
+            Self::FirstEfficiency => "non-positive first-half efficiency",
+            Self::RunningOnly => "recorded lap bests are running-scoped",
+            Self::NoLap => "no recorded lap with average speed and duration",
+            Self::RecordsIneligible => "distance reconstruction is not eligible for records",
+            Self::NoWindow { seconds } => return format!("no continuous reconstructed window of {seconds:.0} s"),
+            Self::NoCadenceUnit => "no effective profile cadence unit",
+            Self::NoCadence => "source session has no average cadence",
+            Self::CadenceSport => "cadence normalization is defined only for running and walking",
+            Self::NoProfile => "no effective athlete profile with resting and max HR",
+            Self::ProfileRange => "heart-rate values outside the effective profile need correction before load interpretation",
+            Self::NoRpe => "no session RPE recorded",
+            Self::NoDuration => "no identified session duration",
+            Self::PaceDistance => "no recorded positive distance for average pace",
+            Self::PaceTime => "no recorded positive timer duration for average pace",
+            Self::Residual { session, lap } => {
+                return format!("residual session {session:+.1}%, worst lap {lap:+.1}%")
+            },
+        }.to_owned()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MetricResult {
@@ -111,6 +196,8 @@ pub struct MetricResult {
     pub coverage: Option<MetricCoverage>,
     pub quality_flags: Vec<MetricQualityFlag>,
     pub unavailable_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<MetricIssue>,
 }
 
 /// Builder used by every calculator so unavailable results keep provenance.
@@ -160,10 +247,11 @@ impl MetricResultBuilder {
             coverage,
             quality_flags,
             unavailable_reason: None,
+            issue: None,
         }
     }
 
-    pub fn unavailable(&self, reason: impl Into<String>) -> MetricResult {
+    pub fn unavailable(&self, issue: MetricIssue) -> MetricResult {
         MetricResult {
             metric: self.metric.to_owned(),
             label: self.label.to_owned(),
@@ -173,7 +261,8 @@ impl MetricResultBuilder {
             provenance: self.provenance.clone(),
             coverage: None,
             quality_flags: Vec::new(),
-            unavailable_reason: Some(reason.into()),
+            unavailable_reason: Some(issue.diagnostic()),
+            issue: Some(issue),
         }
     }
 }

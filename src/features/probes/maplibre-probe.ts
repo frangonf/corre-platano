@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { PMTiles, Protocol } from "pmtiles";
 
 import type { MapHandle } from "./MapProbe";
-import { createOfflineMapStyle } from "./offline-map-style";
+import { createOfflineMapStyle, mapControlLocale } from "./offline-map-style";
 import { SeekableRangeSource } from "./tauri-range-source";
 
 const ARCHIVE_KEY = "lugo-local-pack";
@@ -39,6 +39,7 @@ export function mountOfflineMap(
 
   const map = new maplibregl.Map({
     container: element,
+    locale: mapControlLocale(),
     style: createOfflineMapStyle(ARCHIVE_KEY),
     center: [-7.556, 43.012],
     zoom: 14,

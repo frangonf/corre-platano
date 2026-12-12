@@ -16,13 +16,18 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useSoftwareKeyboard } from "@/lib/use-software-keyboard";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages.js";
 
 const NAV_ITEMS = [
-  { label: "Today", to: "/" as const, icon: Home },
-  { label: "Activities", to: "/activities" as const, icon: Activity },
-  { label: "Plan", to: "/plan" as const, icon: CalendarDays },
-  { label: "Coach", to: "/coach" as const, icon: MessageCircle },
-  { label: "Settings", to: "/settings" as const, icon: Settings },
+  { label: m.layout_nav_today(), to: "/" as const, icon: Home },
+  {
+    label: m.layout_nav_activities(),
+    to: "/activities" as const,
+    icon: Activity,
+  },
+  { label: m.layout_nav_plan(), to: "/plan" as const, icon: CalendarDays },
+  { label: m.layout_nav_coach(), to: "/coach" as const, icon: MessageCircle },
+  { label: m.layout_nav_settings(), to: "/settings" as const, icon: Settings },
 ];
 
 export function WorkspaceLayout() {
@@ -40,11 +45,10 @@ export function WorkspaceLayout() {
               alt=""
               className="size-10 rounded-2xl ring-1 ring-yellow-300/30"
             />
-            <span className="font-semibold tracking-tight">CorrePlatano</span>
+            <span className="font-semibold tracking-tight">
+              {m.layout_app_name()}
+            </span>
           </div>
-          <span className="rounded-full border border-lime-300/30 bg-lime-300/10 px-3 py-1 text-xs font-medium text-lime-200">
-            Local-first
-          </span>
         </header>
         <SharedImportBanner />
         <Outlet />
@@ -69,7 +73,7 @@ function BottomNav() {
 
   return (
     <nav
-      aria-label="Primary"
+      aria-label={m.layout_nav_region_label()}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-stone-950/95 backdrop-blur"
     >
       <ul className="mx-auto flex max-w-5xl items-stretch justify-around px-4 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
@@ -82,10 +86,12 @@ function BottomNav() {
             <li key={to} className="flex-1">
               <Link
                 to={to}
+                id={to === "/activities" ? "nav-activities" : undefined}
                 activeOptions={{ exact: to === "/" }}
+                title={m.layout_nav_open_tooltip({ page: label })}
                 aria-label={
                   to === "/coach" && coachRun?.status === "streaming"
-                    ? "Coach, response in progress"
+                    ? m.layout_nav_coach_streaming()
                     : undefined
                 }
                 aria-current={isActive ? "page" : undefined}
@@ -95,7 +101,7 @@ function BottomNav() {
                   <Icon className="size-5" aria-hidden="true" />
                   {to === "/coach" && coachRun?.status === "streaming" ? (
                     <span
-                      className="absolute -top-1 -right-1 size-2 animate-pulse rounded-full bg-lime-300 motion-reduce:animate-none"
+                      className="absolute -top-1 -right-1 size-2 animate-pulse rounded-full bg-emerald-300 motion-reduce:animate-none"
                       aria-hidden="true"
                     />
                   ) : null}
@@ -124,7 +130,7 @@ function SharedImportBanner() {
       (job) => {
         if (active) {
           queryClient.setQueryData(["import-job", job.id], job);
-          setStatus("Shared FIT import started.");
+          setStatus(m.layout_import_started());
           void navigate({
             to: "/activities",
             search: { importJob: job.id, sport: "all" },

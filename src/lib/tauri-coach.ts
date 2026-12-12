@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 
 export type CoachProvider = "opencode-go" | "openrouter";
@@ -38,9 +39,7 @@ export type CoachProbeApi = {
 };
 
 function installedOnly<T>(): Promise<T> {
-  return Promise.reject(
-    new Error("This probe is available in the installed application."),
-  );
+  return Promise.reject(new Error(m.probe_installed()));
 }
 
 export const tauriCoachApi: CoachProbeApi = {

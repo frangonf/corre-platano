@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ActivityDetailScreen } from "@/features/activities/ActivityDetailScreen";
 import { activityDetailSearchSchema } from "@/features/activities/activity-view";
 import { activityDetailOptions } from "@/features/activities/queries";
+import { m } from "@/paraglide/messages.js";
 import { DEFAULT_CHART_MAX_POINTS } from "@/lib/tauri-metrics";
 
 export const Route = createFileRoute("/activities/$activityId")({
@@ -37,11 +38,14 @@ export const Route = createFileRoute("/activities/$activityId")({
         networkMode: "always",
       }),
     ]),
-  pendingComponent: () => <p role="status">Loading activity…</p>,
+  pendingComponent: () => <p role="status">{m.activities_detail_loading()}</p>,
   errorComponent: ({ error }) => (
     <section role="alert">
-      <h1>Could not load activity</h1>
-      <p className="break-words text-stone-400">{String(error)}</p>
+      <h1>{m.activities_detail_load_error()}</h1>
+      <details>
+        <summary>{m.common_technical_details()}</summary>
+        <pre className="break-words whitespace-pre-wrap">{String(error)}</pre>
+      </details>
     </section>
   ),
   component: ActivityDetailScreen,
