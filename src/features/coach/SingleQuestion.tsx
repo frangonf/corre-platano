@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { m } from "@/paraglide/messages.js";
-type Engine = "ollama" | "llamacpp" | "openrouter";
+type Engine = "llamacpp" | "openrouter";
 type KeyResult = { configured: boolean };
 const field =
   "block w-full min-w-0 rounded-xl border border-white/15 bg-stone-950 px-3 py-2";
@@ -59,9 +59,7 @@ export function SingleQuestion({
   }
   async function ask(form: HTMLFormElement) {
     if (busy) return;
-    const values = new FormData(form);
-    const question = values.get("question");
-    const model = values.get("model");
+    const question = new FormData(form).get("question");
     if (typeof question !== "string" || !question.trim()) return;
     setStatus(m.common_loading());
     setAnswer("");
@@ -73,7 +71,6 @@ export function SingleQuestion({
       const result = await invoke<string>("ask_once", {
         requestId,
         engine,
-        model: typeof model === "string" ? model : "",
         question: question.trim(),
       });
       if (request.current === requestId) {
@@ -120,12 +117,7 @@ export function SingleQuestion({
           value={engine}
           onChange={(e) => {
             const next = e.currentTarget.value;
-            if (
-              next !== "openrouter" &&
-              next !== "ollama" &&
-              next !== "llamacpp"
-            )
-              return;
+            if (next !== "openrouter" && next !== "llamacpp") return;
             choose(next);
             setStatus("");
             setKey(false);
@@ -135,7 +127,6 @@ export function SingleQuestion({
           }}
         >
           <option value="llamacpp">{m.rd_llama()}</option>
-          <option value="ollama">{m.rd_ollama()}</option>
           <option value="openrouter">{m.rd_router()}</option>
         </select>
       </label>
@@ -178,9 +169,7 @@ export function SingleQuestion({
           </form>
         </div>
       ) : (
-        <p className="text-sm text-stone-300">
-          {engine === "ollama" ? m.rd_ollama_help() : m.rd_llama_help()}
-        </p>
+        <p className="text-sm text-stone-300">{m.rd_llama_help()}</p>
       )}
       <form
         key={engine}
@@ -190,12 +179,6 @@ export function SingleQuestion({
         }}
       >
         <fieldset disabled={busy} className="grid min-w-0 gap-3">
-          {engine === "ollama" && (
-            <label>
-              {m.rd_installed_model()}
-              <input required maxLength={120} className={field} name="model" />
-            </label>
-          )}
           <label>
             {m.rd_question()}
             <textarea
