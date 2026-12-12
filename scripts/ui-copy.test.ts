@@ -3,6 +3,22 @@ import { globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { parseSync } from "vite";
 
+await test("all locales cover every key, plural branch and interpolation", () => {
+  function structure(locale: string): unknown {
+    return JSON.parse(
+      readFileSync("messages/" + locale + ".json", "utf8"),
+      (_key, value: unknown) =>
+        typeof value === "string"
+          ? value.trim()
+            ? (value.match(/\{[^}]+\}/gu)?.sort() ?? [])
+            : null
+          : value,
+    ) as unknown;
+  }
+  for (const locale of ["es", "gl"])
+    assert.deepEqual(structure(locale), structure("en"));
+});
+
 const textProps = new Set([
   "alt",
   "aria-label",

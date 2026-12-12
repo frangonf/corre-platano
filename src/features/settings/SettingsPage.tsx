@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import type { CoachApi } from "@/lib/coach";
 import { exportLibrary } from "@/lib/tauri-library";
 import type { MapsApi } from "@/lib/maps";
+import { getLocale, isLocale, setLocale } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
 
 import { MapPackManager } from "./MapPackManager";
@@ -159,6 +160,21 @@ export function SettingsPage({
   return (
     <section className="workspace-page">
       <h1 className="page-title">{m.settings_page_title()}</h1>
+      <label className="panel flex flex-wrap items-center justify-between gap-2 font-semibold">
+        {m.rd_language()}
+        <select
+          className="min-h-11 rounded-xl bg-stone-950 px-3"
+          value={getLocale()}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (isLocale(value)) void setLocale(value);
+          }}
+        >
+          <option value="en">{m.rd_english()}</option>
+          <option value="es">{m.rd_spanish()}</option>
+          <option value="gl">{m.rd_galician()}</option>
+        </select>
+      </label>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <Link
           to="/settings/profile"
