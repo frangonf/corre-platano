@@ -159,10 +159,19 @@ export type PlanDeletionResult = {
   planId: string;
 };
 
-export type PlannerBatchChange = {
-  operation: "createPlan";
-  input: NewPlan;
-};
+export type PlannerBatchChange =
+  | {
+      operation: "createPlan";
+      input: NewPlan;
+    }
+  | {
+      operation: "copyPlan";
+      input: {
+        sourcePlanId: string;
+        expectedRowRevision: number;
+        localDate: string;
+      };
+    };
 
 export type PlannerBatchResult = {
   calendarRevision: number;

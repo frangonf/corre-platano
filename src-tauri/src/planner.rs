@@ -293,6 +293,12 @@ pub struct Plan {
 #[serde(tag = "operation", content = "input", rename_all = "camelCase")]
 pub enum PlannerBatchChange {
     CreatePlan(NewPlan),
+    #[serde(rename_all = "camelCase")]
+    CopyPlan {
+        source_plan_id: String,
+        expected_row_revision: i64,
+        local_date: String,
+    },
     UpdatePlan {
         plan_id: String,
         input: PlanUpdate,
@@ -705,20 +711,7 @@ impl LibraryStorage {
             return Err(StorageError::new("calendar changed since it was loaded"));
         }
         let now = now_utc();
-        let provenance_known = match source_plan_id {
-            Some(source) => plan_provenance_known(&transaction, source)?,
-            None => true,
-        };
-        let plan = insert_new_plan(&transaction, normalized, now, provenance_known)?;
-        if let Some(source_plan_id) = source_plan_id {
-            transaction.execute(
-                "INSERT INTO coach_plan_lineage (plan_id, proposal_id, categories_json, inherited)
-                 SELECT ?1, l.proposal_id, l.categories_json, 1
-                 FROM coach_plan_lineage l JOIN coach_proposals p ON p.id = l.proposal_id
-                 WHERE l.plan_id = ?2 AND (l.inherited = 1 OR p.status = 'accepted')",
-                params![plan.id, source_plan_id],
-            )?;
-        }
+        let plan = insert_plan_with_source(&transaction, normalized, now, source_plan_id)?;
         let calendar_revision = current_revision + 1;
         transaction.execute(
             "UPDATE calendar_state SET calendar_revision = ?1, updated_at_utc = ?2
@@ -3059,6 +3052,23 @@ fn normalize_batch_change(change: PlannerBatchChange) -> Result<PlannerBatchChan
         PlannerBatchChange::CreatePlan(input) => {
             Ok(PlannerBatchChange::CreatePlan(validate_new_plan(&input)?))
         }
+        PlannerBatchChange::CopyPlan {
+            source_plan_id,
+            expected_row_revision,
+            local_date,
+        } => {
+            if source_plan_id.trim().is_empty() || expected_row_revision < 1 {
+                return Err(StorageError::new(
+                    "plan copy requires a source and row revision",
+                ));
+            }
+            validate_date(&local_date)?;
+            Ok(PlannerBatchChange::CopyPlan {
+                source_plan_id,
+                expected_row_revision,
+                local_date,
+            })
+        }
         PlannerBatchChange::UpdatePlan {
             plan_id,
             input,
@@ -3129,6 +3139,38 @@ fn apply_batch_change(
     match change {
         PlannerBatchChange::CreatePlan(input) => {
             let plan = insert_new_plan(transaction, input, now, true)?;
+            let inverse = PlannerInverse::DeletePlan {
+                plan_id: plan.id.clone(),
+                expected_row_revision: plan.row_revision,
+            };
+            Ok(BatchChangeOutcome::Plan(Box::new(plan), inverse))
+        }
+        PlannerBatchChange::CopyPlan {
+            source_plan_id,
+            expected_row_revision,
+            local_date,
+        } => {
+            let source = load_plan_by_id(transaction, &source_plan_id)?;
+            if source.row_revision != expected_row_revision || source.local_date == local_date {
+                return Err(StorageError::new(
+                    "source changed or copy date is unchanged",
+                ));
+            }
+            let input = NewPlan {
+                local_date,
+                local_time: source.local_time,
+                sport: source.sport,
+                title: source.title,
+                notes: source.notes,
+                target_rpe: source.target_rpe,
+                blocks: blocks_to_input(source.blocks),
+            };
+            let plan = insert_plan_with_source(
+                transaction,
+                validate_new_plan(&input)?,
+                now,
+                Some(&source_plan_id),
+            )?;
             let inverse = PlannerInverse::DeletePlan {
                 plan_id: plan.id.clone(),
                 expected_row_revision: plan.row_revision,
@@ -3327,6 +3369,30 @@ fn batch_inverse(inverses: Vec<PlannerInverse>) -> PlannerInverse {
         };
     }
     PlannerInverse::CoachBatch { inverses }
+}
+
+// Both single and repeated copies retain the original Coach consent requirements.
+fn insert_plan_with_source(
+    transaction: &rusqlite::Transaction<'_>,
+    input: NewPlan,
+    now: i64,
+    source_plan_id: Option<&str>,
+) -> Result<Plan, StorageError> {
+    let provenance_known = match source_plan_id {
+        Some(source) => plan_provenance_known(transaction, source)?,
+        None => true,
+    };
+    let plan = insert_new_plan(transaction, input, now, provenance_known)?;
+    if let Some(source_plan_id) = source_plan_id {
+        transaction.execute(
+            "INSERT INTO coach_plan_lineage (plan_id, proposal_id, categories_json, inherited)
+                 SELECT ?1, l.proposal_id, l.categories_json, 1
+                 FROM coach_plan_lineage l JOIN coach_proposals p ON p.id = l.proposal_id
+                 WHERE l.plan_id = ?2 AND (l.inherited = 1 OR p.status = 'accepted')",
+            params![plan.id, source_plan_id],
+        )?;
+    }
+    Ok(plan)
 }
 
 fn insert_new_plan(
