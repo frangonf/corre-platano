@@ -21,7 +21,9 @@ CP-16 is in progress. This record covers the December 12, 2026 stack. The [track
 
 `mise run verify` passed with 214 frontend, 57 tooling, 2 generator and 238 Rust tests. Four opt-in Rust tests were also exercised explicitly, covering the prepared packs, fixture export and benchmark. The Vite build emitted the map renderer separately and no longer reported the large activity chunk warning.
 
-The existing Pixel AVD lacked installation space. A separate Pixel 9/API 36 AVD with a 10 GiB data partition installed the debug APK successfully. The first cold launch on the busy host timed out and Android flagged an unresponsive app. A warm launch reached the WebView, but matching the splash title let the test tap before navigation was ready. The smoke and recovery flows wait for the Activities link. Record a successful cold retest before treating the Android gate as passed.
+The existing Pixel AVD lacked installation space. A separate Pixel 9/API 36 AVD with a 10 GiB data partition installed the debug APK successfully. The first cold launch on the busy host timed out and Android flagged an unresponsive app. The smoke and recovery flows now wait for the Activities link and skip Maestro's automatic permission grants. A subsequent launch after clearing app data reached an empty library. Keep cold-start reliability open for the target device.
+
+Maestro imported the synthetic 6 km run through the system picker and reached its map. The driver disconnected at the full-screen flyover during that run. The separate archive flow passed using the same installed library and a direct connection to the isolated Pixel. Both files were saved through Android's document picker. Independent checks verified all 29 readable payloads and both backup payloads against the manifest sizes and SHA-256 digests, including an exact match to the original FIT. The exported pace was 400 seconds/km. After clearing app data and confirming an empty library, the test selected the backup, confirmed replacement and saw the 6 km run with its 40-minute duration again. Document-provider failures, power loss and a signed owner upgrade remain unverified.
 
 ## Reproduce the workload
 

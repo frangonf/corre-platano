@@ -4,7 +4,7 @@ tags:
   - archives
 ---
 # Run after the Pixel smoke, which seeds the synthetic six-kilometre workout.
-- launchApp
+# The smoke leaves the app open. Reuse its library until both files are saved.
 - extendedWaitUntil:
     visible:
       id: nav-activities
@@ -18,8 +18,9 @@ tags:
 - scrollUntilVisible:
     element: Export my data
     direction: DOWN
-    centerElement: true
-    timeout: 30000
+    timeout: 60000
+# The WebView exposes the last button while it is still behind the fixed navigation.
+- scroll
 - tapOn: Export my data
 - extendedWaitUntil:
     visible: "(?i)save"
@@ -27,7 +28,7 @@ tags:
 - tapOn: "(?i)save"
 - extendedWaitUntil:
     visible: Data exported.
-    timeout: 30000
+    timeout: 60000
 - tapOn: Back up library
 - extendedWaitUntil:
     visible: "(?i)save"
@@ -38,9 +39,10 @@ tags:
 - tapOn: "(?i)save"
 - extendedWaitUntil:
     visible: Portable snapshot created.
-    timeout: 30000
+    timeout: 60000
 - launchApp:
     clearState: true
+    permissions: {}
 - extendedWaitUntil:
     visible:
       id: nav-activities
@@ -52,10 +54,10 @@ tags:
     timeout: 20000
 - tapOn: Settings
 - scrollUntilVisible:
-    element: Restore library
+    element: Export my data
     direction: DOWN
-    centerElement: true
-    timeout: 30000
+    timeout: 60000
+- scroll
 - tapOn: Restore library
 - extendedWaitUntil:
     visible: "${ARCHIVE_ID}.*"
@@ -67,7 +69,7 @@ tags:
 - tapOn: "(?i)replace library"
 - extendedWaitUntil:
     visible: Workspace restored.
-    timeout: 30000
+    timeout: 60000
 - tapOn:
     id: nav-activities
 - extendedWaitUntil:

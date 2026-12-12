@@ -61,6 +61,7 @@ Historical checks included an owner-private Zepp export and synthetic edge cases
 - [x] Back up the authoritative SQLite library and original FITs in one versioned, checksummed snapshot. Platform credentials stay outside the archive.
 - [x] Include map inventory in the manifest and document reinstallation of separate packs.
 - [x] Exercise clean workspace restore, invalid archives, interrupted replacement and recovery, existing readers, migration and preservation after failure in Rust.
+- [x] Save both archives through the Pixel document picker, verify their contents and recover a synthetic workout after clearing app data.
 - [ ] Verify Android document-provider failures and power interruption with a disposable test library.
 - [x] Build an ARM64 release, inspect the packaged manifest and assets, sign with a disposable key and verify the APK. See [signing and recovery](../docs/how-to/sign-android.md).
 - [ ] Verify signed Android installation, upgrade, rollback/recovery expectations and signing-key recovery.
