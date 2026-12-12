@@ -225,6 +225,7 @@ async fn training_summary_exposes_only_in_range_baselines_with_coverage() {
     let runtime = runtime_current(&f, ConsentSnapshot::initial());
     for (days, method) in [
         (7, "session-rpe"),
+        (90, "session-rpe"),
         (91, "session-rpe"),
         (91, "hr-reserve-trimp"),
     ] {
@@ -1120,5 +1121,112 @@ fn failed_provider_turns_survive_restart_without_changing_training_data() {
             reopened.dataset_revision().unwrap(),
             fixture.dataset_revision
         );
+    }
+}
+
+#[tokio::test]
+async fn mixed_journal_agrees_across_calendar_goals_today_and_coach() {
+    use corre_platano_lib::tracking::{GoalCadence, GoalMeasure, NewGoal};
+
+    use corre_platano_lib::coach::records::RunStatus;
+    let mut f = fixture(false);
+    let storage = &f.storage;
+    let run = super::fixtures::mixed_journal(storage);
+    for sport in ["running", "walking"] {
+        storage
+            .create_goal(&NewGoal {
+                sport: sport.into(),
+                cadence: GoalCadence::Weekly,
+                measure: GoalMeasure::Duration,
+                target: 3600.,
+                effective_date: "2026-09-01".into(),
+            })
+            .unwrap();
+    }
+    let end = "2026-09-18";
+    for (action, expected_seconds, expected_count) in [
+        ("pending", 4200., 2),
+        ("remove", 1800., 1),
+        ("restore", 4200., 2),
+    ] {
+        match action {
+            "remove" => {
+                storage.remove_activity(&run).unwrap();
+            }
+            "restore" => {
+                storage.restore_activity(&run).unwrap();
+            }
+            _ => {}
+        }
+        let calendar = storage.planner_calendar("2026-09-12", end).unwrap();
+        let today = storage.recent_activity_summary("2026-09-12", end).unwrap();
+        let goals = storage.tracking_dashboard(end).unwrap().goal_progress;
+        assert_eq!(calendar.actual_activities.len(), expected_count, "{action}");
+        assert_eq!(today.activity_count, expected_count, "{action}");
+        assert_eq!(goals.len(), 2);
+        assert_eq!(
+            goals.iter().map(|g| g.value).sum::<f64>(),
+            expected_seconds,
+            "{action}"
+        );
+        assert_eq!(
+            calendar
+                .actual_activities
+                .iter()
+                .map(|a| a.duration_seconds.unwrap())
+                .sum::<f64>(),
+            expected_seconds
+        );
+        assert_eq!(
+            today
+                .sports
+                .iter()
+                .map(|s| s.duration_seconds.unwrap())
+                .sum::<f64>(),
+            expected_seconds
+        );
+
+        // Each request owns its evidence references and its revision snapshot.
+        storage
+            .finish_coach_run(
+                &f.run_id,
+                RunStatus::Finished,
+                Some(1),
+                Default::default(),
+                None,
+            )
+            .unwrap();
+        f.run_id = action.into();
+        begin_run(storage, &f.conversation_id, &f.run_id);
+        let output = runtime_current(&f, ConsentSnapshot::initial())
+            .execute(
+                CoachToolName::GetTrainingSummary,
+                serde_json::json!({
+                    "startDate": "2026-06-20", "endDate": end, "loadMethod": "session-rpe"
+                }),
+            )
+            .await
+            .unwrap();
+        assert!(!output_text(&output).contains("private walk note"));
+        let data = &output.as_json().unwrap()["data"];
+        assert_eq!(
+            data["period"]["summary"]["sports"],
+            serde_json::to_value(&today.sports).unwrap()
+        );
+        let baselines = data["baselines"].as_array().unwrap();
+        assert_eq!(baselines.len(), expected_count);
+        for b in baselines {
+            assert_eq!(b["lastSevenSessions"], 1);
+            if b["sport"] == "walking" {
+                assert_eq!(b["lastSevenSeconds"], 1800.);
+                assert_eq!(b["lastSevenRatedWithTime"], 1);
+                assert_eq!(b["effort"]["lastSeven"], 0.);
+            } else {
+                assert_eq!(b["sport"], "running");
+                assert_eq!(b["lastSevenSeconds"], 2400.);
+                assert_eq!(b["lastSevenRatedWithTime"], 0);
+                assert_eq!(b["effort"]["lastSeven"], serde_json::Value::Null);
+            }
+        }
     }
 }

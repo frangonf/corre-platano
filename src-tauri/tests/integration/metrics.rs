@@ -5,7 +5,6 @@ use corre_platano_lib::{
         load::{AthleteProfileEntry, CadenceUnit},
         report::activity_metrics,
     },
-    planner::NewManualActivity,
     storage::LibraryStorage,
 };
 
@@ -42,25 +41,7 @@ fn import_baseline(storage: &LibraryStorage) -> String {
 fn recent_activity_summary_uses_an_inclusive_seven_day_range_and_keeps_sports_separate() {
     let directory = tempfile::tempdir().expect("create test directory");
     let storage = LibraryStorage::open(directory.path(), "Europe/Madrid").expect("open storage");
-    import_baseline(&storage);
-    storage
-        .create_manual_activity(
-            &NewManualActivity {
-                local_date: "2026-09-17".to_owned(),
-                local_time: None,
-                sport: "walking".to_owned(),
-                duration_seconds: 1_800.0,
-                distance_m: None,
-                session_rpe: None,
-                note: None,
-                shoe_id: None,
-                plan_id: None,
-                expected_plan_revision: None,
-            },
-            0,
-            "recent-summary-walk",
-        )
-        .expect("create manual walk");
+    super::fixtures::mixed_journal(&storage);
 
     let summary = storage
         .recent_activity_summary("2026-09-12", "2026-09-18")
