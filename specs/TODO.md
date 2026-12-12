@@ -25,6 +25,8 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 
 - S23–S24 add local route suggestions by length, adjustable segments, sampled elevation when available, and forward, reversed or out-and-back [GPX tracks](https://www.topografix.com/GPX/1/1/) from existing paths. Exports contain real coordinates and omit timestamps. Review the course before use. The yearly recap adds an interactive timeline of active months.
 
+- S25 adds bilateral opt-in and per-workout conflict review to the encrypted nearby protocol. Version 2 requires both peers to update. Full workspace recovery uses an encrypted backup. General merging of plans, manual entries and deletions is outside this exchange.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).

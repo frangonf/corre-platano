@@ -93,7 +93,7 @@ impl Peer {
             until: Instant::now() + Duration::from_secs(300),
         };
         let noise = snow::Builder::new("Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s".parse()?)
-            .prologue(b"CorrePlatano originals v1")?
+            .prologue(b"CorrePlatano originals and optional annotations v2")?
             .psk(0, key)?;
         let mut exchange = if initiator {
             noise.build_initiator()?
@@ -125,6 +125,108 @@ impl Peer {
         let n = self.crypto.read_message(&frame, &mut data)?;
         data.truncate(n);
         Ok(data)
+    }
+    fn send_notes(&mut self, storage: &LibraryStorage) -> ResultOf<()> {
+        let db = storage.connection()?;
+        let mut stmt = db.prepare(
+            "SELECT s.original_sha256,s.session_ordinal,a.note,a.session_rpe
+ FROM activities a JOIN source_sessions s ON a.selected_source_session_id=s.id
+ WHERE a.library_status='active' AND a.duplicate_status='clear'
+ AND (a.note IS NOT NULL OR a.session_rpe IS NOT NULL)
+ AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id=a.id)
+ ORDER BY s.start_time_utc DESC,a.id LIMIT 100",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(Offer {
+                hash: r.get(0)?,
+                ordinal: r.get(1)?,
+                values: Values {
+                    note: r.get(2)?,
+                    rpe: r.get(3)?,
+                },
+            })
+        })?;
+        for row in rows {
+            let data = serde_json::to_vec(&row?)?;
+            self.send(&(data.len() as u32).to_be_bytes())?;
+            for part in data.chunks(CHUNK) {
+                self.send(part)?
+            }
+        }
+        self.send(b"done")
+    }
+    fn read_notes(&mut self, storage: &LibraryStorage) -> ResultOf<Vec<Review>> {
+        let mut reviews = vec![];
+        let mut seen = std::collections::HashSet::new();
+        let db = storage.connection()?;
+        let mut find = db.prepare(
+            "SELECT a.id,a.row_revision,s.local_date,s.sport,a.note,a.session_rpe
+ FROM activities a JOIN source_sessions s ON a.selected_source_session_id=s.id
+ WHERE a.library_status='active' AND a.duplicate_status='clear'
+ AND s.original_sha256=?1 AND s.session_ordinal=?2
+ AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id=a.id)",
+        )?;
+        loop {
+            let field = self.read()?;
+            if field == b"done" {
+                return Ok(reviews);
+            }
+            let size = u32::from_be_bytes(field.as_slice().try_into()?) as usize;
+            if size == 0 || size > 61000 || seen.len() >= 100 {
+                return Err("annotation limit".into());
+            }
+            let mut data = Vec::with_capacity(size);
+            while data.len() < size {
+                let part = self.read()?;
+                if part.len() != (size - data.len()).min(CHUNK) {
+                    return Err("invalid annotation chunk".into());
+                }
+                data.extend_from_slice(&part);
+            }
+            let Offer {
+                hash,
+                ordinal,
+                values,
+            } = serde_json::from_slice(&data)?;
+            if hash.len() != 64
+                || !hash.bytes().all(|c| c.is_ascii_hexdigit())
+                || ordinal < 0
+                || values.rpe.is_some_and(|r| !(0..=10).contains(&r))
+                || values
+                    .note
+                    .as_ref()
+                    .is_some_and(|v| v.chars().count() > 10_000 || v.trim().is_empty())
+                || !seen.insert((hash.clone(), ordinal))
+            {
+                return Err("invalid annotation".into());
+            }
+            use rusqlite::OptionalExtension as _;
+            let row = find
+                .query_row(rusqlite::params![hash, ordinal], |r| {
+                    let local = Values {
+                        note: r.get(4)?,
+                        rpe: r.get(5)?,
+                    };
+                    let proposed = Values {
+                        note: values.note.or_else(|| local.note.clone()),
+                        rpe: values.rpe.or(local.rpe),
+                    };
+                    Ok(Review {
+                        activity_id: r.get(0)?,
+                        revision: r.get(1)?,
+                        day: r.get(2)?,
+                        sport: r.get(3)?,
+                        local,
+                        proposed,
+                    })
+                })
+                .optional()?;
+            if let Some(row) = row
+                && row.proposed != row.local
+            {
+                reviews.push(row)
+            }
+        }
     }
     fn send_originals(&mut self, storage: &LibraryStorage) -> ResultOf<(usize, bool)> {
         // Exclude files that would also disclose a removed or unselected session.
@@ -230,8 +332,31 @@ struct Received {
     files: Vec<(String, Vec<u8>)>,
     more: bool,
 }
+#[derive(Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+struct Values {
+    note: Option<String>,
+    rpe: Option<i64>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Offer {
+    hash: String,
+    ordinal: i64,
+    values: Values,
+}
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Review {
+    activity_id: String,
+    revision: i64,
+    day: String,
+    sport: String,
+    local: Values,
+    proposed: Values,
+}
 #[derive(Debug, serde::Serialize)]
 pub struct Summary {
+    annotations: bool,
+    reviews: Vec<Review>,
     sent: usize,
     received: usize,
     more: bool,
@@ -243,6 +368,7 @@ fn sync(
     key: &[u8; 32],
     storage: &LibraryStorage,
     queue: &ImportQueue,
+    annotations: bool,
 ) -> ResultOf<Summary> {
     let mut peer = Peer::connect(stream, client, key)?;
     // The responder waits for the initiator's first authenticated transport
@@ -272,7 +398,25 @@ fn sync(
     if peer.read()? != b"ok" {
         return Err("peer did not complete".into());
     }
+    peer.send(&[u8::from(annotations)])?;
+    let shared = match peer.read()?.as_slice() {
+        [0] => false,
+        [1] => annotations,
+        _ => return Err("invalid options".into()),
+    };
+    let reviews = if !shared {
+        vec![]
+    } else if client {
+        peer.send_notes(storage)?;
+        peer.read_notes(storage)?
+    } else {
+        let reviews = peer.read_notes(storage)?;
+        peer.send_notes(storage)?;
+        reviews
+    };
     Ok(Summary {
+        annotations: shared,
+        reviews,
         sent,
         received,
         more: more || incoming.more,
@@ -285,6 +429,7 @@ fn run(
     invitation: tauri::ipc::Channel<String>,
     storage: &LibraryStorage,
     queue: &ImportQueue,
+    annotations: bool,
 ) -> ResultOf<Summary> {
     let _lease = storage.connection()?;
     let target = Zeroizing::new(target);
@@ -296,7 +441,7 @@ fn run(
         }
         let key = derive(code)?;
         let stream = TcpStream::connect_timeout(&address.into(), TIMEOUT)?;
-        return sync(stream, true, &key, storage, queue);
+        return sync(stream, true, &key, storage, queue, annotations);
     }
     let ip: Ipv4Addr = target.trim().parse()?;
     if !permitted(ip) {
@@ -318,7 +463,7 @@ fn run(
                     return Err("private addresses only".into());
                 }
                 stream.set_nonblocking(false)?;
-                return sync(stream, false, &key, storage, queue);
+                return sync(stream, false, &key, storage, queue, annotations);
             }
             Err(err) if err.kind() == ErrorKind::WouldBlock => {
                 std::thread::park_timeout(Duration::from_millis(100))
@@ -346,6 +491,7 @@ pub async fn sync_nearby(
     target: String,
     host: bool,
     invitation: tauri::ipc::Channel<String>,
+    annotations: bool,
 ) -> Result<Summary, String> {
     if ACTIVE.swap(true, SeqCst) {
         return Err("Sync in progress".into());
@@ -355,7 +501,7 @@ pub async fn sync_nearby(
     let queue = library.imports.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = Running;
-        let outcome = run(target, host, invitation, &storage, &queue)
+        let outcome = run(target, host, invitation, &storage, &queue, annotations)
             .map_err(|_| "Could not finish nearby exchange".to_string());
         if let Ok(dataset_revision) = storage.dataset_revision() {
             let _ = app.emit(
@@ -372,12 +518,25 @@ pub async fn sync_nearby(
 mod tests {
     use super::*;
     use crate::import::service::FitImportService;
-    fn exchange(a: LibraryStorage, b: &LibraryStorage, code: u8) -> (bool, Option<Summary>) {
+    fn exchange(
+        a: LibraryStorage,
+        b: &LibraryStorage,
+        code: u8,
+        share: bool,
+    ) -> (bool, Option<Summary>) {
         let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let addr = server.local_addr().unwrap();
         let host = std::thread::spawn(move || {
             let (stream, _) = server.accept().unwrap();
-            sync(stream, false, &[7; 32], &a, &ImportQueue::new(a.clone())).is_ok()
+            sync(
+                stream,
+                false,
+                &[7; 32],
+                &a,
+                &ImportQueue::new(a.clone()),
+                share,
+            )
+            .is_ok()
         });
         let result = sync(
             TcpStream::connect(addr).unwrap(),
@@ -385,6 +544,7 @@ mod tests {
             &[code; 32],
             b,
             &ImportQueue::new(b.clone()),
+            true,
         )
         .ok();
         (host.join().unwrap(), result)
@@ -419,18 +579,54 @@ mod tests {
         FitImportService::new(b.clone())
             .import_bytes("b.gpx", second.as_bytes())
             .unwrap();
-        let failed = exchange(a.clone(), &b, 8);
+        let failed = exchange(a.clone(), &b, 8, true);
         assert!(!failed.0 && failed.1.is_none());
         assert!(!a.has_original(&sha256(second.as_bytes())).unwrap());
-        let (ok, result) = exchange(a.clone(), &b, 7);
+        let row = a.list_activities().unwrap().remove(0);
+        a.update_activity_annotations(&row.id, row.row_revision, Some("local"), Some(7))
+            .unwrap();
+        let (ok, result) = exchange(a.clone(), &b, 7, false);
         assert!(ok);
         let result = result.unwrap();
         assert_eq!((result.sent, result.received, result.more), (1, 1, false));
         assert!(a.has_original(&sha256(second.as_bytes())).unwrap());
         assert!(b.has_original(&sha256(first.as_bytes())).unwrap());
         assert!(!b.has_original(&sha256(hidden.as_bytes())).unwrap());
-        let (_, again) = exchange(a, &b, 7);
+        assert!(!result.annotations && result.reviews.is_empty());
+        let (_, again) = exchange(a.clone(), &b, 7, true);
         let again = again.unwrap();
-        assert_eq!((again.sent, again.received), (0, 0))
+        assert_eq!((again.sent, again.received), (0, 0));
+        assert!(again.annotations);
+        assert_eq!(again.reviews.len(), 1);
+        let review = &again.reviews[0];
+        assert_eq!(review.proposed.note.as_deref(), Some("local"));
+        assert_eq!(review.proposed.rpe, Some(7));
+        assert!(
+            b.activity_detail(&review.activity_id)
+                .unwrap()
+                .unwrap()
+                .activity
+                .note
+                .is_none()
+        );
+        b.update_activity_annotations(&review.activity_id, review.revision, Some("my own"), None)
+            .unwrap();
+        assert!(
+            b.update_activity_annotations(
+                &review.activity_id,
+                review.revision,
+                Some("local"),
+                Some(7)
+            )
+            .is_err()
+        );
+        let item = b
+            .activity_detail(&review.activity_id)
+            .unwrap()
+            .unwrap()
+            .activity;
+        b.update_activity_annotations(&item.id, item.row_revision, Some("local"), Some(7))
+            .unwrap();
+        assert!(exchange(a, &b, 7, true).1.unwrap().reviews.is_empty());
     }
 }

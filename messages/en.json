@@ -1190,7 +1190,7 @@
   "rd_restore_help": "To restore, enter the passphrase once. A successful restore replaces this library.",
   "rd_secret_failure": "Could not finish. Check the passphrase, backup file, available space and active imports.",
   "rd_near": "Nearby workout sync",
-  "rd_near_scope": "Only pair your own trusted devices. Both send missing original files, including GPS, health data and device IDs. App notes, plans, keys and deletions stay local.",
+  "rd_near_scope": "Only pair your own trusted devices. Both send missing original files, including GPS, health data and device IDs. Plans, keys and deletions stay local.",
   "rd_host": "Host",
   "rd_join": "Join",
   "rd_local_ip": "This device’s private Wi-Fi IPv4 address",
@@ -1270,5 +1270,14 @@
   "v_next": "Another month on the move",
   "v_record": "New longest · {day} · {distance}",
   "v_prev_month": "Previous active month",
-  "v_next_month": "Next active month"
+  "v_next_month": "Next active month",
+  "v_share": "If both devices agree, exchange notes and effort for up to 100 recent annotated workouts each. Review differences before applying.",
+  "v_unshared": "Notes stayed local because the other device did not opt in.",
+  "v_pending": "Changes to review · {count}",
+  "v_rating": "Perceived effort · {rpe}",
+  "v_local": "On this device",
+  "v_proposed": "After applying",
+  "v_keep": "Keep mine",
+  "v_accept": "Apply proposed values",
+  "v_stale": "Could not apply. Keep your version and sync again to review recent edits."
 }
