@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Temporal } from "temporal-polyfill";
 
 import { Button } from "@/components/ui/button";
@@ -7,11 +7,12 @@ import { formatLocalDateWithYear } from "@/lib/date";
 import type { PlannerApi, PlannerCalendar, NewPlan } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
 
-import { draftBlock } from "./training-block";
+import { draftBlock, type Scenario } from "./training-block";
 type Entry = { plan: NewPlan; included: boolean };
 type Draft = { key: string; revision: number; entries: Entry[] };
 export function TrainingBlock({
   start,
+  scenario,
   api,
   calendar,
   saved,
@@ -19,10 +20,18 @@ export function TrainingBlock({
 }: {
   ask?: (() => void) | undefined;
   start: string;
+  scenario?: Scenario | undefined;
   api: PlannerApi;
   calendar: PlannerCalendar;
   saved: (key: string, count: number) => void;
 }) {
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (scenario && panel.current) {
+      panel.current.open = true;
+      panel.current.querySelector<HTMLInputElement>("input")?.focus();
+    }
+  }, [scenario]);
   const [draft, setDraft] = useState<Draft>();
   const [busy, lock] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +49,7 @@ export function TrainingBlock({
   const field =
     "block w-full rounded-xl border border-white/15 bg-stone-950 px-3";
   return (
-    <details className="panel">
+    <details className="panel" ref={panel}>
       <summary className="text-brand font-bold">{m.rd_block()}</summary>
       <p className="mb-3 text-sm text-stone-300">
         {m.rd_block_help({ date: formatLocalDateWithYear(start) })}
@@ -89,10 +98,17 @@ export function TrainingBlock({
         <fieldset disabled={busy} className="grid min-w-0 gap-3 text-sm">
           <label>
             {m.rd_block_title()}
-            <input name="title" className={field} required maxLength={70} />
+            <input
+              name="title"
+              defaultValue={scenario ? m.v_scenario() : undefined}
+              className={field}
+              required
+              maxLength={70}
+            />
           </label>
           <select
             name="sport"
+            defaultValue={scenario?.sport}
             aria-label={m.rd_block_sport()}
             className={field}
           >
@@ -108,7 +124,9 @@ export function TrainingBlock({
                 <input
                   type="checkbox"
                   name="day"
-                  defaultChecked={i === 0}
+                  defaultChecked={
+                    i % 2 === 0 && i / 2 < (scenario?.sessions ?? 1)
+                  }
                   value={i}
                 />
                 {anchor
@@ -122,7 +140,13 @@ export function TrainingBlock({
             <input
               name="weeks"
               className={field}
-              defaultValue="30, 30, 30, 30"
+              defaultValue={
+                scenario
+                  ? Array<number>(scenario.weeks)
+                      .fill(scenario.minutes)
+                      .join(", ")
+                  : "30, 30, 30, 30"
+              }
               required
             />
           </label>

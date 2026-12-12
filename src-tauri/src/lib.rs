@@ -17,6 +17,7 @@ pub mod planner;
 mod platform_credentials;
 mod question;
 pub mod review;
+mod seasons;
 pub mod storage;
 pub mod tracking;
 mod workout;
@@ -96,6 +97,7 @@ pub fn run() {
             nearby::stop_nearby,
             nearby::sync_nearby,
             workout::save_workout,
+            seasons::training_history,
             year::training_year,
             year::save_training_card,
             review::training_review,

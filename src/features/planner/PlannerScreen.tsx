@@ -75,13 +75,14 @@ export function PlannerScreen() {
         id: shoe.id,
         name: shoe.name,
       }))}
-      progress={
+      progress={(draft) => (
         <TrackingPage
+          draft={draft}
           api={tracking}
           activities={activities.data}
           onDate={localDateOffset(0)}
         />
-      }
+      )}
       onSelectActivity={(activityId) => {
         void navigate({
           to: "/activities/$activityId",
