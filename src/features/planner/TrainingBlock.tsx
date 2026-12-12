@@ -1,3 +1,4 @@
+import { occupiedDate } from "./journal";
 import { useEffect, useRef, useState } from "react";
 import { Temporal } from "temporal-polyfill";
 
@@ -35,13 +36,7 @@ export function TrainingBlock({
   const [busy, lock] = useState(false);
   const [error, setError] = useState("");
   const anchor = Temporal.PlainDate.from(start);
-  const occupied = (date: string) =>
-    calendar.plans.some(
-      (p) =>
-        p.localDate === date &&
-        p.status !== "cancelled" &&
-        p.status !== "skipped",
-    ) || calendar.actualActivities.some((a) => a.localDate === date);
+  const occupied = (date: string) => occupiedDate(calendar, date);
   const selected =
     draft?.entries.filter((e) => e.included).map((e) => e.plan) ?? [];
   const stale = draft && draft.revision !== calendar.calendarRevision;
