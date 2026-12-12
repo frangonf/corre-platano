@@ -29,6 +29,9 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 
 - S26 adds foreground step guidance, optional local tones, manual distance laps and [FIT workout](https://developer.garmin.com/fit/file-types/workout) export. Hidden views pause the clock. Leaving the plan ends the rehearsal. Verify device-specific step limits, tones and watch import on the target hardware. GPS capture, background service and watch control remain separate work.
 
+- S27–S28 add desktop keyboard navigation, side-by-side analysis, all-year totals with evidence links and rolling 4–24 week comparisons. Four- and eight-week scenarios prefill the editable training block starting tomorrow. Keep activity history local. There is no new provider access.
+- On a Mac, check the iOS simulator build, protected credential store, document import/export, safe areas, keyboard and foreground timer. Folder watching stays hidden on iOS until a persistent scoped picker exists. Linux and the Android emulator cannot establish iOS or watch support.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
