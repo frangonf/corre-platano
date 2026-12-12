@@ -1103,5 +1103,6 @@
   "ux_recovery_copy": "Recovery backup",
   "ux_recovery_hint": "Save the library and original FIT files together. Keep the backup somewhere safe. Maps and coach keys stay separate.",
   "ux_readable": "Readable ZIP",
-  "ux_replacement": "Replace this library"
+  "ux_replacement": "Replace this library",
+  "ux_search_short": "Search"
 }

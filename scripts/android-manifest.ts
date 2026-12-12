@@ -244,7 +244,7 @@ export function addAndroidNativeInitialization(activity: string): string {
 }
 
 /**
- * Keep the WebView above the Android software keyboard.
+ * Keep the WebView inside system bars, cutouts and the Android keyboard.
  *
  * Android 15+ draws apps edge-to-edge and no longer resizes the window when
  * `adjustResize` is requested, so the WebView must shrink by the IME inset
@@ -295,47 +295,61 @@ export function addAndroidKeyboardHandling(activity: string): string {
     );
   }
 
-  const insetsMarker = "corre-platano:keyboard-insets";
-  if (!configured.includes(insetsMarker)) {
-    const webViewCreate =
-      /^(\s*)override fun onWebViewCreate\(webView: WebView\) \{$/m;
-    const match = webViewCreate.exec(configured);
-    if (!match) {
-      throw new Error(
-        "Generated Android back bridge has no onWebViewCreate hook to size for the keyboard.",
-      );
+  // Match the WebView background behind the transparent system bars in light mode too.
+  const barsMarker = "corre-platano:system-bars";
+  if (!configured.includes(barsMarker)) {
+    const marker = /^([ \t]*)\/\/ corre-platano:soft-input$/m;
+    if (!marker.test(configured)) {
+      throw new Error("Generated Android soft input hook is missing.");
     }
-    const indentation = match[1] ?? "";
-    const body = [
-      `${indentation}  // ${insetsMarker}`,
-      `${indentation}  ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->`,
-      `${indentation}    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {`,
-      `${indentation}      val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom`,
-      `${indentation}      val availableHeight = view.rootView.height`,
-      `${indentation}      if (imeBottom > 0 && availableHeight > imeBottom) {`,
-      `${indentation}        val params = view.layoutParams ?: ViewGroup.LayoutParams(`,
-      `${indentation}          ViewGroup.LayoutParams.MATCH_PARENT,`,
-      `${indentation}          ViewGroup.LayoutParams.MATCH_PARENT,`,
-      `${indentation}        )`,
-      `${indentation}        val targetHeight = availableHeight - imeBottom`,
-      `${indentation}        if (params.height != targetHeight) {`,
-      `${indentation}          params.height = targetHeight`,
-      `${indentation}          view.layoutParams = params`,
-      `${indentation}        }`,
-      `${indentation}      } else if (view.layoutParams?.height != ViewGroup.LayoutParams.MATCH_PARENT) {`,
-      `${indentation}        val params = view.layoutParams ?: ViewGroup.LayoutParams(`,
-      `${indentation}          ViewGroup.LayoutParams.MATCH_PARENT,`,
-      `${indentation}          ViewGroup.LayoutParams.MATCH_PARENT,`,
-      `${indentation}        )`,
-      `${indentation}        params.height = ViewGroup.LayoutParams.MATCH_PARENT`,
-      `${indentation}        view.layoutParams = params`,
-      `${indentation}      }`,
-      `${indentation}    }`,
-      `${indentation}    insets`,
-      `${indentation}  }`,
-    ].join("\n");
-    configured = configured.replace(webViewCreate, `${match[0]}\n${body}`);
+    configured = configured.replace(marker, (line, indent: string) =>
+      [
+        `${indent}// ${barsMarker}`,
+        `${indent}window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF0C0A09.toInt()))`,
+        `${indent}androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {`,
+        `${indent}  isAppearanceLightStatusBars = false`,
+        `${indent}  isAppearanceLightNavigationBars = false`,
+        `${indent}}`,
+        line,
+      ].join("\n"),
+    );
   }
+
+  const insetsMarker = "corre-platano:keyboard-insets";
+  const webViewCreate =
+    /^([ \t]*)override fun onWebViewCreate\(webView: WebView\) \{$/m;
+  const match = webViewCreate.exec(configured);
+  if (!match) {
+    throw new Error(
+      "Generated Android back bridge has no onWebViewCreate hook to size the WebView.",
+    );
+  }
+  // Replace only our generated listener, including the previous keyboard-only version.
+  const listener =
+    /^[ \t]*\/\/ corre-platano:keyboard-insets\n[ \t]*ViewCompat\.setOnApplyWindowInsetsListener\(webView\)[\s\S]*?\n[ \t]*insets\n[ \t]*\}/m;
+  if (configured.includes(insetsMarker) && !listener.test(configured)) {
+    throw new Error("Unrecognized generated Android insets listener.");
+  }
+  const indentation = match[1] ?? "";
+  const body = [
+    `${indentation}  // ${insetsMarker}`,
+    `${indentation}  ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->`,
+    `${indentation}    val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())`,
+    `${indentation}    val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {`,
+    `${indentation}      maxOf(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)`,
+    `${indentation}    } else bars.bottom`,
+    `${indentation}    val params = view.layoutParams as? ViewGroup.MarginLayoutParams`,
+    `${indentation}    if (params != null && (params.leftMargin != bars.left || params.topMargin != bars.top ||`,
+    `${indentation}        params.rightMargin != bars.right || params.bottomMargin != bottom)) {`,
+    `${indentation}      params.setMargins(bars.left, bars.top, bars.right, bottom)`,
+    `${indentation}      view.layoutParams = params`,
+    `${indentation}    }`,
+    `${indentation}    insets`,
+    `${indentation}  }`,
+  ].join("\n");
+  configured = configured.includes(insetsMarker)
+    ? configured.replace(listener, body)
+    : configured.replace(webViewCreate, `${match[0]}\n${body}`);
 
   return configured;
 }

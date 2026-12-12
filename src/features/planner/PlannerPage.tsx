@@ -338,16 +338,16 @@ function WeekList({
 
   return (
     <div className="overflow-hidden rounded-3xl border border-white/10 bg-stone-900">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 p-3">
         <button
           type="button"
           aria-label={m.planner_week_previous_label()}
           onClick={() => moveWeek(-7)}
-          className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold"
+          className="min-h-11 min-w-11 rounded-xl border border-white/15 px-1 text-sm font-semibold"
         >
           ←
         </button>
-        <p className="text-center text-sm font-semibold">
+        <p className="min-w-0 flex-1 text-center text-sm font-semibold">
           {monday.toLocaleString(formattingLocale(), {
             day: "numeric",
             month: "short",
@@ -363,7 +363,7 @@ function WeekList({
           type="button"
           aria-label={m.planner_week_next_label()}
           onClick={() => moveWeek(7)}
-          className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-semibold"
+          className="min-h-11 min-w-11 rounded-xl border border-white/15 px-1 text-sm font-semibold"
         >
           →
         </button>
@@ -383,12 +383,12 @@ function WeekList({
           return (
             <li
               key={localDate}
-              className={`grid grid-cols-[3.75rem_1fr] gap-2 p-2 ${isSelected ? "bg-yellow-300/5" : ""}`}
+              className={`grid grid-cols-[min(30%,3.75rem)_1fr] gap-2 p-2 ${isSelected ? "bg-yellow-300/5" : ""}`}
             >
               <button
                 type="button"
                 onClick={() => onSelectDate(localDate)}
-                className={`min-h-11 rounded-xl p-2 text-left ${isSelected ? "bg-yellow-300 text-stone-950" : ""}`}
+                className={`min-h-11 rounded-xl px-0.5 py-2 text-center wrap-anywhere ${isSelected ? "bg-yellow-300 text-stone-950" : ""}`}
                 aria-label={m.planner_day_select_label({
                   date: formatLocalDate(localDate),
                 })}
@@ -491,14 +491,14 @@ function CalendarSurface({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-stone-900 p-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] rounded-2xl border border-white/10 bg-stone-900 p-1">
         {(["month", "week"] as const).map((option) => (
           <button
             key={option}
             type="button"
             aria-pressed={view === option}
             onClick={() => selectView(option)}
-            className="min-h-11 rounded-xl px-4 text-sm font-semibold capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
+            className="min-h-11 rounded-xl px-2 text-sm font-semibold wrap-anywhere capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
           >
             {option === "month"
               ? m.planner_view_month()
@@ -776,14 +776,14 @@ export function PlannerPage({
           </Button>
         )}
       </div>
-      <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-stone-900 p-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] rounded-2xl border border-white/10 bg-stone-900 p-1">
         {(["calendar", "progress"] as const).map((value) => (
           <button
             key={value}
             type="button"
             onClick={() => setTab(value)}
             aria-pressed={tab === value}
-            className="min-h-11 rounded-xl px-4 text-sm font-semibold capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
+            className="min-h-11 rounded-xl px-2 text-sm font-semibold wrap-anywhere capitalize aria-pressed:bg-yellow-300 aria-pressed:text-stone-950"
           >
             {value === "calendar"
               ? m.planner_tab_calendar()
@@ -1017,7 +1017,7 @@ function IntervalFields({ edit = false }: { edit?: boolean }) {
           {m.ux_cooldown({ value: cooldown || "—" })}
         </span>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
         {names.map((name, i) => (
           <label className="grid min-w-0 gap-1 text-sm" key={name}>
             {labels[i]}
@@ -1070,7 +1070,7 @@ function StructuredFields({
       {enabled && (
         <>
           <IntervalFields />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
             <label className="mt-3 grid gap-1 text-xs text-stone-300">
               {m.planner_form_intensity_label()}
               <select
@@ -1197,7 +1197,7 @@ function JournalAndTemplates({
         </summary>
         {planningContext ? (
           <form
-            className="mt-5 grid gap-3"
+            className="mt-5 grid grid-cols-1 gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
@@ -1255,7 +1255,7 @@ function JournalAndTemplates({
                 className="min-h-20 rounded-xl bg-stone-950 p-3"
               />
             </label>
-            <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold">
+            <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold wrap-anywhere">
               {m.planner_context_save()}
             </button>
           </form>
@@ -1271,7 +1271,7 @@ function JournalAndTemplates({
           {m.planner_manual_heading()}
         </summary>
         <form
-          className="mt-5 grid gap-3"
+          className="mt-5 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -1394,7 +1394,7 @@ function JournalAndTemplates({
           {m.planner_templates_heading()}
         </summary>
         <form
-          className="mt-5 grid gap-3"
+          className="mt-5 grid grid-cols-1 gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -1462,7 +1462,7 @@ function JournalAndTemplates({
             min="0"
             max="10"
           />
-          <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold">
+          <button className="min-h-11 rounded-xl border border-white/15 px-4 font-semibold wrap-anywhere">
             {m.planner_template_save()}
           </button>
         </form>
@@ -1496,15 +1496,15 @@ function JournalAndTemplates({
               }}
             >
               <p className="font-semibold">{template.name}</p>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <input
                   name="date"
                   type="date"
                   required
                   defaultValue={localDateOffset(0)}
-                  className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3"
+                  className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
                 />
-                <button className="rounded-xl border border-white/15 px-3 font-semibold">
+                <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
                   {m.planner_template_use()}
                 </button>
               </div>
@@ -1715,7 +1715,7 @@ function PlanCards({
                 {m.planner_suggest_button()}
               </button>
               <form
-                className="mt-4 flex gap-2"
+                className="mt-4 flex flex-wrap gap-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   const activityId = formString(
@@ -1743,7 +1743,7 @@ function PlanCards({
                 <select
                   name="activityId"
                   required
-                  className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3 text-sm"
+                  className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3 text-sm"
                 >
                   {suggestionsByPlan[plan.id]
                     ? suggestionsByPlan[plan.id]!.map((suggestion) => (
@@ -1773,7 +1773,7 @@ function PlanCards({
                     activities.length === 0 &&
                     (suggestionsByPlan[plan.id]?.length ?? 0) === 0
                   }
-                  className="rounded-xl border border-white/15 px-3 text-sm font-semibold disabled:opacity-40"
+                  className="min-h-11 rounded-xl border border-white/15 px-3 text-sm font-semibold wrap-anywhere disabled:opacity-40"
                 >
                   {m.planner_link_button()}
                 </button>
@@ -1851,7 +1851,7 @@ function PlanCards({
               {m.planner_actions_summary()}
             </summary>
             <form
-              className="mt-3 flex gap-2"
+              className="mt-3 flex flex-wrap gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
@@ -1975,7 +1975,7 @@ function PlanCards({
               </div>
             </form>
             <form
-              className="mt-3 flex gap-2"
+              className="mt-3 flex flex-wrap gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 const date = formString(
@@ -2007,14 +2007,14 @@ function PlanCards({
                 aria-label={m.planner_move_date_label({
                   title: planTitle(plan),
                 })}
-                className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3"
+                className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
               />
-              <button className="rounded-xl border border-white/15 px-3 font-semibold">
+              <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
                 {m.planner_move_button()}
               </button>
             </form>
             <form
-              className="mt-3 flex gap-2"
+              className="mt-3 flex flex-wrap gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 const copyDate = formString(
@@ -2045,9 +2045,9 @@ function PlanCards({
                 aria-label={m.planner_copy_date_label({
                   title: planTitle(plan),
                 })}
-                className="min-h-11 min-w-0 flex-1 rounded-xl bg-stone-950 px-3"
+                className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
               />
-              <button className="rounded-xl border border-white/15 px-3 font-semibold">
+              <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
                 {m.planner_copy_button()}
               </button>
             </form>
