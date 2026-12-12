@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
+  confirm as confirmDialog,
   open as openDialog,
   save as saveDialog,
 } from "@tauri-apps/plugin-dialog";
@@ -133,7 +134,13 @@ export async function createPortableSnapshot(): Promise<boolean> {
   const destination = await saveDialog({
     defaultPath: "CorrePlatano.correplatano-backup",
     filters: [
-      { name: m.common_picker_backup(), extensions: ["correplatano-backup"] },
+      {
+        name: m.common_picker_backup(),
+        extensions:
+          import.meta.env.TAURI_ENV_PLATFORM === "android"
+            ? ["application/octet-stream"]
+            : ["correplatano-backup"],
+      },
     ],
   });
   if (destination === null) {
@@ -161,6 +168,13 @@ export async function restorePortableSnapshot(): Promise<boolean> {
   if (source === null || Array.isArray(source)) {
     return false;
   }
+  const replace = await confirmDialog(m.settings_workspace_confirm_restore(), {
+    title: m.settings_workspace_restore_button(),
+    kind: "warning",
+    okLabel: m.settings_workspace_replace(),
+    cancelLabel: m.settings_workspace_keep(),
+  });
+  if (!replace) return false;
   await invoke("restore_library_snapshot", { source });
   return true;
 }

@@ -431,3 +431,16 @@ await test("excludes credential and application domains from backup and transfer
     );
   }
 });
+
+await test("the main window can choose and save archives and confirm replacement", () => {
+  const capability = JSON.parse(
+    readFileSync("src-tauri/capabilities/default.json", "utf8"),
+  ) as { windows: string[]; permissions: string[] };
+  assert.ok(capability.windows.includes("main"));
+  for (const command of ["open", "save", "message"]) {
+    assert.ok(
+      capability.permissions.includes("dialog:allow-" + command),
+      command,
+    );
+  }
+});

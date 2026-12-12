@@ -6,6 +6,7 @@ const tauri = vi.hoisted(() => ({
   invoke: vi.fn(),
   isTauri: vi.fn(() => true),
   openDialog: vi.fn(),
+  confirmDialog: vi.fn(),
   saveDialog: vi.fn(),
 }));
 
@@ -15,6 +16,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: tauri.openDialog,
+  confirm: tauri.confirmDialog,
   save: tauri.saveDialog,
 }));
 
@@ -123,6 +125,19 @@ describe("typed Tauri library boundary", () => {
       destination: "content://provider/export.zip",
     });
   });
+  it("keeps the existing library when replacement is declined", async () => {
+    tauri.openDialog.mockResolvedValueOnce(
+      "content://provider/restore.correplatano-backup",
+    );
+    tauri.confirmDialog.mockResolvedValueOnce(false);
+    expect(await restorePortableSnapshot()).toBe(false);
+    expect(tauri.confirmDialog).toHaveBeenCalledWith(
+      m.settings_workspace_confirm_restore(),
+      expect.objectContaining({ kind: "warning" }),
+    );
+    expect(tauri.invoke).not.toHaveBeenCalled();
+  });
+
   it("chooses portable snapshot destinations through the native document picker", async () => {
     tauri.saveDialog.mockResolvedValueOnce(
       "content://provider/library.correplatano-backup",
@@ -132,7 +147,18 @@ describe("typed Tauri library boundary", () => {
     );
     tauri.invoke.mockResolvedValue(undefined);
 
+    tauri.confirmDialog.mockResolvedValueOnce(true);
     await createPortableSnapshot();
+    expect(tauri.saveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: [
+          {
+            name: m.common_picker_backup(),
+            extensions: ["application/octet-stream"],
+          },
+        ],
+      }),
+    );
     await restorePortableSnapshot();
 
     expect(tauri.invoke).toHaveBeenNthCalledWith(1, "create_library_snapshot", {

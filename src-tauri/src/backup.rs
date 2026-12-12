@@ -105,9 +105,8 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
             "wait for active FIT imports before creating a snapshot",
         ));
     }
-    let work = storage.root().join(".snapshot-staging");
-    reset_directory(&work)?;
-    let database_snapshot = work.join("library.sqlite3");
+    let work = crate::commands::backup::stage_database(storage.root())?;
+    let database_snapshot = work.path().join("library.sqlite3");
     storage
         .connection()?
         .backup(rusqlite::MAIN_DB, &database_snapshot, None)?;
@@ -215,7 +214,6 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
     }
     output.sync_all()?;
     fs::rename(&temporary, destination)?;
-    let _ = fs::remove_dir_all(work);
     Ok(())
 }
 
