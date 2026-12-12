@@ -81,7 +81,7 @@ pub fn create_readable_export(
     if has_active_imports(&live)? {
         return Err(BackupError::new("wait for active imports before exporting"));
     }
-    let work = tempfile::tempdir_in(storage.root())?;
+    let work = crate::commands::backup::stage_database(storage.root())?;
     live.backup(rusqlite::MAIN_DB, work.path().join("library.sqlite3"), None)?;
     drop(live);
     let frozen = LibraryStorage::open(work.path(), "UTC")?;
