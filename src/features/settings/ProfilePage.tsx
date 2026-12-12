@@ -80,7 +80,7 @@ export function ProfilePage({ api }: ProfilePageProps) {
   });
 
   return (
-    <section className="flex flex-1 flex-col justify-center py-16 sm:py-24">
+    <section className="workspace-page">
       <WorkspaceBackLink to="/settings">
         {m.settings_profile_back_link()}
       </WorkspaceBackLink>
