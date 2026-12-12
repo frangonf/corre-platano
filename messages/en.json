@@ -1226,5 +1226,16 @@
   "v_link": "Review possible match",
   "v_effort": "Add perceived effort",
   "v_open": "{day} · No sessions on the calendar",
-  "v_review": "Review unlinked plan from {day}"
+  "v_review": "Review unlinked plan from {day}",
+  "v_hc": "Health Connect · Android 14+",
+  "v_health_help": "CorrePlatano reads the last 100 exercise records in 28 days on request. Review runs and walks with elapsed time including pauses. Only sessions you save become local manual entries. They follow your backup and coach sharing settings. Revoke exercise access in Health Connect at any time.",
+  "v_read": "Review sessions",
+  "v_health_error": "Check Android 14+ and exercise access in Health Connect.",
+  "v_hc_refresh": "Could not add. Check the calendar and refresh.",
+  "v_hc_empty": "No recent runs or walks found.",
+  "v_hc_exists": "Already recorded at this time",
+  "v_hc_saved": "Saved to your calendar",
+  "v_hc_add": "Save elapsed time",
+  "v_hc_conflict": "Same sport on this date · {times}",
+  "v_hc_other": "Save as separate session"
 }

@@ -1,3 +1,4 @@
+import { HealthSessions } from "./HealthSessions";
 import {
   useNavigate,
   useRouteContext,
@@ -10,12 +11,17 @@ import {
 } from "@/features/activities/ActivitiesPage";
 
 export function ActivitiesScreen() {
-  const { library, tracking } = useRouteContext({ from: "/activities/" });
+  const { library, tracking, planner } = useRouteContext({
+    from: "/activities/",
+  });
   const navigate = useNavigate();
   const { importJob, sport } = useSearch({ from: "/activities/" });
 
   return (
     <section className="workspace-page">
+      {import.meta.env.TAURI_ENV_PLATFORM === "android" && (
+        <HealthSessions planner={planner} />
+      )}
       <ActivitiesPage
         api={library}
         tracking={tracking}

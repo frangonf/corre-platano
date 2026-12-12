@@ -39,6 +39,12 @@ await test("disables Android app backups without changing other application attr
 
   const hardened = hardenAndroidManifest(manifest);
 
+  assert.match(hardened, /health\.READ_EXERCISE/);
+  assert.doesNotMatch(
+    hardened,
+    /health\.(?:WRITE|READ_HEART|READ_HEALTH_DATA_IN_BACKGROUND)/,
+  );
+  assert.match(hardened, /VIEW_PERMISSION_USAGE/);
   assert.match(hardened, /android:label="@string\/app_name"/);
   assert.match(hardened, /android:allowBackup="false"/);
   assert.match(hardened, /android:fullBackupContent="false"/);
@@ -363,6 +369,8 @@ await test("configures the generated Android project with native bridges", (cont
     "utf8",
   );
   assert.match(inbox, /takePersistableUriPermission/);
+  assert.match(inbox, /requestPermissionForAlias\("exercise"/);
+  assert.match(inbox, /setAscending\(false\)/);
   assert.match(inbox, /releasePersistableUriPermission/);
   assert.doesNotMatch(inbox, /FLAG_GRANT_WRITE_URI_PERMISSION/);
   const configuredActivity = readFileSync(activityPath, "utf8");
