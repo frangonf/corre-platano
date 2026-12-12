@@ -1180,7 +1180,7 @@
   "rd_restore_help": "Para restaurar, introduce la contraseña una vez. La restauración sustituirá esta biblioteca.",
   "rd_secret_failure": "No se pudo completar. Comprueba la contraseña, el archivo, el espacio disponible y las importaciones activas.",
   "rd_near": "Sincronización cercana de actividades",
-  "rd_near_scope": "Vincula solo dispositivos propios de confianza. Ambos enviarán los archivos originales que falten, incluidos datos GPS, de salud e identificadores del dispositivo. Las notas de la app, los planes, las claves y los borrados se quedan en cada dispositivo.",
+  "rd_near_scope": "Vincula solo dispositivos propios de confianza. Ambos enviarán los archivos originales que falten, incluidos datos GPS, de salud e identificadores del dispositivo. Los planes, las claves y los borrados se quedan en cada dispositivo.",
   "rd_host": "Crear sesión",
   "rd_join": "Unirse",
   "rd_local_ip": "Dirección IPv4 privada de la red wifi de este dispositivo",
@@ -1260,5 +1260,14 @@
   "v_next": "Otro mes en movimiento",
   "v_record": "Nueva distancia máxima · {day} · {distance}",
   "v_prev_month": "Mes activo anterior",
-  "v_next_month": "Siguiente mes activo"
+  "v_next_month": "Siguiente mes activo",
+  "v_share": "Si ambos dispositivos aceptan, intercambiar notas y esfuerzo de hasta 100 sesiones recientes anotadas por dispositivo. Revisa las diferencias antes de aplicar.",
+  "v_unshared": "Las notas se quedaron aquí porque el otro dispositivo no aceptó.",
+  "v_pending": "Cambios por revisar · {count}",
+  "v_rating": "Esfuerzo percibido · {rpe}",
+  "v_local": "En este dispositivo",
+  "v_proposed": "Tras aplicar",
+  "v_keep": "Conservar lo mío",
+  "v_accept": "Aplicar valores propuestos",
+  "v_stale": "No se pudo aplicar. Conserva tu versión y sincroniza de nuevo para revisar los cambios."
 }
