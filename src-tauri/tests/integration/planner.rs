@@ -129,6 +129,7 @@ fn stores_local_planning_context_with_revision_checks() {
     let saved = storage
         .update_planning_context(
             &PlanningContextInput {
+                unavailable_weekdays: Some(vec![7, 5]),
                 availability: vec!["Tuesday evening".to_owned(), "Sunday morning".to_owned()],
                 key_dates: vec!["2026-11-08 Valencia 10K".to_owned()],
                 preferences: Some("Prefer trails and one interval day".to_owned()),
@@ -139,19 +140,43 @@ fn stores_local_planning_context_with_revision_checks() {
         .expect("save context");
     assert_eq!(saved.row_revision, 1);
     assert_eq!(saved.availability.len(), 2);
-    assert!(
-        storage
-            .update_planning_context(
-                &PlanningContextInput {
-                    availability: Vec::new(),
-                    key_dates: Vec::new(),
-                    preferences: None,
-                    constraints: None,
-                },
-                0,
-            )
-            .is_err()
-    );
+    assert_eq!(saved.unavailable_weekdays, [5, 7]);
+    assert_eq!(storage.calendar_revision().unwrap(), 1);
+    let stale = storage.create_plan(&easy_plan("2026-09-23"), 0, "old-schedule");
+    assert!(stale.is_err());
+    let reopened = LibraryStorage::open(directory.path(), "Europe/Madrid").unwrap();
+    assert_eq!(reopened.planning_context().unwrap(), saved);
+    for days in [vec![0], vec![8], vec![2, 2]] {
+        assert!(
+            storage
+                .update_planning_context(
+                    &PlanningContextInput {
+                        unavailable_weekdays: Some(days),
+                        availability: vec![],
+                        key_dates: vec![],
+                        preferences: None,
+                        constraints: None
+                    },
+                    1
+                )
+                .is_err()
+        );
+        assert_eq!(storage.planning_context().unwrap(), saved);
+        assert_eq!(storage.calendar_revision().unwrap(), 1);
+    }
+    let mut notes_only = PlanningContextInput {
+        unavailable_weekdays: None,
+        availability: Vec::new(),
+        key_dates: Vec::new(),
+        preferences: Some("Short runs".to_owned()),
+        constraints: None,
+    };
+    assert!(storage.update_planning_context(&notes_only, 0).is_err());
+    let edited = storage.update_planning_context(&notes_only, 1).unwrap();
+    assert_eq!(edited.unavailable_weekdays, [5, 7]);
+    notes_only.unavailable_weekdays = Some(vec![]);
+    let cleared = storage.update_planning_context(&notes_only, 2).unwrap();
+    assert!(cleared.unavailable_weekdays.is_empty());
 }
 
 #[test]

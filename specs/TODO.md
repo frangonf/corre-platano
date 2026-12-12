@@ -12,6 +12,19 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
 - The owner authorized S9–S15 as a parallel draft stack. Keep S8 acceptance separate and verify each later slice independently.
 
+## S29–S32 draft stack
+
+These four changes build on the testing stack through #69. They remain open for review. S8 is still the release gate.
+
+- S29 puts one next action on Today. A possible match opens a review. A recorded effort of zero counts as an answer.
+- S30 opens a newly imported activity from its import result. Compare same-day plans for that sport, confirm or undo a link and save optional effort and notes. Exact repeats and records awaiting duplicate review get no shortcut.
+- S31 adds edit, move, copy and repeat to the month agenda. Choose up to eight weekly copies and undo them together. Copies retain the source workout steps, targets and Coach sharing restrictions.
+- S32 marks recurring days off and key dates on the month grid. Set weekdays in the planning preferences. Choose a date or begin a key-date line with a whole `YYYY-MM-DD` token. Other text stays available for review. Repeat and training block previews leave reserved days unchecked. A direct move or copy onto a reserved day needs confirmation.
+
+The weekly review checks the last seven days for unrecorded plans and today through the next seven days for day-off conflicts. It leaves key dates and possible activity matches alone. Move suggestions look up to seven days ahead, only move later and leave a clear day either side of other sessions and key dates. The athlete decides whether to move a workout. No provider or permission change is needed for local scheduling.
+
+S32 upgrades SQLite to version 12. Keep a backup before upgrading. An older build cannot open the upgraded library. Check a signed upgrade and restore on the physical phone before release.
+
 ## Month calendar
 
 Plan opens in Month view unless a week preference was saved. Choose a day to see its agenda and start a workout plan. The month heading opens a date field. The selected year loads with surrounding months so older history and upcoming training blocks do not appear empty outside a fixed window. Today and review links include the session date. The [planner contract](./decisions/S5-planner-journal.md) covers keyboard navigation, counts and links.
