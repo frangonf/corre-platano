@@ -18,7 +18,55 @@ pub struct SportWeek {
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+enum PlanOutcome {
+    Linked,
+    Skipped,
+    CompletedWithoutLink,
+    PossibleMatch,
+    AlreadyAssigned,
+    DueToday,
+    Unrecorded,
+}
+
+fn plan_outcome(
+    status: PlanStatus,
+    linked: usize,
+    day: &str,
+    sport: &str,
+    today: &str,
+    records: &[&CalendarActualActivity],
+) -> PlanOutcome {
+    if linked > 0 {
+        return PlanOutcome::Linked;
+    }
+    if status == PlanStatus::Skipped {
+        return PlanOutcome::Skipped;
+    }
+    if status == PlanStatus::Completed {
+        return PlanOutcome::CompletedWithoutLink;
+    }
+    let mut same_day = records
+        .iter()
+        .filter(|a| a.local_date == day && a.sport == sport)
+        .peekable();
+    if same_day.peek().is_some() {
+        return if same_day.any(|a| a.linked_plan_id.is_none()) {
+            PlanOutcome::PossibleMatch
+        } else {
+            PlanOutcome::AlreadyAssigned
+        };
+    }
+    if day == today {
+        PlanOutcome::DueToday
+    } else {
+        PlanOutcome::Unrecorded
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PlanCheck {
+    outcome: PlanOutcome,
     id: String,
     date: String,
     sport: String,
@@ -37,6 +85,7 @@ pub struct Review {
     sports: Vec<SportWeek>,
     plans: Vec<PlanCheck>,
     unlinked: usize,
+    missing_effort: usize,
 }
 fn supported(s: &str) -> bool {
     matches!(s, "walking" | "running")
@@ -88,6 +137,10 @@ fn summarize(date: NaiveDate, calendar: PlannerCalendar) -> Result<Review, Strin
         .iter()
         .filter(|a| a.local_date >= start && a.linked_plan_id.is_none())
         .count();
+    let missing_effort = records
+        .iter()
+        .filter(|a| a.local_date >= start && a.session_rpe.is_none())
+        .count();
     let plans = calendar
         .plans
         .into_iter()
@@ -95,9 +148,17 @@ fn summarize(date: NaiveDate, calendar: PlannerCalendar) -> Result<Review, Strin
             p.local_date >= start
                 && p.local_date <= end
                 && supported(&p.sport)
-                && !matches!(p.status, PlanStatus::Cancelled | PlanStatus::Skipped)
+                && p.status != PlanStatus::Cancelled
         })
         .map(|p| PlanCheck {
+            outcome: plan_outcome(
+                p.status,
+                p.actuals.len(),
+                &p.local_date,
+                &p.sport,
+                &end,
+                &records,
+            ),
             id: p.id,
             date: p.local_date,
             sport: p.sport,
@@ -119,6 +180,7 @@ fn summarize(date: NaiveDate, calendar: PlannerCalendar) -> Result<Review, Strin
         sports,
         plans,
         unlinked,
+        missing_effort,
     })
 }
 fn review(storage: &LibraryStorage, on_date: &str) -> Result<Review, String> {
@@ -149,6 +211,66 @@ pub async fn training_review(
 mod tests {
     use super::*;
     #[test]
+    fn distinguishes_no_evidence_from_skips_and_ambiguous_matches() {
+        use PlanOutcome::*;
+        let today = "2026-12-08";
+        let day = "2026-12-07";
+        let mut activity = CalendarActualActivity {
+            activity_id: "a".into(),
+            local_date: day.into(),
+            sport: "running".into(),
+            origin: "fit".into(),
+            local_time: None,
+            distance_m: None,
+            duration_seconds: Some(600.),
+            session_rpe: Some(0),
+            note: None,
+            linked_plan_id: None,
+        };
+        let outcome = |status, linked, date: &str, records: &[&CalendarActualActivity]| {
+            plan_outcome(status, linked, date, "running", today, records)
+        };
+        assert!(matches!(
+            outcome(PlanStatus::Planned, 0, day, &[]),
+            Unrecorded
+        ));
+        assert!(matches!(
+            outcome(PlanStatus::Planned, 0, today, &[&activity]),
+            DueToday
+        ));
+        assert!(matches!(
+            outcome(PlanStatus::Skipped, 0, day, &[&activity]),
+            Skipped
+        ));
+        assert!(matches!(
+            outcome(PlanStatus::Completed, 0, day, &[]),
+            CompletedWithoutLink
+        ));
+        assert!(matches!(
+            outcome(PlanStatus::Completed, 1, day, &[]),
+            Linked
+        ));
+        assert!(matches!(
+            outcome(PlanStatus::Planned, 0, day, &[&activity]),
+            PossibleMatch
+        ));
+        activity.linked_plan_id = Some("different-plan".into());
+        assert!(matches!(
+            outcome(PlanStatus::Planned, 0, day, &[&activity]),
+            AlreadyAssigned
+        ));
+        let calendar = PlannerCalendar {
+            calendar_revision: 1,
+            plans: vec![],
+            templates: vec![],
+            manual_activities: vec![],
+            actual_activities: vec![activity],
+        };
+        let result = summarize(today.parse().unwrap(), calendar).unwrap();
+        assert_eq!(result.missing_effort, 0);
+        assert_eq!(result.unlinked, 0);
+    }
+    #[test]
     fn matching_weekdays_and_incomplete_totals() {
         let entry = |d: &str, s: &str, metres| CalendarActualActivity {
             activity_id: d.into(),
@@ -178,6 +300,7 @@ mod tests {
         let r = summarize("2026-12-08".parse().unwrap(), calendar).unwrap();
         assert_eq!(r.active_days, [true, false]);
         assert_eq!(r.unlinked, 2);
+        assert_eq!(r.missing_effort, 2);
         assert_eq!(r.sports.len(), 2);
         assert_eq!(r.sports[0].previous_metres, Some(500.));
         assert_eq!(r.sports[0].metres, None);

@@ -21,6 +21,7 @@ export type Review = {
   end: string;
   activeDays: boolean[];
   unlinked: number;
+  missingEffort: number;
   sports: {
     sport: string;
     sessions: number;
@@ -34,6 +35,14 @@ export type Review = {
     date: string;
     sport: string;
     linked: number;
+    outcome:
+      | "linked"
+      | "skipped"
+      | "completedWithoutLink"
+      | "possibleMatch"
+      | "alreadyAssigned"
+      | "dueToday"
+      | "unrecorded";
     targetMetres: number | null;
     actualMetres: number | null;
     targetSeconds: number | null;
@@ -99,6 +108,17 @@ export function ReviewCard({
           )
         : reviewablePlans(calendar, data.end)
       : [];
+  const completed = data.plans.filter(
+    (p) => p.outcome === "linked" || p.outcome === "completedWithoutLink",
+  ).length;
+  const skipped = data.plans.filter((p) => p.outcome === "skipped").length;
+  const check = data.plans.filter(
+    (p) =>
+      p.outcome === "possibleMatch" ||
+      p.outcome === "alreadyAssigned" ||
+      p.outcome === "unrecorded",
+  );
+  const possible = check.find((p) => p.outcome === "possibleMatch");
   const unlinked = calendar?.actualActivities
     .filter(
       (a) =>
@@ -160,25 +180,39 @@ export function ReviewCard({
               total: data.plans.length,
             })}
           </h3>
+          <p className="mt-1 text-sm text-stone-300">
+            {m.week_outcomes({ done: completed, skipped, check: check.length })}
+          </p>
+          {possible && (
+            <Link
+              className="action-row text-brand text-sm"
+              to="/plan"
+              search={{ planId: possible.id, day: possible.date }}
+            >
+              {m.week_match_first()}
+            </Link>
+          )}
           {data.plans.map((p) => {
             const plan = calendar?.plans.find((item) => item.id === p.id);
             const pending =
-              p.linked === 0 &&
+              p.outcome === "unrecorded" &&
               review.some(
                 (item) => item.id === p.id && item.localDate === p.date,
               );
-            const due =
-              p.date === data.end &&
-              plan?.status === "planned" &&
-              !calendar?.actualActivities.some(
-                (a) => a.localDate === p.date && a.sport === p.sport,
-              );
-            let detail = m.rd_link_plan();
-            if (p.linked > 0) detail = m.rd_linked({ count: p.linked });
-            else if (pending) detail = m.week_review_plan();
-            else if (reservedDay(p.date, schedule ?? undefined))
-              detail = m.schedule_blocked();
-            else if (due) detail = m.week_planned_today();
+            const reserved = reservedDay(p.date, schedule ?? undefined);
+            const detail = {
+              linked: () => m.rd_linked({ count: p.linked }),
+              skipped: m.week_skipped_label,
+              completedWithoutLink: m.week_manual_complete,
+              possibleMatch: m.rd_link_plan,
+              alreadyAssigned: m.week_assigned,
+              dueToday: reserved ? m.schedule_blocked : m.week_planned_today,
+              unrecorded: pending
+                ? m.week_review_plan
+                : reserved
+                  ? m.schedule_blocked
+                  : m.week_no_record,
+            }[p.outcome]();
             return (
               <Link
                 className="border-divider mt-2 block min-h-11 border-t py-2 text-sm"
@@ -217,6 +251,11 @@ export function ReviewCard({
             );
           })}
         </div>
+      )}
+      {data.missingEffort > 0 && (
+        <p className="text-sm text-stone-300">
+          {m.week_missing_effort({ count: data.missingEffort })}
+        </p>
       )}
       {data.unlinked > 0 && (
         <Link

@@ -21,6 +21,7 @@ it("shows missing distance and evidence without claiming completion", () => {
         start: "2026-12-07",
         end: "2026-12-08",
         activeDays: [true, false],
+        missingEffort: 0,
         unlinked: 1,
         sports: [
           {
@@ -38,6 +39,7 @@ it("shows missing distance and evidence without claiming completion", () => {
             date: "2026-12-08",
             sport: "running",
             linked: 1,
+            outcome: "linked",
             targetMetres: 5000,
             actualMetres: 4900,
             targetSeconds: null,
@@ -93,6 +95,7 @@ it("offers recovery only for earlier unmatched plans and opens the correct week 
         start: "2026-12-28",
         end: "2026-12-31",
         activeDays: [false, false, true, false],
+        missingEffort: 1,
         unlinked: 1,
         sports: [],
         plans: plans.map((p) => ({
@@ -100,6 +103,12 @@ it("offers recovery only for earlier unmatched plans and opens the correct week 
           date: p.localDate,
           sport: p.sport,
           linked: 0,
+          outcome:
+            p.id === dates[2]
+              ? "possibleMatch"
+              : p.id === dates[3]
+                ? "dueToday"
+                : "unrecorded",
           targetMetres: null,
           targetSeconds: null,
           actualMetres: null,
@@ -113,6 +122,11 @@ it("offers recovery only for earlier unmatched plans and opens the correct week 
       .getAllByText(/Review options/)
       .map((e) => e.closest("a")?.dataset.plan),
   ).toEqual(dates.slice(0, 2));
+  expect(screen.getByText(/Check possible matches/)).toHaveAttribute(
+    "data-plan",
+    "2026-12-30",
+  );
+  expect(screen.getByText(/Workouts without an effort rating/)).toBeVisible();
   expect(screen.getByText("Planned for today").closest("a")).toHaveAttribute(
     "data-plan",
     "2026-12-31",
@@ -128,4 +142,40 @@ it("offers recovery only for earlier unmatched plans and opens the correct week 
     "href",
     "2027-01-04",
   );
+});
+it("separates deliberate skips, manual completions and workouts assigned elsewhere", () => {
+  const outcomes = [
+    "skipped",
+    "completedWithoutLink",
+    "alreadyAssigned",
+  ] as const;
+  render(
+    <ReviewCard
+      data={{
+        start: "2026-12-07",
+        end: "2026-12-08",
+        activeDays: [true, false],
+        missingEffort: 0,
+        unlinked: 0,
+        sports: [],
+        plans: outcomes.map((outcome) => ({
+          id: outcome,
+          outcome,
+          date: "2026-12-07",
+          sport: "running",
+          linked: 0,
+          targetMetres: null,
+          targetSeconds: null,
+          actualMetres: null,
+          actualSeconds: null,
+        })),
+      }}
+    />,
+  );
+  expect(
+    screen.getByText("Completed 1 · Skipped 1 · To check 1"),
+  ).toBeVisible();
+  expect(screen.getByText(/Already linked to another plan/)).toBeVisible();
+  expect(screen.queryByText(/Review options/)).toBeNull();
+  expect(screen.queryByText(/Workouts without an effort/)).toBeNull();
 });

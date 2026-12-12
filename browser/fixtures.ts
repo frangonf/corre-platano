@@ -134,6 +134,7 @@ export function responses(empty: boolean, review: boolean) {
       start: "2026-03-16",
       end: "2026-03-18",
       activeDays: [false, !empty, false],
+      missingEffort: empty ? 0 : 1,
       plans: plans
         .filter((p) => p.localDate <= "2026-03-18")
         .map((p) => ({
@@ -141,6 +142,12 @@ export function responses(empty: boolean, review: boolean) {
           sport: p.sport,
           date: p.localDate,
           linked: 0,
+          outcome:
+            p.id === "early"
+              ? "unrecorded"
+              : p.id === "recorded"
+                ? "possibleMatch"
+                : "dueToday",
           targetSeconds: p.targetDurationSeconds,
           targetMetres: null,
           actualMetres: null,
