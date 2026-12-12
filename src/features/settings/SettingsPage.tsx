@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { CoachApi } from "@/lib/coach";
-import { exportLibrary } from "@/lib/tauri-library";
+import { checkPortableSnapshot, exportLibrary } from "@/lib/tauri-library";
 import type { MapsApi } from "@/lib/maps";
 import { getLocale, isLocale, setLocale } from "@/paraglide/runtime.js";
 import { m } from "@/paraglide/messages.js";
@@ -42,7 +42,7 @@ export function SettingsPage({
   const [busy, setBusy] = useState(false);
   const secret = useRef<HTMLInputElement>(null);
   const repeated = useRef<HTMLInputElement>(null);
-  function encrypted(action: "create" | "restore") {
+  function encrypted(action: "create" | "restore" | "check") {
     const pass = secret.current?.value ?? "";
     if (
       Array.from(pass.trim()).length < 12 ||
@@ -57,13 +57,22 @@ export function SettingsPage({
     void handleSnapshot(action, pass);
   }
   async function handleSnapshot(
-    action: "create" | "restore" | "export",
+    action: "create" | "restore" | "export" | "check",
     passphrase?: string,
   ) {
     setBusy(true);
     setWorkspaceError(undefined);
     setWorkspaceStatus(m.settings_workspace_busy());
     try {
+      if (action === "check") {
+        const count = await checkPortableSnapshot(passphrase);
+        setWorkspaceStatus(
+          count === null
+            ? m.settings_workspace_cancelled()
+            : m.v_check_ok({ count }),
+        );
+        return;
+      }
       const changed = await (action === "export"
         ? exportLibrary()
         : action === "create"
@@ -88,7 +97,8 @@ export function SettingsPage({
     } catch (error) {
       setWorkspaceStatus(m.common_error_generic());
       setWorkspaceError(passphrase === undefined ? String(error) : undefined);
-      if (passphrase !== undefined) setWorkspaceStatus(m.rd_secret_failure());
+      if (passphrase !== undefined || action === "check")
+        setWorkspaceStatus(m.rd_secret_failure());
     } finally {
       setBusy(false);
     }
@@ -162,6 +172,9 @@ export function SettingsPage({
                 <Button onClick={() => encrypted("create")}>
                   {m.rd_encrypt_now()}
                 </Button>
+                <Button variant="outline" onClick={() => encrypted("check")}>
+                  {m.v_check_private()}
+                </Button>
                 <p className="text-sm text-amber-100">{m.rd_restore_help()}</p>
                 <Button variant="outline" onClick={() => encrypted("restore")}>
                   {m.rd_decrypt()}
@@ -178,6 +191,14 @@ export function SettingsPage({
                 onClick={() => void handleSnapshot("create")}
               >
                 {m.settings_workspace_backup_button()}
+              </Button>
+              <Button
+                disabled={busy}
+                className="w-full"
+                variant="outline"
+                onClick={() => void handleSnapshot("check")}
+              >
+                {m.v_check_plain()}
               </Button>
             </div>
             <div className="panel space-y-3">
