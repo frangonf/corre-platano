@@ -127,6 +127,7 @@ describe("today page", () => {
   it("explains zero history and links to setup", async () => {
     renderPage(api(emptySeries));
 
+    fireEvent.click(await screen.findByText(m.focus_stats()));
     expect(await screen.findByText(m.today_empty_title())).toBeVisible();
     expect(
       screen.getByRole("link", { name: m.today_empty_profile_link() }),
@@ -163,6 +164,7 @@ describe("today page", () => {
       }),
     );
 
+    fireEvent.click(await screen.findByText(m.focus_stats()));
     expect(await screen.findByText(m.today_recent_title())).toBeVisible();
     expect(
       screen.getByText(m.today_recent_activity_count({ count: 3 })),
@@ -179,7 +181,7 @@ describe("today page", () => {
   it("shows upcoming planned sessions without changing their status", async () => {
     const plan: Plan = {
       id: "plan-1",
-      localDate: "2026-09-21",
+      localDate: localDateOffset(1),
       sport: "running",
       title: "Easy run",
       status: "planned",
@@ -227,6 +229,7 @@ describe("today page", () => {
         ],
       }),
     );
+    fireEvent.click(await screen.findByText(m.focus_stats()));
     expect(await screen.findByText(m.training_no_hr())).toBeVisible();
     expect(screen.queryByText(m.today_trend_ctl())).toBeNull();
     fireEvent.click(
@@ -254,6 +257,7 @@ describe("today page", () => {
       onMethodChange,
     );
 
+    fireEvent.click(await screen.findByText(m.focus_stats()));
     expect(await screen.findByText(m.today_trend_ctl())).toBeVisible();
     expect(
       screen.getByText(
@@ -273,4 +277,56 @@ describe("today page", () => {
     );
     expect(onMethodChange).toHaveBeenCalledWith("session-rpe");
   });
+});
+it("puts a possible match first without claiming completion or confusing zero effort with missing", async () => {
+  const localDate = localDateOffset(0);
+  const plan: Plan = {
+    id: "due",
+    localDate,
+    sport: "running",
+    status: "planned",
+    rowRevision: 1,
+    blocks: [],
+    actuals: [],
+    comparisonDefinition: "",
+    comparisonMethodVersion: "1",
+    missingDurationCount: 0,
+    missingDistanceCount: 0,
+  };
+  const activity = {
+    localDate,
+    activityId: "finished",
+    sport: "running",
+    origin: "fit" as const,
+    sessionRpe: 0,
+    durationSeconds: 960,
+  };
+  const client = new QueryClient();
+  const metrics = api(emptySeries);
+  const view = (plans: Plan[]) => (
+    <QueryClientProvider client={client}>
+      <TodayPage
+        api={metrics}
+        upcomingPlans={plans}
+        calendar={{
+          plans,
+          calendarRevision: 1,
+          templates: [],
+          manualActivities: [],
+          actualActivities: [activity],
+        }}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(view([plan]));
+  expect(
+    (await screen.findByText(m.focus_match())).closest("a"),
+  ).toHaveAttribute("href", "/activities/$activityId");
+  expect(screen.queryByText(m.focus_today())).toBeNull();
+  expect(
+    screen.getByText(m.focus_stats()).closest("details"),
+  ).not.toHaveAttribute("open");
+  rerender(view([{ ...plan, actuals: [activity] }]));
+  expect(screen.getByText(m.focus_open())).toBeVisible();
+  expect(screen.queryByText(m.v_effort())).toBeNull();
 });

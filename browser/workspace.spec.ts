@@ -188,6 +188,7 @@ test("open a specific unrecorded plan from the week and review its options", asy
   page,
 }) => {
   await open(page, "/", "en", false, true);
+  await page.getByText(en.focus_week).click();
   const week = page.getByRole("region", { name: en.rd_week });
   await expect(week.getByText(en.week_review_plan)).toHaveCount(1);
   await expect(week.getByText(en.week_planned_today)).toHaveCount(2);
