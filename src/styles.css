@@ -6,6 +6,14 @@
   --color-brand: #ffe033;
 }
 @layer components {
+  .session-hero {
+    background-image: repeating-radial-gradient(
+      ellipse at 115% 130%,
+      transparent 0 11px,
+      #66400018 12px 13px,
+      transparent 14px 18px
+    );
+  }
   .workspace-page {
     @apply flex min-w-0 flex-1 flex-col pt-5 pb-4 sm:pt-8;
   }
