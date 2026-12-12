@@ -122,6 +122,10 @@ it("validates day, time and event bounds before offering even a single session",
       km: 5,
     }),
   ).toThrow();
+  expect(() =>
+    draftBlock("2026-03-01", "Run", "running", [0, 7], [30]),
+  ).toThrow();
+  expect(() => block(0, [30, 0])).toThrow();
   for (const day of [-1, 0.5, 7]) expect(() => block(day)).toThrow();
   for (const minutes of [[], [0], [1.5], [1441], Array<number>(9).fill(10)]) {
     expect(() => block(0, minutes, "2026-03-01")).toThrow();
