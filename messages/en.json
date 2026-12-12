@@ -1044,5 +1044,11 @@
   "probe_map_timeout": "Map failed: local map did not become ready in 20 s",
   "probe_map_title": "Lugo PMTiles probe",
   "probe_map_unload": "Unload",
-  "probe_map_unload_label": "Unload map"
+  "probe_map_unload_label": "Unload map",
+  "ux_saving": "Saving…",
+  "ux_existing": "In your library",
+  "ux_incoming": "New import",
+  "ux_inspect": "Inspect workout",
+  "ux_duplicate_hint": "Same workout keeps both files and counts the existing workout once. Keep both separate for distinct sessions.",
+  "ux_review_error": "Unable to review this match. Check the workouts and their notes before trying again."
 }

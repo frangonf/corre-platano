@@ -73,6 +73,7 @@ export function TodayPage({
     );
   }
 
+  const planned = upcomingPlans.filter((plan) => plan.status === "planned");
   const data = series.data;
   const current = data.rows.at(-1);
   const week = data.rows.slice(-7);
@@ -86,14 +87,15 @@ export function TodayPage({
         {m.today_page_title()}
       </h1>
 
-      {upcomingPlans.length > 0 && (
+      {planned.length > 0 && (
         <div className="mt-8 max-w-xl rounded-3xl border border-yellow-300/20 bg-yellow-300/[0.06] p-6">
           <h2 className="text-lg font-bold">{m.today_upcoming_title()}</h2>
           <div className="mt-3 space-y-3">
-            {upcomingPlans.map((plan) => (
+            {planned.map((plan) => (
               <Link
                 key={plan.id}
                 to="/plan"
+                search={{ planId: plan.id }}
                 className="block rounded-2xl border border-white/10 bg-stone-950/60 p-4"
               >
                 <span className="font-semibold">

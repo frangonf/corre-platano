@@ -173,6 +173,9 @@ describe("activity library list", () => {
     expect(
       await screen.findByText(m.activities_duplicate_title()),
     ).toBeVisible();
+    expect(screen.getByText(m.ux_existing())).toBeVisible();
+    expect(screen.getByText(m.ux_incoming())).toBeVisible();
+    expect(screen.getAllByText(m.ux_inspect())).toHaveLength(2);
     fireEvent.click(
       screen.getByRole("button", {
         name: m.activities_duplicate_keep_separate(),
