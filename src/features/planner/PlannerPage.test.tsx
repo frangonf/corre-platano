@@ -92,6 +92,30 @@ describe("PlannerPage", () => {
     localStorage.setItem("planner-selected-date", "2026-09-16");
   });
 
+  it("does not invent a rating for an unrated manual session", async () => {
+    const api = plannerApi();
+    vi.mocked(api.createManualActivity).mockResolvedValue(
+      {} as Awaited<ReturnType<PlannerApi["createManualActivity"]>>,
+    );
+    render(
+      <PlannerPage
+        api={api}
+        calendar={calendar}
+        activities={[]}
+        progress={null}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText(m.planner_manual_heading()));
+    expect(screen.getByLabelText(m.planner_manual_rpe_label())).toHaveValue("");
+    fireEvent.click(screen.getByText(m.planner_manual_save()));
+    await screen.findByText(m.planner_manual_saved_status());
+    expect(
+      vi.mocked(api.createManualActivity).mock.calls[0]?.[0],
+    ).not.toHaveProperty("sessionRpe");
+  });
+
   it("opens the selected day editor and previews intervals as they change", () => {
     render(
       <PlannerPage

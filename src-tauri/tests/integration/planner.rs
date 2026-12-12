@@ -295,7 +295,12 @@ fn manual_activity_contributes_only_to_the_optional_session_rpe_load() {
     let trimp = storage
         .daily_series("hr-reserve-trimp", None, true)
         .expect("TRIMP series");
-    assert!(trimp.rows.is_empty());
+    assert_eq!(trimp.rows.len(), 1);
+    assert_eq!(trimp.rows[0].load, 0.);
+    assert_eq!(
+        trimp.rows[0].day_kind,
+        corre_platano_lib::metrics::daily::DayKind::KnownPartial
+    );
 }
 
 #[test]

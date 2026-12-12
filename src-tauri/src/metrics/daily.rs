@@ -125,6 +125,10 @@ pub fn rebuild_daily_series(
     // Collapse inputs per day, remembering partial knowledge.
     let mut by_day: Vec<(String, f64, usize, usize)> = Vec::new(); // date, load sum, known, complete
     for input in &dated {
+        // The seed already represents everything before its effective date.
+        if input.local_date < series_start {
+            continue;
+        }
         if input.local_date.as_str() > as_of_date {
             break;
         }
@@ -338,6 +342,29 @@ mod tests {
                 .quality_flags()
                 .contains(&MetricQualityFlag::PartialHistory)
         );
+    }
+
+    #[test]
+    fn earlier_history_does_not_hide_entries_on_or_after_the_seed_date() {
+        let series = rebuild_daily_series(
+            METHOD_SESSION_RPE,
+            &[
+                input("2026-01-02", Some(40.)),
+                input("2025-12-10", Some(999.)),
+                input("2026-01-01", Some(30.)),
+            ],
+            Some(&LoadSeed {
+                effective_date: "2026-01-01".into(),
+                ctl: 30.,
+                atl: 20.,
+            }),
+            "2026-01-02",
+        );
+        assert_eq!(series.rows.len(), 2);
+        assert_eq!(series.rows[0].ctl, 30.);
+        assert_eq!(series.rows[0].tsb, 10.);
+        assert_eq!(series.rows[1].load, 40.);
+        assert_eq!(series.rows[1].day_kind, DayKind::Full);
     }
 
     #[test]

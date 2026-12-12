@@ -19,6 +19,8 @@ it("loads requested sport on demand and shows incomplete evidence", async () => 
     ],
     typicalLoad: null,
     typicalTime: null,
+    timeWeeks: 2,
+    loadWeeks: 0,
     intervals: [],
     terrain: [],
     terrainMedian: null,
@@ -33,7 +35,8 @@ it("loads requested sport on demand and shows incomplete evidence", async () => 
   expect(invoke).not.toHaveBeenCalled();
   const summary = screen.getByText("Training patterns");
   fireEvent.click(summary);
-  expect(await screen.findByText(/three earlier matches/)).toBeVisible();
+  expect(await screen.findByText(/2 with time/)).toBeVisible();
+  expect(screen.queryByText(/three earlier matches/)).toBeNull();
   expect(screen.getByText(/0 of 1 sessions rated/)).toBeVisible();
   fireEvent.click(screen.getByText("Walking"));
   expect(invoke).toHaveBeenLastCalledWith(

@@ -82,7 +82,7 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
           const label = (
             <span>
               {formatSport(a.sport)} · {formatDuration(a.durationSeconds)}
-              {a.sessionRpe == null && (
+              {a.origin === "fit" && a.sessionRpe == null && (
                 <strong className="block text-yellow-300">
                   {m.v_effort()}
                 </strong>

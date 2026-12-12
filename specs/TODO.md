@@ -12,6 +12,10 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
 - The owner authorized S9–S15 as a parallel draft stack. Keep S8 acceptance separate and verify each later slice independently.
 
+## Training data review
+
+The [training baseline review](./decisions/training-baseline.md) documents journal eligibility, missing data and the bounded Coach summary. Keep exercise read permission limited to sessions.
+
 ## S16–S28 draft stack
 
 The owner authorized independent work through S28. S19 on-device inference is explicitly deferred. Preserve the existing OpenCode Go coach and leave embedded models and Android inference design for a separate decision. Keep this stack unmerged pending review.

@@ -167,7 +167,7 @@ impl LibraryStorage {
         let mut id_rows = connection.prepare(
             "SELECT a.id FROM activities a
              JOIN source_sessions s ON s.id = a.selected_source_session_id
-             WHERE a.library_status = 'active'
+             WHERE a.library_status = 'active' AND a.duplicate_status = 'clear'
                AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
              ORDER BY s.start_time_utc, a.id",
         )?;
@@ -445,7 +445,8 @@ impl LibraryStorage {
         let dataset_revision = self.dataset_revision()?;
         let profile_version = self.profile_fingerprint()?;
         let seed_fingerprint = crate::metrics::report::seed_fingerprint(seed);
-        let staleness_key = format!("{profile_version}|{seed_fingerprint}");
+        let as_of = self.today_local_date()?;
+        let staleness_key = format!("{profile_version}|{seed_fingerprint}|{as_of}");
         if !rebuild
             && let Some((stored_revision, stored_method_version, stored_profile)) =
                 self.stored_series_state(method)?
@@ -468,7 +469,9 @@ impl LibraryStorage {
             let load = session_load_for_method(data, method).map_err(StorageError::new)?;
             inputs.push(load);
         }
-        if method == crate::metrics::daily::METHOD_SESSION_RPE {
+        {
+            // A manual session is known training even when it has no HR samples.
+            let use_rpe = method == crate::metrics::daily::METHOD_SESSION_RPE;
             let connection = self.connection()?;
             let mut statement = connection.prepare(
                 "SELECT local_date, duration_seconds, session_rpe
@@ -482,14 +485,15 @@ impl LibraryStorage {
                     let rpe = row.get::<_, Option<i64>>(2)?;
                     Ok(DailyLoadInput {
                         local_date: row.get(0)?,
-                        load: rpe.map(|value| duration_seconds / 60.0 * value as f64),
+                        load: rpe
+                            .filter(|_| use_rpe)
+                            .map(|value| duration_seconds / 60.0 * value as f64),
                         partial: false,
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
             inputs.extend(manual_inputs);
         }
-        let as_of = self.today_local_date()?;
         let series = rebuild_daily_series(method, &inputs, seed, &as_of);
         self.save_daily_series(method, &series, dataset_revision, &staleness_key)?;
         Ok(series)

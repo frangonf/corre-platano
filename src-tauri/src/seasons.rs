@@ -145,15 +145,12 @@ fn query(
     let end = day.parse().map_err(|_| "Invalid date")?;
     let db = storage.connection().map_err(|e| e.to_string())?;
     let mut stmt = db
-        .prepare(
-            "SELECT s.local_date, a.id, s.distance_m, s.timer_seconds
- FROM activities a JOIN source_sessions s ON a.selected_source_session_id=s.id
- WHERE a.library_status='active' AND a.duplicate_status='clear' AND s.sport=?1 AND s.local_date<=?2
- AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id=a.id)
- UNION ALL SELECT local_date,NULL,distance_m,duration_seconds FROM manual_activities
- WHERE removed=0 AND replaced=0 AND sport=?1 AND local_date<=?2
- ORDER BY 1,2",
-        )
+        .prepare(&format!(
+            "WITH journal AS ({})
+             SELECT local_date, CASE WHEN origin = 'fit' THEN activity_id END, distance_m, duration_seconds
+             FROM journal WHERE sport = ?1 AND local_date <= ?2 ORDER BY 1,2",
+            crate::storage::activities::TRAINING_SESSIONS
+        ))
         .map_err(|e| e.to_string())?;
     let mut iter = stmt
         .query(rusqlite::params![sport, day])
