@@ -1,4 +1,5 @@
-import { SessionEffort, reportedEffort } from "./SessionEffort";
+import { SessionEffort } from "./SessionEffort";
+import { reportedEffort } from "@/features/planner/journal";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";

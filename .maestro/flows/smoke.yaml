@@ -135,7 +135,11 @@ tags:
     timeout: 10000
 - assertVisible: Month
 - tapOn: Month
-- assertVisible: "Recorded running.*6.00 km"
+- assertVisible: ".*Recorded running.*6.00 km.*"
+- tapOn: Next month
+- assertVisible: "Logged · 0"
+- tapOn: Previous month
+- assertVisible: "Logged · 1"
 - tapOn: Week
 - assertVisible: Open day
 - tapOn: Month
