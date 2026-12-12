@@ -167,6 +167,7 @@ pub fn run() {
             commands::planner::link_plan_actual,
             commands::planner::planner_calendar,
             commands::planner::planning_context,
+            commands::planner::reconcile_workout,
             commands::planner::replace_manual_with_fit,
             commands::planner::suggest_plan_actuals,
             commands::planner::undo_planner_mutation,

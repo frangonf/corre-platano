@@ -41,6 +41,7 @@ function plannerApi(): PlannerApi {
     suggestActuals: vi.fn(),
     linkActual: vi.fn(),
     unlinkActual: vi.fn(),
+    reconcileWorkout: vi.fn(),
     replaceManualWithFit: vi.fn(),
     undo: vi.fn(),
   };
@@ -933,4 +934,39 @@ it("allows retry when the schedule cannot load and preserves the previous free-t
     },
     2,
   );
+});
+it("warns before saving a second workout of the same sport and day", async () => {
+  const api = plannerApi();
+  vi.mocked(api.createManualActivity).mockResolvedValue(
+    {} as Awaited<ReturnType<PlannerApi["createManualActivity"]>>,
+  );
+  const day = "2026-03-19";
+  render(
+    <PlannerPage
+      api={api}
+      calendar={{
+        ...calendar,
+        actualActivities: [
+          {
+            activityId: "fit",
+            localDate: day,
+            sport: "running",
+            origin: "fit",
+          },
+        ],
+      }}
+      initialDate={day}
+      activities={[]}
+      onChanged={vi.fn()}
+      onSelectActivity={vi.fn()}
+      progress={null}
+    />,
+  );
+  fireEvent.click(screen.getByText(m.planner_manual_heading()));
+  fireEvent.click(screen.getByText(m.planner_manual_save()));
+  expect(api.createManualActivity).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText(m.journal_separate()));
+  fireEvent.click(screen.getByText(m.planner_manual_save()));
+  await screen.findByText(m.planner_manual_saved_status());
+  expect(api.createManualActivity).toHaveBeenCalledOnce();
 });

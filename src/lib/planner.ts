@@ -274,6 +274,16 @@ export type PlannerApi = {
     expectedCalendarRevision: number,
     idempotencyKey: string,
   ) => Promise<PlanMutationResult>;
+  reconcileWorkout: (
+    input: {
+      manualId: string;
+      recordedId: string;
+      manualRevision: number;
+      recordedRevision: number;
+      calendarRevision: number;
+    },
+    idempotencyKey: string,
+  ) => Promise<number>;
   replaceManualWithFit: (
     manualActivityId: string,
     expectedManualRevision: number,
