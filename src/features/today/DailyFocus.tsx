@@ -11,23 +11,11 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
   const [day, select] = useState(today);
   const days = Array.from({ length: 7 }, (_, i) => localDateOffset(i - 3));
   const { plans, actualActivities } = calendar;
-  const active = plans.filter((p) => p.status === "planned");
+  const active = plans.filter(
+    (p) => p.status === "planned" && !p.actuals.length,
+  );
   const sessions = actualActivities.filter((a) => a.localDate === day);
   const planned = active.filter((p) => p.localDate === day);
-  // This week has its own review below. Retain the previous weekend across Monday.
-  const current = Temporal.PlainDate.from(today);
-  const monday = current.subtract({ days: current.dayOfWeek - 1 }).toString();
-  const recent =
-    day === today
-      ? active
-          .filter(
-            (p) =>
-              p.localDate < monday &&
-              p.localDate >= days[0]! &&
-              !p.actuals.length,
-          )
-          .sort((a, b) => b.localDate.localeCompare(a.localDate))[0]
-      : undefined;
   return (
     <section className="panel mt-4">
       <h2 className="font-bold">{m.v_week()}</h2>
@@ -74,7 +62,9 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
             {sessions.some((a) => a.sport === p.sport && !a.linkedPlanId) &&
             !p.actuals.length
               ? m.v_link()
-              : m.today_upcoming_title()}{" "}
+              : day < today
+                ? m.week_review_plan()
+                : m.today_upcoming_title()}{" "}
             · {p.title || formatSport(p.sport)}
           </Link>
         ))}
@@ -113,16 +103,6 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
           <p className="py-2 text-stone-300">
             {m.v_open({ day: formatLocalDate(day) })}
           </p>
-        )}
-        {recent && (
-          <Link
-            className="action-row"
-            to="/plan"
-            search={{ planId: recent.id, day: recent.localDate }}
-          >
-            {m.v_review({ day: formatLocalDate(recent.localDate) })} ·{" "}
-            {recent.title || formatSport(recent.sport)}
-          </Link>
         )}
       </div>
     </section>
