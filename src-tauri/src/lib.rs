@@ -1,5 +1,6 @@
 #[cfg(target_os = "android")]
 mod android_platform;
+mod atlas;
 pub mod backup;
 pub mod coach;
 pub mod commands;
@@ -87,6 +88,7 @@ pub fn run() {
             get_app_info,
             review::training_review,
             insights::training_insights,
+            atlas::route_atlas,
             inbox::workout_inbox,
             commands::activities::activity_detail,
             commands::activities::list_activities,
