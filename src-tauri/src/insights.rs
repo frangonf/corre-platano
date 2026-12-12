@@ -22,7 +22,79 @@ pub struct Split {
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Week {
+    start: String,
+    sessions: usize,
+    rated: usize,
+    duration: Option<f64>,
+    load: Option<f64>,
+}
+
+fn history(rows: &[&ActivityListItem], end: NaiveDate) -> Result<Vec<Week>, String> {
+    let first = end
+        .checked_sub_days(Days::new(90))
+        .ok_or("Date outside range")?;
+    let mut weeks: Vec<_> = (0..13)
+        .map(|w| Week {
+            start: (first + Days::new(w * 7)).to_string(),
+            sessions: 0,
+            rated: 0,
+            duration: Some(0.),
+            load: Some(0.),
+        })
+        .collect();
+    for a in rows {
+        if a.local_date > end.to_string() {
+            continue;
+        }
+        let index = weeks.partition_point(|w| w.start <= a.local_date);
+        if index == 0 {
+            continue;
+        }
+        let w = &mut weeks[index - 1];
+        w.sessions += 1;
+        let seconds = a.timer_seconds.filter(|v| v.is_finite() && *v > 0.);
+        w.duration = w.duration.zip(seconds).map(|(d, s)| d + s);
+        let scored = seconds.zip(a.session_rpe);
+        w.rated += usize::from(scored.is_some());
+        w.load = w
+            .load
+            .zip(scored)
+            .map(|(load, (s, r))| load + s * r as f64 / 60.);
+    }
+    Ok(weeks)
+}
+
+fn alternations(laps: &[Split]) -> Vec<usize> {
+    let mut hits: Vec<usize> = vec![];
+    for pair in laps.windows(4) {
+        let [a, b, c, d] = pair else { continue };
+        if a.ordinal + 1 == b.ordinal
+            && b.ordinal + 1 == c.ordinal
+            && c.ordinal + 1 == d.ordinal
+            && pair.iter().all(|l| l.metres >= 50.)
+            && a.pace.max(c.pace) * 1.15 <= b.pace.min(d.pace)
+            && a.metres.max(c.metres) <= a.metres.min(c.metres) * 1.25
+        {
+            if hits.last() != Some(&a.ordinal) {
+                hits.push(a.ordinal)
+            }
+            hits.push(c.ordinal)
+        }
+    }
+    hits
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Insights {
+    weeks: Vec<Week>,
+    typical_time: Option<f64>,
+    typical_load: Option<f64>,
+    intervals: Vec<usize>,
+    pace_change: Option<f64>,
+    terrain: Vec<String>,
+    terrain_median: Option<f64>,
     sport: String,
     days: Vec<(String, usize)>,
     active: usize,
@@ -112,7 +184,7 @@ fn analyze(
         vec![]
     };
     let baseline = median(&mut evidence.iter().map(|a| a.pace).collect::<Vec<_>>());
-    let splits = laps
+    let splits: Vec<_> = laps
         .iter()
         .filter_map(|l| {
             Some(Split {
@@ -122,7 +194,41 @@ fn analyze(
             })
         })
         .collect();
+    let weeks = history(&rows, date)?;
+    let prior = &weeks[..12];
+    let typical_time = median(
+        &mut prior
+            .iter()
+            .filter(|w| w.sessions > 0)
+            .filter_map(|w| w.duration)
+            .collect::<Vec<_>>(),
+    );
+    let typical_load = median(
+        &mut prior
+            .iter()
+            .filter(|w| w.sessions > 0)
+            .filter_map(|w| w.load)
+            .collect::<Vec<_>>(),
+    );
+    let intervals = alternations(&splits);
+    let pace_change = if splits.len() >= 2 && splits.len() == laps.len() {
+        let side = |slice: &[Split]| {
+            let metres = slice.iter().map(|l| l.metres).sum::<f64>();
+            slice.iter().map(|l| l.pace * l.metres).sum::<f64>() / metres
+        };
+        let n = splits.len() / 2;
+        Some(side(&splits[splits.len() - n..]) - side(&splits[..n]))
+    } else {
+        None
+    };
     Ok(Insights {
+        weeks,
+        typical_time,
+        typical_load,
+        intervals,
+        pace_change,
+        terrain: vec![],
+        terrain_median: None,
         sport: sport.into(),
         days,
         active,
@@ -134,6 +240,33 @@ fn analyze(
         evidence,
         splits,
     })
+}
+impl Insights {
+    fn terrain_matches(
+        &mut self,
+        mut ascent: impl FnMut(&str) -> Result<Option<f64>, String>,
+    ) -> Result<(), String> {
+        let Some(row) = &self.subject else {
+            return Ok(());
+        };
+        let grade = |a: &Comparison, v: f64| 1000. * v / a.metres;
+        let Some(h) = ascent(&row.id)?.filter(|h| *h >= 0.) else {
+            return Ok(());
+        };
+        let goal = grade(row, h);
+        let mut paces = vec![];
+        for e in &self.evidence {
+            if let Some(value) = ascent(&e.id)?
+                && value >= 0.
+                && (grade(e, value) - goal).abs() <= 5.
+            {
+                self.terrain.push(e.id.clone());
+                paces.push(e.pace);
+            }
+        }
+        self.terrain_median = median(&mut paces);
+        Ok(())
+    }
 }
 #[tauri::command]
 pub async fn training_insights(
@@ -154,13 +287,17 @@ pub async fn training_insights(
         } else {
             vec![]
         };
-        analyze(
+        let mut report=analyze(
             &data,
             &laps,
             &sport,
             day.parse().map_err(|_| "Invalid date")?,
             activity_id.as_deref(),
-        )
+        )?;
+let conn=storage.connection().map_err(|e|e.to_string())?;
+let mut query=conn.prepare("SELECT s.total_ascent_m FROM activities a JOIN source_sessions s ON s.id=a.selected_source_session_id WHERE a.id=?1").map_err(|e|e.to_string())?;
+report.terrain_matches(|id|query.query_row([id],|r|r.get(0)).map_err(|e|e.to_string()))?;
+Ok(report)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -168,6 +305,21 @@ pub async fn training_insights(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn repeated_pace_changes_require_consecutive_valid_laps() {
+        let mut laps = vec![300., 410., 310., 425., 300., 430.]
+            .into_iter()
+            .enumerate()
+            .map(|(ordinal, pace)| Split {
+                ordinal,
+                metres: 400.,
+                pace,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(alternations(&laps), vec![0, 2, 4]);
+        laps[2].ordinal = 9;
+        assert!(alternations(&laps).is_empty());
+    }
     #[test]
     fn no_zero_time_or_small_sample_baselines() {
         assert_eq!(pace(None, Some(12.)), None);
@@ -200,7 +352,7 @@ mod tests {
         rows.push(make(-1, "walking", 1000.));
         rows.push(make(-2, "running", 1500.));
         rows[4].duplicate_status = "needs_review".into();
-        let r = analyze(
+        let mut r = analyze(
             &rows,
             &[],
             "running",
@@ -208,6 +360,24 @@ mod tests {
             Some("5"),
         )
         .unwrap();
+        assert_eq!(r.weeks[12].sessions, 6);
+        assert_eq!(r.weeks[12].load, None);
+        assert_eq!(r.typical_load, None);
+        r.terrain_matches(|id| Ok(Some(if id == "1" { 40. } else { 10. })))
+            .unwrap();
+        assert!(r.terrain_median.is_none());
+        assert_eq!(r.terrain.len(), 2);
+        let mut scored = vec![];
+        for i in 0..4 {
+            let mut a = make(i, "running", 1000.);
+            a.session_rpe = Some(6);
+            a.local_date = (NaiveDate::from_ymd_opt(2026, 3, 1).unwrap() - Days::new(7 * i as u64))
+                .to_string();
+            scored.push(a);
+        }
+        let hist = analyze(&scored, &[], "running", "2026-03-01".parse().unwrap(), None).unwrap();
+        assert_eq!(hist.typical_time, Some(302.));
+        assert_eq!(hist.typical_load, Some(30.2));
         assert_eq!(r.baseline, Some(303.));
         assert_eq!(r.evidence.len(), 3);
         assert_eq!(r.active, 1);
