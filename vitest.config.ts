@@ -9,6 +9,7 @@ export default defineConfig({
     paraglideVitePlugin({
       project: "./project.inlang",
       outdir: "./src/paraglide",
+      strategy: ["localStorage", "baseLocale"],
       emitTsDeclarations: true,
       outputStructure: "locale-modules",
     }),

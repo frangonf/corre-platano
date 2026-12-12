@@ -16,6 +16,7 @@ mod platform_credentials;
 pub mod review;
 pub mod storage;
 pub mod tracking;
+mod year;
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub struct AppInfo {
@@ -86,6 +87,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            year::training_year,
+            year::save_training_card,
             review::training_review,
             insights::training_insights,
             atlas::route_atlas,
