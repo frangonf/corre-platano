@@ -96,6 +96,7 @@ pub fn run() {
             commands::activities::select_activity_source,
             commands::activities::update_activity_annotations,
             commands::backup::create_library_snapshot,
+            commands::backup::export_library,
             commands::backup::restore_library_snapshot,
             commands::coach::accept_coach_proposal,
             commands::coach::cancel_coach_request,
