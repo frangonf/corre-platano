@@ -192,4 +192,6 @@ Detailed ownership and invariants are recorded in the [S1](./decisions/S1-fit-li
 
 The MVP is complete when the owner can import FIT history, inspect meaningful local analysis on a polished Android app, use real offline maps, track progress, plan a week, ask grounded questions through OpenCode Go with the owner's key, accept/undo a coach plan proposal, and export/restore the whole library. Local coach records must remain independent of the inference service. An unavailable metric caused by genuinely missing input is acceptable when explained; an unimplemented core pillar is not.
 
+The owner authorized [S9–S15](./TODO.md#post-mvp-draft-work) as separate post-MVP extensions. The boundaries above continue to define S8 acceptance. New external destinations require explicit selection, separate credentials and the same sharing protections.
+
 After MVP: Android/iOS health ingestion, TCX/GPX and other formats, more exporter coverage, further platform releases, automatic route clustering, advanced dynamics, terrain inference/heatmaps, navigation, autonomous planner operation, additional validated physiology and local inference improvements. None is a prerequisite for the requested FIT-centered intelligence/planning/coach experience.
