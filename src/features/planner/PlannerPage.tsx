@@ -594,6 +594,7 @@ function CalendarSurface({
 }
 
 type PlannerPageProps = {
+  onAskCoach?: (topic: "week" | "progress", day: string) => void;
   initialTab?: "calendar" | "progress" | undefined;
   initialPlanId?: string | undefined;
   api: PlannerApi;
@@ -607,6 +608,7 @@ type PlannerPageProps = {
 
 export function PlannerPage({
   initialTab = "calendar",
+  onAskCoach,
   initialPlanId,
   api,
   calendar,
@@ -790,6 +792,19 @@ export function PlannerPage({
         ))}
       </div>
 
+      {onAskCoach && (
+        <button
+          type="button"
+          className="min-h-11 text-sm font-semibold text-yellow-300"
+          onClick={() =>
+            onAskCoach(tab === "calendar" ? "week" : "progress", selectedDate)
+          }
+        >
+          {tab === "calendar"
+            ? m.ux_ask_week({ date: formatLocalDate(selectedDate) })
+            : m.ux_ask_goals()}
+        </button>
+      )}
       {tab === "progress" ? (
         progress
       ) : (

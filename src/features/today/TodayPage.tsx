@@ -290,6 +290,14 @@ export function TodayPage({
             </span>
             <ChevronRight aria-hidden="true" className="ml-auto shrink-0" />
           </Link>
+          <Link
+            to="/coach"
+            search={{ activity: latest.id }}
+            className="action-row text-sm font-semibold text-yellow-300"
+          >
+            {m.ux_ask_activity()}
+            <ArrowUpRight aria-hidden="true" size={16} />
+          </Link>
         </>
       )}
       {best && (
