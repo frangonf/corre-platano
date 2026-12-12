@@ -469,3 +469,11 @@ run = "mise exec -- dagger call -m ci check --source=."
 [tasks."hooks:install"]
 description = "Install git hooks with mise-managed tools"
 run = "hk install --mise"
+
+[tasks."release:android"]
+description = "Build and sign a local ARM64 release, checking its predecessor when upgrading"
+run = "node scripts/android-release.ts"
+
+[tasks."release:android:rehearse"]
+description = "Verify an ARM64 release with a disposable signing key and discard the signed APK"
+run = "node scripts/android-release.ts --rehearse"
