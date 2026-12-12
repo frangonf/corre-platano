@@ -50,6 +50,18 @@ export function WorkspaceLayout() {
               {m.layout_app_name()}
             </span>
           </div>
+          <details className="hidden text-sm lg:block">
+            <summary>{m.v_shortcuts()}</summary>
+            {NAV_ITEMS.map((item, i) => (
+              <div
+                className="flex items-center justify-between gap-5 py-1"
+                key={item.to}
+              >
+                <kbd>{shortcut(i)}</kbd>
+                {item.label}
+              </div>
+            ))}
+          </details>
           <time
             className="text-sm font-medium text-stone-400"
             dateTime={localDateOffset(0)}
@@ -65,6 +77,9 @@ export function WorkspaceLayout() {
   );
 }
 
+function shortcut(i: number) {
+  return "Alt+Shift+" + (i + 1);
+}
 function BottomNav() {
   const { visible: keyboardVisible } = useSoftwareKeyboard();
   const { coachRuns } = useRouteContext({ from: "__root__" });
@@ -77,6 +92,38 @@ function BottomNav() {
   });
 
   const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.metaKey ||
+        e.ctrlKey ||
+        !e.altKey ||
+        !e.shiftKey ||
+        !/^Digit[1-5]$/.test(e.code)
+      )
+        return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.closest("input,textarea,select,[role=textbox]"))
+      )
+        return;
+      if (document.querySelector('dialog[open],[aria-modal="true"]')) return;
+      const link =
+        nav.current?.querySelectorAll<HTMLAnchorElement>("a")[
+          Number(e.code.slice(-1)) - 1
+        ];
+      if (link) {
+        e.preventDefault();
+        link.click();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     const element = nav.current;
     if (!element || typeof ResizeObserver === "undefined") return;
@@ -101,7 +148,7 @@ function BottomNav() {
       className="@container fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-stone-950/95 backdrop-blur"
     >
       <ul className="mx-auto flex max-w-5xl flex-wrap items-stretch justify-around px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
+        {NAV_ITEMS.map(({ label, to, icon: Icon }, i) => {
           const isActive =
             to === "/"
               ? pathname === "/"
@@ -113,6 +160,7 @@ function BottomNav() {
             >
               <Link
                 to={to}
+                aria-keyshortcuts={shortcut(i)}
                 id={to === "/activities" ? "nav-activities" : undefined}
                 activeOptions={{ exact: to === "/" }}
                 title={m.layout_nav_open_tooltip({ page: label })}

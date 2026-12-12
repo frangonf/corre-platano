@@ -1,5 +1,7 @@
+import { monthLanguage } from "./month-language";
 import { reschedule } from "./reschedule";
 import { GuidedWorkout } from "./GuidedWorkout";
+import type { Scenario } from "./training-block";
 import { TrainingBlock } from "./TrainingBlock";
 import { Button } from "@/components/ui/button";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
@@ -254,7 +256,7 @@ function MonthCalendar({
     {
       views: [createViewMonthGrid()],
       defaultView: "month-grid",
-      locale: formattingLocale(),
+      ...monthLanguage(),
       selectedDate: Temporal.PlainDate.from(selectedDate),
       firstDayOfWeek: 1,
       timezone: "Europe/Madrid",
@@ -603,7 +605,7 @@ type PlannerPageProps = {
   api: PlannerApi;
   calendar: PlannerCalendar;
   activities: ActivityListItem[];
-  progress: ReactNode;
+  progress: ReactNode | ((draft: (s: Scenario) => void) => ReactNode);
   shoes?: { id: string; name: string }[];
   onChanged: () => void | Promise<void>;
   onSelectActivity: (activityId: string) => void;
@@ -621,6 +623,7 @@ export function PlannerPage({
   onChanged,
   onSelectActivity,
 }: PlannerPageProps) {
+  const [scenario, propose] = useState<Scenario>();
   const [tab, setTab] = useState<"calendar" | "progress">(initialTab);
   const initialPlan = calendar.plans.find((plan) => plan.id === initialPlanId);
   const [selectedDate, setSelectedDate] = useState(
@@ -641,6 +644,7 @@ export function PlannerPage({
 
   const selectDate = (date: string) => {
     if (!date) return;
+    propose(undefined);
     setSelectedDate(date);
     localStorage.setItem("planner-selected-date", date);
   };
@@ -810,7 +814,15 @@ export function PlannerPage({
         </button>
       )}
       {tab === "progress" ? (
-        progress
+        typeof progress === "function" ? (
+          progress((s) => {
+            selectDate(localDateOffset(1));
+            propose(s);
+            setTab("calendar");
+          })
+        ) : (
+          progress
+        )
       ) : (
         <div className="space-y-6">
           <CalendarSurface
@@ -875,6 +887,7 @@ export function PlannerPage({
             </details>
           )}
           <TrainingBlock
+            scenario={scenario}
             key={selectedDate}
             start={selectedDate}
             api={api}

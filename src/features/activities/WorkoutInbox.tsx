@@ -33,7 +33,7 @@ export function WorkoutInbox({ onJob }: { onJob: (id: number) => void }) {
     }
   }
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || import.meta.env.TAURI_ENV_PLATFORM === "ios") return;
     const check = () => {
       if (!document.hidden) void scan("scan");
     };
@@ -41,7 +41,7 @@ export function WorkoutInbox({ onJob }: { onJob: (id: number) => void }) {
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
   }, []);
-  if (!isTauri()) return null;
+  if (!isTauri() || import.meta.env.TAURI_ENV_PLATFORM === "ios") return null;
   return (
     <details className="text-sm">
       <summary className="font-semibold text-stone-300">

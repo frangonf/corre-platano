@@ -1,6 +1,12 @@
 import { Temporal } from "temporal-polyfill";
 import type { NewPlan } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
+export type Scenario = {
+  sport: string;
+  weeks: number;
+  minutes: number;
+  sessions: number;
+};
 export function draftBlock(
   start: string,
   label: string,
