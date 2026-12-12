@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   CalendarDays,
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -17,7 +18,12 @@ import {
   fullCalendarDate,
 } from "@/lib/date";
 import { formattingLocale } from "@/lib/locale";
-import type { CalendarActualActivity, Plan } from "@/lib/planner";
+import { reservedDay } from "./reschedule";
+import type {
+  CalendarActualActivity,
+  Plan,
+  PlanningContext,
+} from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
 import {
   actualSummary,
@@ -115,12 +121,14 @@ function groupEntries(
 
 export function MonthCalendar({
   loading = false,
+  context,
   plans,
   actualActivities,
   selectedDate,
   onSelectDate,
 }: {
   loading?: boolean;
+  context?: PlanningContext | undefined;
   plans: Plan[];
   actualActivities: CalendarActualActivity[];
   selectedDate: string;
@@ -139,6 +147,9 @@ export function MonthCalendar({
   const entries = groupEntries(
     plans.filter(inRange),
     actualActivities.filter(inRange),
+  );
+  const reserved = new Set(
+    days.map((d) => d.toString()).filter((day) => reservedDay(day, context)),
   );
   const monthItems = days
     .filter((d) => d.month === anchor.month)
@@ -260,6 +271,7 @@ export function MonthCalendar({
           const items = entries.get(key) ?? [];
           const label = [
             fullCalendarDate(date),
+            ...(reserved.has(key) ? [m.schedule_blocked()] : []),
             ...items.map((item) =>
               [item.title, item.detail].filter(Boolean).join(" · "),
             ),
@@ -280,9 +292,12 @@ export function MonthCalendar({
               className={`flex min-h-12 min-w-0 flex-col items-center justify-start gap-1 rounded-xl py-1 text-sm hover:bg-white/10 focus-visible:z-10 focus-visible:outline-white motion-safe:transition-colors sm:min-h-[4.25rem] sm:px-1 ${isSelected ? "ring-brand bg-yellow-300/10 ring-2 ring-inset" : date.month !== anchor.month ? "text-stone-400" : items.length ? "bg-white/[0.065]" : date.dayOfWeek > 5 ? "bg-white/[0.03] text-stone-300" : "text-stone-200"}`}
             >
               <span
-                className={`grid h-5 min-w-5 place-items-center rounded-full font-semibold ${key === today ? "bg-brand px-1 text-stone-950" : ""}`}
+                className={`flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full font-semibold ${key === today ? "bg-brand px-1 text-stone-950" : ""}`}
               >
                 {date.day}
+                {reserved.has(key) && (
+                  <CalendarOff aria-hidden="true" className="size-3 shrink-0" />
+                )}
               </span>
               <span
                 aria-hidden="true"
@@ -337,6 +352,12 @@ export function MonthCalendar({
             </span>
           );
         })}
+        {reserved.size > 0 && (
+          <span className="flex items-center gap-1">
+            <CalendarOff aria-hidden="true" className="size-3.5" />
+            {m.schedule_blocked()}
+          </span>
+        )}
       </div>
     </section>
   );

@@ -552,7 +552,7 @@ it.each(["move", "skip"] as const)(
         />
       );
       const { rerender } = render(view(plan, 3));
-      const choice = screen.getByRole("button", {
+      const choice = await screen.findByRole("button", {
         name:
           action === "skip"
             ? m.week_skip()
@@ -612,9 +612,18 @@ it.each(["move", "skip"] as const)(
     }
   },
 );
-function openAgenda(status: "planned" | "completed" = "planned") {
+async function openAgenda(
+  status: "planned" | "completed" = "planned",
+  keyDates: string[] = [],
+) {
   localStorage.clear();
   const api = plannerApi();
+  vi.mocked(api.context).mockResolvedValue({
+    rowRevision: 1,
+    keyDates,
+    availability: [],
+    unavailableWeekdays: [3],
+  });
   const onChanged = vi.fn();
   const original = "2026-12-28";
   const plan: PlannerCalendar["plans"][number] = {
@@ -667,13 +676,34 @@ function openAgenda(status: "planned" | "completed" = "planned") {
   );
   const { rerender } = render(view(3));
   const actions = within(
-    screen.getByRole("group", { name: m.agenda_actions({ title: "Hills" }) }),
+    await screen.findByRole("group", {
+      name: m.agenda_actions({ title: "Hills" }),
+    }),
   );
   return { api, onChanged, actions, stale: () => rerender(view(4)) };
 }
 
+it("leaves a key date unchecked and requires a separate override for each reserved copy", async () => {
+  const { actions, api } = await openAgenda("planned", ["2027-01-11 Race"]);
+  fireEvent.click(actions.getByText(m.agenda_repeat()));
+  const dates = actions.getAllByRole("checkbox");
+  expect(dates[1]).not.toBeChecked();
+  expect(dates[2]).toBeChecked();
+  expect(actions.getByText(m.schedule_blocked())).toBeVisible();
+  fireEvent.click(actions.getByText(m.planner_copy_button()));
+  const destination = actions.getByLabelText(m.agenda_destination());
+  for (const date of ["2027-01-11", "2027-01-13"]) {
+    fireEvent.change(destination, { target: { value: date } });
+    const override = actions.getByLabelText(m.schedule_override());
+    expect(override).not.toBeChecked();
+    expect(override).toBeRequired();
+    fireEvent.click(override);
+  }
+  expect(api.copyPlan).not.toHaveBeenCalled();
+});
+
 it("repeats only selected weeks across New Year from the original plan revision", async () => {
-  const { actions, api, onChanged } = openAgenda();
+  const { actions, api, onChanged } = await openAgenda();
   const batch = vi.mocked(api.applyBatch);
   batch
     .mockRejectedValueOnce(new Error("lost"))
@@ -708,8 +738,8 @@ it("repeats only selected weeks across New Year from the original plan revision"
     },
   });
 });
-it("requires confirmation for an occupied move and blocks stale edits", () => {
-  const { actions, api, stale } = openAgenda();
+it("requires confirmation for an occupied move and blocks stale edits", async () => {
+  const { actions, api, stale } = await openAgenda();
   fireEvent.click(actions.getByText(m.planner_move_button()));
   const move = actions.getByText(
     m.planner_move_button() + " · " + formatLocalDateWithYear("2027-01-04"),
@@ -724,7 +754,7 @@ it("requires confirmation for an occupied move and blocks stale edits", () => {
   expect(api.updatePlan).not.toHaveBeenCalled();
 });
 it("edits a title and clears the time without flattening intervals", async () => {
-  const { actions, api, onChanged } = openAgenda();
+  const { actions, api, onChanged } = await openAgenda();
   fireEvent.click(actions.getByText(m.agenda_edit()));
   fireEvent.change(actions.getByLabelText(m.planner_form_plan_title()), {
     target: { value: "Long hills" },
@@ -745,7 +775,7 @@ it("edits a title and clears the time without flattening intervals", async () =>
   expect(input.plan).not.toHaveProperty("localTime");
 });
 it("allows a copy from a completed workout without offering to move it", async () => {
-  const { actions, api, onChanged } = openAgenda("completed");
+  const { actions, api, onChanged } = await openAgenda("completed");
   expect(actions.queryByText(m.planner_move_button())).toBeNull();
   fireEvent.click(actions.getByText(m.planner_copy_button()));
   fireEvent.change(actions.getByLabelText(m.agenda_destination()), {
@@ -763,5 +793,144 @@ it("allows a copy from a completed workout without offering to move it", async (
     "08:00",
     3,
     expect.any(String),
+  );
+});
+it("offers an explicit move for a future day off and preserves the workout with a new date", async () => {
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 2, 18, 12));
+  try {
+    const api = plannerApi();
+    vi.mocked(api.context).mockResolvedValue({
+      rowRevision: 4,
+      availability: [],
+      keyDates: ["2026-03-20 Race"],
+      unavailableWeekdays: [4],
+    });
+    const session: PlannerCalendar["plans"][number] = {
+      id: "future",
+      title: "Sunset",
+      status: "planned",
+      localDate: "2026-03-19",
+      localTime: "20:00",
+      sport: "walking",
+      rowRevision: 7,
+      blocks: [
+        {
+          id: "b",
+          steps: [
+            {
+              id: "s",
+              role: "work",
+              targetKind: "duration",
+              targetValue: 1500,
+            },
+          ],
+        },
+      ],
+      actuals: [],
+      comparisonDefinition: "",
+      comparisonMethodVersion: "1",
+      missingDurationCount: 0,
+      missingDistanceCount: 0,
+    };
+    vi.mocked(api.updatePlan).mockResolvedValue({
+      calendarRevision: 4,
+      plan: { ...session, localDate: "2026-03-22" },
+    });
+    render(
+      <PlannerPage
+        initialPlanId="future"
+        api={api}
+        calendar={{ ...calendar, plans: [session] }}
+        activities={[]}
+        onChanged={vi.fn()}
+        onSelectActivity={vi.fn()}
+        progress={null}
+      />,
+    );
+    const move = await screen.findByRole("button", {
+      name: m.v_move({ date: formatLocalDate("2026-03-22") }),
+    });
+    expect(api.updatePlan).not.toHaveBeenCalled();
+    expect(screen.queryByText(m.week_skip())).toBeNull();
+    fireEvent.click(move);
+    await screen.findByText(m.planner_undo_button());
+    expect(api.updatePlan).toHaveBeenCalledWith(
+      "future",
+      {
+        status: "planned",
+        plan: {
+          title: "Sunset",
+          sport: "walking",
+          localTime: "20:00",
+          localDate: "2026-03-22",
+          blocks: [
+            {
+              steps: [
+                { role: "work", targetKind: "duration", targetValue: 1500 },
+              ],
+            },
+          ],
+        },
+      },
+      7,
+      3,
+      expect.any(String),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("allows retry when the schedule cannot load and preserves the previous free-text fields", async () => {
+  const api = plannerApi();
+  const context = {
+    rowRevision: 2,
+    availability: ["Evenings"],
+    preferences: "Hills",
+    constraints: "No trails",
+    keyDates: ["2026-03-23 Event"],
+  };
+  vi.mocked(api.context)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(context);
+  vi.mocked(api.updateContext).mockImplementation((input) =>
+    Promise.resolve({ ...input, rowRevision: 3 }),
+  );
+  render(
+    <PlannerPage
+      api={api}
+      calendar={calendar}
+      activities={[]}
+      onChanged={vi.fn()}
+      onSelectActivity={vi.fn()}
+      progress={null}
+    />,
+  );
+  expect(await screen.findByText(m.schedule_problem())).toBeVisible();
+  expect(screen.queryByText(m.rd_block())).toBeNull();
+  fireEvent.click(screen.getByText(m.common_retry()));
+  fireEvent.click(await screen.findByText(m.planner_context_heading()));
+  expect(screen.getByText(m.rd_block())).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Monday" }));
+  fireEvent.change(screen.getByLabelText(m.schedule_date()), {
+    target: { value: "2026-03-23" },
+  });
+  fireEvent.click(screen.getByText(m.schedule_add()));
+  fireEvent.change(screen.getByLabelText(m.schedule_date()), {
+    target: { value: "2026-04-04" },
+  });
+  fireEvent.click(screen.getByText(m.planner_context_save()));
+  await screen.findByText(m.planner_context_saved_status());
+  expect(api.updateContext).toHaveBeenCalledWith(
+    {
+      availability: ["Evenings"],
+      preferences: "Hills",
+      constraints: "No trails",
+      unavailableWeekdays: [1],
+      keyDates: ["2026-03-23 Event", "2026-04-04"],
+    },
+    2,
   );
 });

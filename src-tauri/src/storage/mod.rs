@@ -18,7 +18,7 @@ use std::{
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _, params};
 use sha2::{Digest as _, Sha256};
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 11;
+pub const CURRENT_SCHEMA_VERSION: i64 = 12;
 const APPLICATION_ID: i64 = 0x4350_4C54;
 const MIGRATION_1: &str = include_str!("../../migrations/0001_s1_library.sql");
 const MIGRATION_2: &str = include_str!("../../migrations/0002_s2_metrics.sql");
@@ -31,6 +31,7 @@ const MIGRATION_8: &str = include_str!("../../migrations/0008_s7_coach.sql");
 const MIGRATION_9: &str = include_str!("../../migrations/0009_coach_verified_lineage.sql");
 const MIGRATION_10: &str = include_str!("../../migrations/0010_coach_plan_lineage.sql");
 const MIGRATION_11: &str = include_str!("../../migrations/0011_legacy_coach_provenance.sql");
+const MIGRATION_12: &str = include_str!("../../migrations/0012_planning_days_off.sql");
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -306,7 +307,8 @@ impl LibraryStorage {
                 8 => sha256(MIGRATION_8.as_bytes()),
                 9 => sha256(MIGRATION_9.as_bytes()),
                 10 => sha256(MIGRATION_10.as_bytes()),
-                _ => sha256(MIGRATION_11.as_bytes()),
+                11 => sha256(MIGRATION_11.as_bytes()),
+                _ => sha256(MIGRATION_12.as_bytes()),
             };
             if checksum.as_deref() != Some(&expected) {
                 return Err(StorageError::new("database migration checksum mismatch"));
@@ -455,6 +457,17 @@ impl LibraryStorage {
                 params![sha256(MIGRATION_11.as_bytes()), now_utc()],
             )?;
             transaction.pragma_update(None, "user_version", 11)?;
+            transaction.commit()?;
+        }
+
+        if version <= 11 {
+            let transaction = connection.transaction()?;
+            transaction.execute_batch(MIGRATION_12)?;
+            transaction.execute(
+                "INSERT INTO schema_migrations(version, name, checksum, applied_at_utc) VALUES(12, 'planning_days_off', ?1, ?2)",
+                params![sha256(MIGRATION_12.as_bytes()), now_utc()],
+            )?;
+            transaction.pragma_update(None, "user_version", 12)?;
             transaction.commit()?;
         }
 

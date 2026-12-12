@@ -54,6 +54,16 @@ async function open(
           unregisterCallback: () => undefined,
           invoke: (name: string, args: Record<string, unknown>) => {
             const calendar = data.planner_calendar;
+            if (
+              name === "update_planning_context" &&
+              args.expectedRowRevision === 1
+            ) {
+              Object.assign(data.planning_context, args.input, {
+                rowRevision: 2,
+              });
+              calendar.calendarRevision = 2;
+              return Promise.resolve(structuredClone(data.planning_context));
+            }
             const candidate = calendar.plans.find((p) => p.id === "recorded");
             if (
               name === "link_plan_actual" &&
@@ -303,4 +313,45 @@ test("edit a month entry and review repeated dates on a small screen", async ({
   await expect(agenda.getByRole("checkbox", { checked: true })).toHaveCount(3);
   await agenda.getByRole("button", { name: es.agenda_close }).click();
   await expect(agenda.getByRole("checkbox")).toHaveCount(0);
+});
+test("protect a date and review the next run on a recurring day off", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page, "/plan");
+  await page.getByText(en.planner_context_heading, { exact: true }).click();
+  const sunday = page.getByRole("checkbox", { name: "Sunday", exact: true });
+  await sunday.check();
+  await page.getByLabel(en.schedule_date).fill("2026-03-19");
+  await page.getByRole("button", { name: en.schedule_add }).click();
+  await expect(page.getByLabel(en.planner_context_key_dates)).toHaveValue(
+    "2026-03-19",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await page.getByRole("button", { name: en.planner_context_save }).click();
+  for (const date of ["2026-03-19", "2026-03-22"]) {
+    await expect(page.locator(`[data-date="${date}"]`)).toHaveAccessibleName(
+      new RegExp(en.schedule_blocked),
+    );
+  }
+  await expect(
+    page.locator('[data-date="2026-03-20"]'),
+  ).not.toHaveAccessibleName(new RegExp(en.schedule_blocked));
+  await page.getByText(/Long run falls on a day off/).click();
+  const review = page
+    .locator("details")
+    .filter({ hasText: "Long run falls on a day off" });
+  await expect(
+    review.getByRole("button", { name: "Move to 24 Mar" }),
+  ).toBeEnabled();
+  await expect(review.getByRole("button", { name: en.week_skip })).toHaveCount(
+    0,
+  );
+  await page.getByText(en.planner_context_heading, { exact: true }).click();
+  await expect(sunday).toBeChecked();
+  await expect(page.getByLabel(en.planner_context_key_dates)).toHaveValue(
+    "2026-03-19",
+  );
 });
