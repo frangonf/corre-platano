@@ -8,7 +8,7 @@ use tauri_plugin_fs::{FilePath, FsExt as _, OpenOptions};
 
 use crate::{backup, library::LibraryRuntime};
 
-const MAX_PORTABLE_SNAPSHOT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+use crate::backup::MAX_ARCHIVE_BYTES;
 const STAGING_MARKER: &str = ".corre-snapshot-staging";
 const STAGING_MARKER_CONTENTS: &[u8] = b"corre-platano snapshot staging v1\n";
 
@@ -125,11 +125,8 @@ pub(crate) fn cleanup_abandoned_staging(root: &Path) -> io::Result<()> {
 fn stage_snapshot(root: &Path, mut input: impl io::Read) -> io::Result<tempfile::TempDir> {
     let temporary = create_staging(root, "snapshot-restore-")?;
     let mut output = fs::File::create(temporary.path().join("snapshot"))?;
-    let copied = io::copy(
-        &mut (&mut input).take(MAX_PORTABLE_SNAPSHOT_BYTES + 1),
-        &mut output,
-    )?;
-    if copied > MAX_PORTABLE_SNAPSHOT_BYTES {
+    let copied = io::copy(&mut (&mut input).take(MAX_ARCHIVE_BYTES + 1), &mut output)?;
+    if copied > MAX_ARCHIVE_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "snapshot exceeds the configured input limit",

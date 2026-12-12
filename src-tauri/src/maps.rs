@@ -527,6 +527,22 @@ pub struct MapPackService {
 }
 
 impl MapPackService {
+    pub(crate) fn for_workspace(root: &Path) -> Self {
+        let directory = root.join("map-packs");
+        #[cfg(target_os = "android")]
+        {
+            Self::with_bundled_terrain(
+                &directory,
+                directory.join("bundled.pmtiles"),
+                directory.join("bundled-terrain.pmtiles"),
+            )
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            Self::new(directory)
+        }
+    }
+
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self::with_contract(root, MapPackContract::galicia())
     }
