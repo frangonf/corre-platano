@@ -27,6 +27,8 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 
 - S25 adds bilateral opt-in and per-workout conflict review to the encrypted nearby protocol. Version 2 requires both peers to update. Full workspace recovery uses an encrypted backup. General merging of plans, manual entries and deletions is outside this exchange.
 
+- S26 adds foreground step guidance, optional local tones, manual distance laps and [FIT workout](https://developer.garmin.com/fit/file-types/workout) export. Hidden views pause the clock. Leaving the plan ends the rehearsal. Verify device-specific step limits, tones and watch import on the target hardware. GPS capture, background service and watch control remain separate work.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
