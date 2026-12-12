@@ -23,8 +23,10 @@ Record the SHA-256 certificate fingerprint independently. Set `CORRE_PLATANO_REL
 
 ## Verify an upgrade
 
+Keep the [review candidate](../../specs/TODO.md#current-snapshot) pinned. If a signed upgrade needs a version change, record a separate candidate SHA and repeat the checks. The frozen schema is 13. Keep the matching old app and pre-upgrade backup for recovery.
+
 1. [Back up the library](export-and-restore.md) and verify the backup on a clean test installation before changing the device. A debug installation normally has another signer. Do not uninstall a populated app to work around an installation error.
-2. For the first release only, run `CORRE_PLATANO_RELEASE_FIRST=1 mise run release:android`. For updates, bump the Tauri version in `src-tauri/tauri.conf.json` and run `CORRE_PLATANO_RELEASE_PREVIOUS=/absolute/path/to/previous.apk mise run release:android`. Enter passwords at the signing prompt. Keep the verified APK from `.cache/releases/`, the source revision, version code and both printed hashes together outside the checkout.
+2. For the first release only, run `CORRE_PLATANO_RELEASE_FIRST=1 mise run release:android`. For updates, confirm the Tauri version in `src-tauri/tauri.conf.json` produces a higher version code and run `CORRE_PLATANO_RELEASE_PREVIOUS=/absolute/path/to/previous.apk mise run release:android`. Enter passwords at the signing prompt. Keep the verified APK from `.cache/releases/`, the source revision, version code and both printed hashes together outside the checkout.
 3. On a dedicated test device, install the previous owner-signed build, load synthetic training data, then use `mise exec -- adb -s "$ANDROID_SERIAL" install -r "$APK"` with the signed candidate. Restart and check notes, original bytes, goals, plan links, conversations and offline maps. Verify the same journey on the target Moto before accepting the release.
 4. For rollback, prefer a forward fix with the same signer and a higher version code. Keep the pre-upgrade backup and matching old APK for clean recovery on a separate device. An older build can reject newer schemas. Never force a downgrade or clear the only copy of the library.
 

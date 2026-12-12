@@ -37,6 +37,8 @@ mise run android:avd:doctor
 
 ## 3. Run the Pixel Maestro smoke suite
 
+**Use a disposable emulator.** The smoke flow clears app data. Keep any existing library or only copy of a backup off this device. Use the pinned Pixel 9/API 36 image, including when you override the AVD name.
+
 Run headlessly by default:
 
 ```bash
@@ -53,7 +55,9 @@ To inspect the emulator window interactively:
 CORRE_PLATANO_ANDROID_HEADLESS=0 mise run test:android:avd
 ```
 
-After editing only a Maestro flow under `.maestro/flows/`, rerun against the already-installed app without rebuilding:
+If Maestro loses the connection, first check whether the intended emulator is still running and whether the host has available memory. Preserve any error evidence. The [December retry](../../specs/evidence/S8-integrated-personal-release.md#frozen-candidate) used 4 GiB of emulator RAM and a 12 GiB data partition. Those values describe that run. They are not pinned by the setup task.
+
+When only a Maestro flow changed, or after a host timeout, confirm the same APK is still installed on the intended disposable AVD. Rerun the smoke without rebuilding. This also clears test app state and does not run the archive flow.
 
 ```bash
 mise run test:android:avd:rerun

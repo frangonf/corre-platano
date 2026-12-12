@@ -1,14 +1,16 @@
 # CorrePlatano 🍌👟
 
-> Stravan't: local-first running/walking analysis, planning, offline maps and BYOK coaching.
+CorrePlatano is a personal running and walking journal. Import a watch recording, inspect your pace and laps, plan the week and compare what you did with what you planned. Training data lives on your device. The journal, charts, planner and installed Galicia maps work offline. English, Spanish and Galician are available in Settings.
 
-CorrePlatano is a personal, local-first training app for running and walking workouts. The MVP ingests FIT files, computes deterministic sports metrics locally in Rust, renders interactive uPlot charts and offline Galicia PMTiles maps, tracks goals and gear, plans sessions, and connects to an OpenCode Go BYOK coach grounded in your imported history.
+**Feature freeze · 12 December 2026.** [Draft #79](https://github.com/frangonf/corre-platano/pull/79) at [`b0b42f4`](https://github.com/frangonf/corre-platano/commit/b0b42f40a4251987784d153594eaeb7281b57ea7) is the combined app for review. Keep the stack unmerged. [Review week](./specs/evidence/review-week-2026-12-14.md) runs 14–18 December. [S8 release acceptance](./specs/TODO.md#current-snapshot) remains open, including Android performance and signed upgrade testing.
 
-The application runs on **Tauri v2 + Rust, React + TypeScript + Vite, Tailwind CSS + shadcn/ui, SQLite (`rusqlite`), and `rig-core`**. Development is in **S8 (integrated personal release)**: S0–S7 are closed, public tests run against synthetic FIT fixtures in [`src-tauri/tests/fixtures/`](./src-tauri/tests/fixtures/), and real workout history stays outside the public Git snapshot.
+**Before opening an existing library**, [make and check a backup](./docs/how-to/export-and-restore.md). The candidate upgrades SQLite to schema 13. Older builds cannot open that library.
 
-## Roadmap preview through S15
+## Start using the app
 
-The draft stack adds weekly reviews, timed GPX and TCX imports, optional folder discovery, training patterns, a route atlas, training blocks, annual recaps and private workout cards. Choose English, Spanish or Galician in Settings. See [encrypted backup and nearby workout sync](./docs/how-to/export-and-restore.md), [local llama.cpp and optional OpenRouter](./docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) and [remaining acceptance work](./specs/TODO.md).
+- [Import a workout](./docs/tutorials/first-run-and-import.md) or [plan a walk](./docs/tutorials/plan-a-week.md) without a key or heart-rate profile.
+- [Review possible duplicates](./docs/how-to/manage-workouts.md), [adjust the week](./docs/how-to/adjust-training-week.md) or [check how training counts](./docs/reference/training-calendar.md).
+- [Connect Coach](./docs/how-to/configure-opencode-go-coach.md) with your own OpenCode Go key. Optional standalone questions use a separate llama.cpp server or OpenRouter. The app includes no model runtime.
 
 ## Quickstart
 
@@ -37,14 +39,7 @@ mise run ci:dagger  # Containerized CI checks used by the GitHub Actions project
 
 ## Documentation
 
-User and developer documentation lives in [`docs/`](./docs/README.md) and follows [Diátaxis](https://diataxis.fr/):
-
-- **Tutorials:** Guided onboarding in [Developer quickstart](./docs/tutorials/getting-started.md) and [First run and FIT import](./docs/tutorials/first-run-and-import.md).
-- **How-to guides:** Task recipes for [Android setup](./docs/how-to/set-up-android-and-avd.md), [device deployment](./docs/how-to/deploy-and-debug-android.md), [offline maps](./docs/how-to/prepare-and-verify-offline-maps.md), and [OpenCode Go setup](./docs/how-to/configure-opencode-go-coach.md) (see [`docs/`](./docs/README.md) for all guides).
-- **Reference:** Lookup tables for [mise tasks and env vars](./docs/reference/mise-tasks-and-env.md), [map archives and licenses](./docs/reference/map-data.md), and [metric formulas](./docs/reference/metrics-and-zones.md).
-- **Explanation:** Design rationale in [architecture](./docs/explanation/architecture.md), [Android testing and security](./docs/explanation/android-testing-and-security.md), and [local-first AI privacy](./docs/explanation/local-first-and-ai-privacy.md).
-
-Engineering specs, phase contracts, acceptance records, and the active S8 checklist live in [`specs/`](./specs/TODO.md) (see also [`CorrePlatano.md`](./specs/CorrePlatano.md), [`MVP-plan.md`](./specs/MVP-plan.md), and [`MVP-review.md`](./specs/MVP-review.md)). Current brand assets are in [`public/brand/`](./public/brand/) and [`icon-manifest.json`](./icon-manifest.json).
+The [documentation index](./docs/README.md) organizes tutorials, task guides, reference and explanations. For the freeze, use [the review procedure](./docs/how-to/review-frozen-stack.md) and [the verification record](./specs/evidence/S8-integrated-personal-release.md#frozen-candidate).
 
 ## Contributing
 
