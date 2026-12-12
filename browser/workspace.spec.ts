@@ -47,12 +47,15 @@ async function open(
         }),
       );
       let linkedKey: unknown;
+      const fixtureCalls: string[] = [];
       Object.assign(window, {
+        fixtureCalls,
         isTauri: true,
         __TAURI_INTERNALS__: {
           transformCallback: () => 1,
           unregisterCallback: () => undefined,
           invoke: (name: string, args: Record<string, unknown>) => {
+            fixtureCalls.push(name);
             const calendar = data.planner_calendar;
             if (
               name === "update_planning_context" &&
@@ -354,4 +357,31 @@ test("protect a date and review the next run on a recurring day off", async ({
   await expect(page.getByLabel(en.planner_context_key_dates)).toHaveValue(
     "2026-03-19",
   );
+});
+test("a short screen defers the map until requested and skips terrain without a route", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 320 });
+  await open(page, "/activities/run");
+  const calls = (name: string) =>
+    page.evaluate(
+      (name) =>
+        (window as Window & { fixtureCalls?: string[] }).fixtureCalls?.filter(
+          (call) => call === name,
+        ).length,
+      name,
+    );
+  await expect(
+    page.getByRole("button", { name: en.finish_save }),
+  ).toBeAttached();
+  expect((await page.locator("#detail-map").boundingBox())?.y).toBeGreaterThan(
+    480,
+  );
+  expect(await calls("activity_route")).toBe(0);
+  await page
+    .getByRole("button", { name: en.map_control_title, exact: true })
+    .click();
+  await expect(page.getByText(en.activities_route_unavailable)).toBeVisible();
+  expect(await calls("activity_route")).toBe(1);
+  expect(await calls("activity_terrain_profile")).toBe(0);
 });

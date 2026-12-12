@@ -24,13 +24,15 @@ pub fn apply_planner_batch(
 }
 
 #[tauri::command]
-pub fn planning_context(
+pub async fn planning_context(
     library: tauri::State<'_, LibraryRuntime>,
 ) -> Result<PlanningContext, String> {
-    library
-        .storage
-        .planning_context()
-        .map_err(|error| error.to_string())
+    super::read_library(&library, move |storage| {
+        storage
+            .planning_context()
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -46,15 +48,17 @@ pub fn update_planning_context(
 }
 
 #[tauri::command]
-pub fn planner_calendar(
+pub async fn planner_calendar(
     library: tauri::State<'_, LibraryRuntime>,
     range_start: String,
     range_end: String,
 ) -> Result<PlannerCalendar, String> {
-    library
-        .storage
-        .planner_calendar(&range_start, &range_end)
-        .map_err(|error| error.to_string())
+    super::read_library(&library, move |storage| {
+        storage
+            .planner_calendar(&range_start, &range_end)
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]

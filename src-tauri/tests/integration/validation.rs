@@ -192,6 +192,29 @@ fn synthetic_library_benchmark() {
     importer.import_bytes("history.fit", &history()).unwrap();
     assert_eq!(storage.list_activities().unwrap().len(), 1000);
     println!("database with 1,000 sessions={} bytes", db_bytes());
+    let runtime = corre_platano_lib::library::LibraryRuntime::open(storage.clone()).unwrap();
+    // Reproduce the former per-file lookup cost on exactly the same synthetic library.
+    let hashes: Vec<_> = std::fs::read_dir(storage.originals_path())
+        .unwrap()
+        .map(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_str()
+                .unwrap()
+                .trim_end_matches(".fit")
+                .to_owned()
+        })
+        .collect();
+    println!("original files={}", hashes.len());
+    measure("startup per-file lookups", || {
+        for hash in &hashes {
+            assert!(storage.has_original(hash).unwrap());
+        }
+    });
+    measure("startup indexed scan", || {
+        assert!(runtime.enqueue_unindexed_originals().unwrap().is_none());
+    });
     measure("list", || storage.list_activities().unwrap());
     measure("one-hour summary + metrics", || {
         let detail = storage.activity_detail(&ids[39]).unwrap().unwrap();
