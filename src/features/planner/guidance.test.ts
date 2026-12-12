@@ -31,3 +31,10 @@ it("handles delayed timer ticks and ignores stale clicks after completion", () =
   expect(done).toEqual({ elapsed: 0, last: null, laps: [10, 10] });
   expect(advance(sequence, done, 22200, "lap")).toBe(done);
 });
+
+it("finishes exactly on target and ignores a late tick while paused", () => {
+  const started = advance([work], initial, 0, "start");
+  const paused = advance([work], started, 5000, "pause");
+  expect(advance([work], paused, 6000, "tick")).toEqual(paused);
+  expect(advance([work], started, 10000, "tick").laps).toEqual([10]);
+});

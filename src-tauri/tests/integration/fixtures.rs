@@ -52,3 +52,46 @@ pub fn fit_crc(bytes: &[u8]) -> u16 {
         next ^ TABLE[(low & 0xF) as usize] ^ TABLE[((byte >> 4) & 0xF) as usize]
     })
 }
+
+/// 40 minutes running, a pending second recording, and a 30-minute walk.
+/// The walk has an explicit zero effort and no distance. The run is unrated.
+pub fn mixed_journal(storage: &corre_platano_lib::storage::LibraryStorage) -> String {
+    use corre_platano_lib::{import::service::FitImportService, planner::NewManualActivity};
+
+    let importer = FitImportService::new(storage.clone());
+    let run = importer
+        .import_bytes(
+            "run.fit",
+            include_bytes!("../fixtures/synthetic-activity.fit"),
+        )
+        .unwrap();
+    importer
+        .import_bytes(
+            "second.fit",
+            include_bytes!("../fixtures/synthetic-alternative.fit"),
+        )
+        .unwrap();
+    assert_eq!(
+        storage.list_semantic_duplicate_candidates().unwrap().len(),
+        1
+    );
+    storage
+        .create_manual_activity(
+            &NewManualActivity {
+                local_date: "2026-09-17".into(),
+                local_time: Some("12:00".into()),
+                sport: "walking".into(),
+                duration_seconds: 1800.,
+                distance_m: None,
+                session_rpe: Some(0),
+                note: Some("private walk note".into()),
+                shoe_id: None,
+                plan_id: None,
+                expected_plan_revision: None,
+            },
+            storage.calendar_revision().unwrap(),
+            "walk",
+        )
+        .unwrap();
+    run.activity_ids[0].clone()
+}
