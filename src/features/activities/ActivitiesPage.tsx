@@ -6,6 +6,7 @@ import { m } from "@/paraglide/messages.js";
 import { formatLocalDateWithYear } from "@/lib/date";
 import type {
   ActivityLibraryApi,
+  ActivityListItem,
   DuplicateCandidate,
   DuplicateResolution,
   ImportJob,
@@ -99,6 +100,7 @@ export function ActivitiesPage({
       status === "cancelled"
     ) {
       void queryClient.invalidateQueries({ queryKey: activityKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["semantic-duplicates"] });
     }
   }, [importJob.data?.status, queryClient]);
 
@@ -159,7 +161,12 @@ export function ActivitiesPage({
           ))}
         </div>
       ) : null}
+      {duplicates.isError || resolveDuplicateMutation.isError ? (
+        <p role="alert">{m.ux_review_error()}</p>
+      ) : null}
       <DuplicateReview
+        activities={activities.data}
+        onView={onSelectActivity}
         candidates={duplicates.data ?? []}
         resolving={resolveDuplicateMutation.isPending}
         onResolve={(candidateId, resolution) =>
@@ -225,10 +232,14 @@ export function ActivitiesPage({
 }
 
 function DuplicateReview({
+  activities,
+  onView,
   candidates,
   resolving,
   onResolve,
 }: {
+  activities: ActivityListItem[];
+  onView: (id: string) => void;
   candidates: DuplicateCandidate[];
   resolving: boolean;
   onResolve: (candidateId: number, resolution: DuplicateResolution) => void;
@@ -239,28 +250,70 @@ function DuplicateReview({
   if (pending.length === 0) {
     return null;
   }
+  const byId = new Map(activities.map((a) => [a.id, a]));
   return (
-    <section className="rounded-2xl border border-amber-300/30 bg-amber-300/5 p-4">
-      <h3 className="font-bold text-amber-200">
-        {m.activities_duplicate_title()}
-      </h3>
-      {pending.map((candidate) => (
-        <div key={candidate.id} className="mt-3 flex flex-wrap gap-2">
-          <Button
-            disabled={resolving}
-            onClick={() => onResolve(candidate.id, "sameWorkout")}
+    <section className="space-y-4">
+      {pending.map((candidate) => {
+        const existing = byId.get(candidate.existingActivityId);
+        const incoming = byId.get(candidate.candidateActivityId);
+        if (!existing || !incoming) return null;
+        return (
+          <article
+            key={candidate.id}
+            className="rounded-3xl border border-amber-300/30 bg-amber-300/5 p-4"
           >
-            {m.activities_duplicate_same_workout()}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={resolving}
-            onClick={() => onResolve(candidate.id, "keepSeparate")}
-          >
-            {m.activities_duplicate_keep_separate()}
-          </Button>
-        </div>
-      ))}
+            <h3 className="font-bold text-amber-200">
+              {m.activities_duplicate_title()}
+            </h3>
+            {[existing, incoming].map((activity) => (
+              <button
+                key={activity.id}
+                type="button"
+                className="mt-3 block w-full rounded-xl border border-white/15 p-3 text-left"
+                onClick={() => onView(activity.id)}
+              >
+                <span className="block text-xs text-stone-300">
+                  {activity === existing ? m.ux_existing() : m.ux_incoming()}
+                </span>
+                <strong>
+                  {formatSport(activity.sport)} ·{" "}
+                  {formatDistance(activity.distanceM)} ·{" "}
+                  {formatDuration(activity.timerSeconds)}
+                </strong>
+                <span className="block text-sm text-stone-300">
+                  {m.activities_start_time_utc({
+                    value: new Date(activity.startTimeUtc * 1000)
+                      .toISOString()
+                      .slice(0, 19)
+                      .replace("T", " "),
+                  })}
+                </span>
+                <span className="text-sm text-yellow-200">
+                  {m.ux_inspect()}
+                </span>
+              </button>
+            ))}
+            <p className="my-3 text-sm text-stone-300">
+              {m.ux_duplicate_hint()}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={resolving}
+                onClick={() => onResolve(candidate.id, "sameWorkout")}
+              >
+                {m.activities_duplicate_same_workout()}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={resolving}
+                onClick={() => onResolve(candidate.id, "keepSeparate")}
+              >
+                {m.activities_duplicate_keep_separate()}
+              </Button>
+            </div>
+          </article>
+        );
+      })}
     </section>
   );
 }
