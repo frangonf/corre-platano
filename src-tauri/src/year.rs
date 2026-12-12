@@ -68,32 +68,37 @@ pub async fn training_year(
 }
 #[tauri::command]
 pub async fn save_training_card(app: tauri::AppHandle, png: Vec<u8>) -> Result<bool, String> {
-    use std::io::Write as _;
-    use tauri_plugin_dialog::DialogExt as _;
-    use tauri_plugin_fs::{FsExt as _, OpenOptions};
     if png.len() > 2 * 1024 * 1024 || !png.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err("Invalid image".into());
     }
-    tauri::async_runtime::spawn_blocking(move || {
-        let Some(path) = app
-            .dialog()
-            .file()
-            .set_file_name("CorrePlatano.png")
-            .add_filter("PNG", &["png"])
-            .blocking_save_file()
-        else {
-            return Ok(false);
-        };
-        let mut opts = OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
-        let mut file = app.fs().open(path, opts).map_err(|e| e.to_string())?;
-        file.write_all(&png)
-            .and_then(|_| file.flush())
-            .map_err(|e| e.to_string())?;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || save_artifact(&app, "png", &png))
+        .await
+        .map_err(|e| e.to_string())?
+}
+pub(crate) fn save_artifact(
+    app: &tauri::AppHandle,
+    extension: &str,
+    bytes: &[u8],
+) -> Result<bool, String> {
+    use std::io::Write as _;
+    use tauri_plugin_dialog::DialogExt as _;
+    use tauri_plugin_fs::{FsExt as _, OpenOptions};
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_file_name(format!("CorrePlatano.{extension}"))
+        .add_filter(extension.to_ascii_uppercase(), &[extension])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    let mut file = app.fs().open(path, opts).map_err(|e| e.to_string())?;
+    file.write_all(bytes)
+        .and_then(|_| file.flush())
+        .map_err(|e| e.to_string())?;
+    Ok(true)
 }
 #[cfg(test)]
 mod tests {

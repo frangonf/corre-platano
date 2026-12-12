@@ -3,7 +3,7 @@ use serde::Serialize;
 
 // Geographic distances are used only for discovery and a visual comparison,
 // never for training load, measured distance or records.
-type Point = (f64, f64, f64);
+type Point = (f64, f64, f64, Option<f64>);
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
@@ -27,7 +27,14 @@ fn distance(a: Point, b: Point) -> f64 {
 fn resample(points: &[RoutePoint]) -> Option<(Vec<Point>, f64)> {
     let points: Vec<_> = points
         .iter()
-        .map(|p| (p.longitude, p.latitude, p.elapsed_seconds))
+        .map(|p| {
+            (
+                p.longitude,
+                p.latitude,
+                p.elapsed_seconds,
+                p.recorded_altitude_m,
+            )
+        })
         .collect();
     if points.len() < 10
         || points
@@ -60,6 +67,7 @@ fn resample(points: &[RoutePoint]) -> Option<(Vec<Point>, f64)> {
             a.0 + (b.0 - a.0) * step,
             a.1 + (b.1 - a.1) * step,
             a.2 + (b.2 - a.2) * step,
+            a.3.zip(b.3).map(|(low, high)| low + (high - low) * step),
         ));
     }
     result.push(*points.last()?);
@@ -134,21 +142,115 @@ pub async fn route_atlas(
     .await
     .map_err(|e| e.to_string())?
 }
+#[derive(serde::Deserialize, Debug, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum Direction {
+    Forward,
+    Reverse,
+    Return,
+}
+fn course(
+    points: &[RoutePoint],
+    start: usize,
+    end: usize,
+    direction: Direction,
+) -> Result<String, String> {
+    use std::fmt::Write as _;
+    if end > 100 || start >= end {
+        return Err("Invalid section".into());
+    }
+    let (samples, _) = resample(points).ok_or("Unsupported track")?;
+    let a = samples[start];
+    let b = samples[end];
+    let mut path = vec![(a.0, a.1)];
+    // Preserve every recorded bend inside the selected distance boundaries.
+    path.extend(
+        points
+            .iter()
+            .filter(|p| p.elapsed_seconds > a.2 && p.elapsed_seconds < b.2)
+            .map(|p| (p.longitude, p.latitude)),
+    );
+    path.push((b.0, b.1));
+    match direction {
+        Direction::Forward => (),
+        Direction::Reverse => path.reverse(),
+        Direction::Return => {
+            for i in (0..path.len() - 1).rev() {
+                path.push(path[i]);
+            }
+        }
+    }
+    let mut xml = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8"?><gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="CorrePlatano"><trk><trkseg>"#,
+    );
+    for (lon, lat) in path {
+        if !(-180.0..180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat) {
+            return Err("Invalid coordinate".into());
+        }
+        write!(xml, r#"<trkpt lat="{lat:.7}" lon="{lon:.7}"/>"#).map_err(|e| e.to_string())?;
+    }
+    xml.push_str("</trkseg></trk></gpx>");
+    Ok(xml)
+}
+
+#[tauri::command]
+pub async fn save_course(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    activity_id: String,
+    start: usize,
+    end: usize,
+    direction: Direction,
+) -> Result<bool, String> {
+    let storage = library.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let route = storage
+            .activity_route(&activity_id, None)
+            .map_err(|e| e.to_string())?
+            .ok_or("Missing activity")?;
+        if route.segments.len() != 1 || !route.gaps.is_empty() {
+            return Err("Interrupted route".into());
+        }
+        let xml = course(&route.segments[0].points, start, end, direction)?;
+        crate::year::save_artifact(&app, "gpx", xml.as_bytes())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn line(offset: f64, n: i32) -> Track {
-        let points = (0..=n)
+    fn raw(offset: f64, n: i32) -> Vec<RoutePoint> {
+        (0..=n)
             .map(|i| RoutePoint {
                 elapsed_seconds: 600. * f64::from(i) / f64::from(n),
                 latitude: 43. + offset,
                 longitude: -8. + 0.02 * f64::from(i) / f64::from(n),
                 recorded_speed_mps: None,
-                recorded_altitude_m: None,
+                recorded_altitude_m: Some(f64::from(i)),
                 lap_ordinal: None,
             })
-            .collect::<Vec<_>>();
-        let (points, length) = resample(&points).unwrap();
+            .collect::<Vec<_>>()
+    }
+    #[test]
+    fn course_trims_turns_and_excludes_metadata() {
+        let path = raw(0., 100);
+        let xml = course(&path, 10, 75, Direction::Return).unwrap();
+        let coords: Vec<_> = xml
+            .split("<trkpt ")
+            .skip(1)
+            .map(|x| x.split("/>").next().unwrap())
+            .collect();
+        assert_eq!(coords.first(), coords.last());
+        assert!(!xml.contains("time") && !xml.contains("ele>"));
+        assert!(coords.len() >= 129);
+        assert!(course(&path, 80, 40, Direction::Forward).is_err());
+        let reverse = course(&path, 10, 75, Direction::Reverse).unwrap();
+        assert!(reverse.contains(&format!("<trkseg><trkpt {}", coords[coords.len() / 2])));
+        assert!((resample(&path).unwrap().0[50].3.unwrap() - 50.).abs() < 0.01);
+    }
+    fn line(offset: f64, n: i32) -> Track {
+        let (points, length) = resample(&raw(offset, n)).unwrap();
         Track {
             id: String::new(),
             date: String::new(),
