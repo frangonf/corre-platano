@@ -19,14 +19,16 @@ vi.mock("@tanstack/react-router", async () => {
     ...actual,
     Link: ({
       to,
+      search,
       activeOptions: _activeOptions,
       children,
       ...props
     }: {
       to: string;
+      search?: { planId?: string };
       activeOptions?: unknown;
     } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
-      <a href={to} {...props}>
+      <a href={to} data-plan={search?.planId} {...props}>
         {children}
       </a>
     ),
@@ -165,6 +167,10 @@ describe("today page", () => {
     expect(await screen.findByText(m.today_upcoming_title())).toBeVisible();
     expect(screen.queryByText("Cancelled run")).toBeNull();
     expect(screen.queryByText("Finished run")).toBeNull();
+    expect(screen.getByRole("link", { name: /Easy run/ })).toHaveAttribute(
+      "data-plan",
+      "plan-1",
+    );
     expect(screen.getByRole("link", { name: /Easy run/ })).toHaveAttribute(
       "href",
       "/plan",

@@ -573,6 +573,7 @@ function CalendarSurface({
 }
 
 type PlannerPageProps = {
+  initialTab?: "calendar" | "progress" | undefined;
   initialPlanId?: string | undefined;
   api: PlannerApi;
   calendar: PlannerCalendar;
@@ -584,6 +585,7 @@ type PlannerPageProps = {
 };
 
 export function PlannerPage({
+  initialTab = "calendar",
   initialPlanId,
   api,
   calendar,
@@ -593,7 +595,7 @@ export function PlannerPage({
   onChanged,
   onSelectActivity,
 }: PlannerPageProps) {
-  const [tab, setTab] = useState<"calendar" | "progress">("calendar");
+  const [tab, setTab] = useState<"calendar" | "progress">(initialTab);
   const initialPlan = calendar.plans.find((plan) => plan.id === initialPlanId);
   const [selectedDate, setSelectedDate] = useState(
     () => initialPlan?.localDate ?? rememberedCalendarDate().toString(),
