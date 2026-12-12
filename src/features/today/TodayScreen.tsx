@@ -33,8 +33,8 @@ export function TodayScreen() {
   });
   const libraryList = useQuery(activitiesListOptions(library));
   const upcoming = useQuery({
-    queryKey: ["planner-calendar", localDateOffset(0), localDateOffset(7)],
-    queryFn: () => planner.calendar(localDateOffset(0), localDateOffset(7)),
+    queryKey: ["planner-calendar", localDateOffset(-3), localDateOffset(7)],
+    queryFn: () => planner.calendar(localDateOffset(-3), localDateOffset(7)),
     networkMode: "always",
   });
 
@@ -53,7 +53,10 @@ export function TodayScreen() {
         upcoming.isError || dashboard.isError || libraryList.isError
       }
       method={method}
-      upcomingPlans={upcoming.data?.plans ?? []}
+      calendar={upcoming.data}
+      upcomingPlans={
+        upcoming.data?.plans.filter((p) => p.localDate >= date) ?? []
+      }
       onMethodChange={(next: LoadMethod) => {
         void navigate({ to: "/", search: { method: next } });
       }}

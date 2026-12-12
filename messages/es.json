@@ -1207,5 +1207,14 @@
   "rd_clear_answer": "Borrar respuesta",
   "rd_key_error": "No se puede acceder al almacén seguro de claves.",
   "rd_remote_error": "Sin respuesta. Comprueba la clave de OpenRouter, el modelo y la conexión.",
-  "rd_local_error": "Sin respuesta local. Comprueba el servidor y el modelo instalado. No se ha usado ningún servicio en línea."
+  "rd_local_error": "Sin respuesta local. Comprueba el servidor y el modelo instalado. No se ha usado ningún servicio en línea.",
+  "v_check_plain": "Comprobar copia sin cifrar",
+  "v_check_private": "Comprobar copia cifrada",
+  "v_check_ok": "Copia comprobada · {count} originales. Tu biblioteca sigue intacta.",
+  "v_week": "Tu semana",
+  "v_day": "{day} · {done} registradas · {due} previstas",
+  "v_link": "Revisar posible coincidencia",
+  "v_effort": "Añadir esfuerzo percibido",
+  "v_open": "{day} · Sin sesiones en el calendario",
+  "v_review": "Revisar sesión sin vincular del {day}"
 }

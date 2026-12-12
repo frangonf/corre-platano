@@ -109,8 +109,21 @@ fn known_database_entry(child: &fs::DirEntry) -> io::Result<bool> {
     let kind = child.file_type()?;
     let name = child.file_name();
     if kind.is_dir() {
-        return Ok((name == "originals" || name == "import-staging")
-            && fs::read_dir(child.path())?.next().is_none());
+        if name == "originals" {
+            for file in fs::read_dir(child.path())? {
+                let file = file?;
+                if !file.file_type()?.is_file()
+                    || !file
+                        .file_name()
+                        .to_str()
+                        .is_some_and(backup::is_original_name)
+                {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
+        return Ok(name == "import-staging" && fs::read_dir(child.path())?.next().is_none());
     }
     Ok(kind.is_file()
         && [
@@ -290,6 +303,33 @@ pub async fn restore_encrypted_snapshot(
     passphrase: String,
 ) -> Result<(), String> {
     restore(app, library, source, Some(encrypted::secret(passphrase)?)).await
+}
+
+#[tauri::command]
+pub async fn check_library_snapshot(
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryRuntime>,
+    source: FilePath,
+    passphrase: Option<String>,
+) -> Result<i64, String> {
+    let pass = passphrase.map(encrypted::secret).transpose()?;
+    let storage = library.storage.clone();
+    let mut options = OpenOptions::new();
+    options.read(true);
+    let file = app
+        .fs()
+        .open(source, options)
+        .map_err(|_| "Cannot read backup")?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<i64, backup::BackupError> {
+        let tmp = match pass {
+            Some(secret) => stage_snapshot(storage.root(), encrypted::open(file, secret)?)?,
+            None => stage_snapshot(storage.root(), file)?,
+        };
+        backup::check_snapshot(storage.root(), &tmp.path().join("snapshot"))
+    })
+    .await
+    .map_err(|_| "Backup check interrupted")?
+    .map_err(|_| "Backup check failed".to_owned())
 }
 
 async fn restore(

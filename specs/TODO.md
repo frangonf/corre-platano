@@ -12,6 +12,13 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
 - The owner authorized S9–S15 as a parallel draft stack. Keep S8 acceptance separate and verify each later slice independently.
 
+## S16–S28 draft stack
+
+The owner authorized independent work through S28. S19 on-device inference is explicitly deferred. Preserve the existing OpenCode Go coach and leave embedded models and Android inference design for a separate decision. Keep this stack unmerged pending review.
+
+- S16 adds a rehearsal of backup validation in an isolated workspace. Signed upgrades, physical performance, TalkBack and real training-cycle acceptance still require the owner and device.
+- S17 adds seven days of context to Today with session links, effort prompts and unlinked plan review. No automatic plan mutations.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
