@@ -14,7 +14,7 @@ Standalone Android builds default to `aarch64` (ARM64) so day-to-day physical-ph
 
 The pinned `CorrePlatano_Maestro_Pixel_9_API_36` emulator is a **virtual layout, WebView, picker, and Maestro proxy** — never acceptance evidence for the physical target device (the owner's Motorola Moto G85 5G on Android 15):
 
-- **Different architecture & resources:** The AVD runs `x86_64` with 2 GB RAM and CPU-side rendering, not ARM64 phone hardware, OEM firmware, or hardware-backed Keystore.
+- **Different architecture & resources:** The AVD runs `x86_64`. Guest memory, host contention and emulated graphics can dominate frame timing. The [freeze measurements](../../specs/evidence/S8-integrated-personal-release.md#android-responsiveness-remains-open) demonstrate why a successful journey still needs physical performance checks. The Moto uses ARM64 hardware and different firmware.
 - **Different system UI:** Maestro stories target Google's exact Pixel system UI (such as DocumentsUI "Show roots" navigation). Motorola ships a different document picker where those Pixel flows fail, so Maestro stories are strictly AVD-scoped.
 - **Process isolation:** Pixel tasks resolve the dedicated AVD by name and ignore an inherited `ANDROID_SERIAL` so another project's emulator cannot silently hijack CorrePlatano's tests.
 
