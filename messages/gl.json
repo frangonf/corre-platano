@@ -1227,5 +1227,19 @@
   "v_hc_saved": "Gardada no calendario",
   "v_hc_add": "Gardar tempo transcorrido",
   "v_hc_conflict": "Mesmo deporte nesta data · {times}",
-  "v_hc_other": "Gardar como sesión distinta"
+  "v_hc_other": "Gardar como sesión distinta",
+  "v_replan": "Revisar {title} do {date}",
+  "v_buffer": "Sen sesión equivalente ese día. O {date} e os dous días contiguos están libres. Revisa os teus compromisos antes de mover o adestramento.",
+  "v_full": "Non hai oco cos dous días contiguos libres nos próximos sete días. Revisa o plan orixinal.",
+  "v_original": "Ver día orixinal",
+  "v_move": "Mover ao {date}",
+  "v_model": "As túas últimas 13 semanas",
+  "v_typical": "Últimos 7 días · {time} · semana habitual {median}",
+  "v_load": "Carga percibida · {now} · habitual {median}",
+  "v_confidence": "{rated} de {total} sesións valoradas con tempo · {complete} de 12 semanas previas con esforzo completo",
+  "v_method": "Tempo semanal e minutos × esforzo percibido de sesións importadas. Cada mediana require polo menos tres semanas activas con datos completos desa medida. As valoracións ausentes deixan ocos. A carga por si soa non predí a fatiga.",
+  "v_terrain": "Mediana {pace} / km · {n} coincidencias cunha diferenza de ata 5 m de ascenso por km",
+  "v_climb": "Ascenso similar",
+  "v_change": "Última metade menos primeira por voltas · {seconds} s/km. Ponderado por distancia, sen a volta central se son impares. Negativo indica máis rapidez.",
+  "v_intervals": "Posibles intervalos nas voltas {numbers}. Distancias similares alternan con voltas de polo menos un 15 % máis de tempo por km."
 }

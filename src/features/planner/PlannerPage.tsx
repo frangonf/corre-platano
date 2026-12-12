@@ -1,3 +1,4 @@
+import { reschedule } from "./reschedule";
 import { TrainingBlock } from "./TrainingBlock";
 import { Button } from "@/components/ui/button";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
@@ -624,6 +625,7 @@ export function PlannerPage({
   const [selectedDate, setSelectedDate] = useState(
     () => initialPlan?.localDate ?? rememberedCalendarDate().toString(),
   );
+  const proposal = reschedule(calendar, localDateOffset(0));
   const editor = useRef<HTMLDetailsElement>(null);
   const [structured, setStructured] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -818,6 +820,59 @@ export function PlannerPage({
             onSelectActivity={onSelectActivity}
           />
 
+          {proposal && (
+            <details className="panel" key={proposal.plan.id}>
+              <summary className="font-bold text-yellow-200">
+                {m.v_replan({
+                  title: planTitle(proposal.plan),
+                  date: formatLocalDate(proposal.plan.localDate),
+                })}
+              </summary>
+              <p className="my-3 text-sm">
+                {proposal.day
+                  ? m.v_buffer({ date: formatLocalDate(proposal.day) })
+                  : m.v_full()}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => selectDate(proposal.plan.localDate)}
+                >
+                  {m.v_original()}
+                </Button>
+                {proposal.day && (
+                  <Button
+                    disabled={saving}
+                    onClick={() => {
+                      const { plan, day } = proposal;
+                      if (!day || saving) return;
+                      const key = mutationKey("recover");
+                      setSaving(true);
+                      setError(undefined);
+                      void api
+                        .updatePlan(
+                          plan.id,
+                          { plan: planToInput(plan, day), status: plan.status },
+                          plan.rowRevision,
+                          calendar.calendarRevision,
+                          key,
+                        )
+                        .then(async () => {
+                          setStatus(m.planner_moved_status());
+                          setUndoKey(key);
+                          selectDate(day);
+                          await onChanged();
+                        })
+                        .catch(() => setError(m.common_error_generic()))
+                        .finally(() => setSaving(false));
+                    }}
+                  >
+                    {m.v_move({ date: formatLocalDate(proposal.day) })}
+                  </Button>
+                )}
+              </div>
+            </details>
+          )}
           <TrainingBlock
             key={selectedDate}
             start={selectedDate}
