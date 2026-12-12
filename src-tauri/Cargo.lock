@@ -743,6 +743,7 @@ dependencies = [
  "jni 0.22.4",
  "keyring-core",
  "png",
+ "quick-xml",
  "reqwest",
  "rig-agent",
  "rig-core",

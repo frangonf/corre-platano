@@ -9,6 +9,12 @@ This walkthrough shows how to go from a fresh CorrePlatano install to an analyze
    - _On Android, you can also share a `.fit` file directly to CorrePlatano from another app (such as Zepp) via the system share sheet._
 3. Wait for the import progress panel to finish. Each file is committed individually; exact duplicate files are skipped cleanly without duplicating workouts.
 
+### Optional import folder and XML tracks
+
+Open **Activities → Import folder → Choose folder**. Use a dedicated folder of completed workouts. Activities checks the top level each time you open it or return from another app. **Check now** rescans. **Disconnect** stops discovery without deleting workouts. On Android the system picker grants read access to that folder. After a permission change, select it again. Keep the originals and avoid copying unfinished files directly under their final names.
+
+The file picker also accepts a single timed GPX track with one segment and TCX files with one activity and timed track points. GPX does not supply timer time or a measured session distance here. TCX uses complete lap totals when present. Input timestamps must increase at whole-second resolution. File discovery skips invalid inputs, repeats and subfolders. It accepts up to 512 candidate filenames and queues up to 64 new files or 64 MiB per pass. Use the picker to see detailed errors for a skipped file.
+
 ## 2. Inspect the workout
 
 Select **View activity** on the imported entry. On the detail screen you can:

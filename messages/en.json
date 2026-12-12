@@ -13,7 +13,7 @@
   "common_pace_compact": "{value}/km",
   "common_picker_backup": "CorrePlatano backup",
   "common_picker_export": "Readable data archive",
-  "common_picker_fit_activities": "FIT activities",
+  "common_picker_fit_activities": "FIT, GPX or TCX workouts",
   "common_picker_map_pack": "PMTiles map pack",
   "common_retry": "Try again",
   "common_root_missing": "Missing application root",
@@ -1057,7 +1057,7 @@
   "ux_week_progress": "Weekly goal progress",
   "ux_plan_next": "Plan your next session",
   "ux_welcome": "Bring your first run or walk.",
-  "ux_first_description": "Choose one or more FIT files from your watch or training app. See your route, splits and recorded metrics.",
+  "ux_first_description": "Choose FIT, timed GPX or TCX files. See your route, splits and recorded metrics.",
   "ux_first_import": "Import FIT files",
   "ux_first_privacy": "Your library stays on this device. You can start without an account, a coach key or a heart-rate profile.",
   "ux_optional_profile": "Set up heart rate later",
@@ -1113,5 +1113,13 @@
   "rd_link_plan": "Review this session and link a workout",
   "rd_actual_target": "{actual} recorded · {target} planned",
   "rd_unlinked": "Review unlinked workouts · {count}",
-  "rd_workout_week": "How this workout fits into your week"
+  "rd_workout_week": "How this workout fits into your week",
+  "rd_inbox": "Import folder · FIT, GPX, TCX",
+  "rd_watching": "Workout folder connected",
+  "rd_inbox_help": "Choose a folder for completed workouts. Activities checks it when you open this screen or return to it. Files stay in place. Use a single timed GPX track or one TCX activity.",
+  "rd_choose": "Choose folder",
+  "rd_scan": "Check now",
+  "rd_disconnect": "Disconnect",
+  "rd_skipped": "Unreadable or deferred until another check · {count}",
+  "rd_scan_error": "Couldn’t read this folder. Choose it again or disconnect."
 }

@@ -110,12 +110,20 @@ pub fn create_readable_export(
             {
                 return Err(BackupError::new("original file integrity check failed"));
             }
-            export.file(&format!("originals/{name}"), &bytes)?;
+            // The archive keeps the original extension, even though the private
+            // object store uses its legacy content-addressed .fit key.
+            let parser:String=db.query_row("SELECT COALESCE((SELECT parser_version FROM source_sessions WHERE original_sha256=?1 LIMIT 1),'')",[&hash],|r|r.get(0))?;
+            let ext = match parser.as_str() {
+                "gpx-1" => "gpx",
+                "tcx-1" => "tcx",
+                _ => "fit",
+            };
+            export.file(&format!("originals/{hash}.{ext}"), &bytes)?;
         }
     }
     // Remaining queries and calculations run against the same detached database.
     drop(guard);
-    export.file("README.md", b"# CorrePlatano data export\n\nPrivate, unencrypted data. Use a library backup for restore.\n\nThe CSV files summarize active FIT sessions and metrics. Empty values mean unavailable. JSON preserves notes, units, quality, provenance and identifiers. See manual_activities.json for manual entries, removed.json for removed activities, plans.json and workout_items.json for workouts. Original FIT filenames are SHA-256 digests. Conversation numbers follow conversations.json in order. Map files are separate.\n")?;
+    export.file("README.md", b"# CorrePlatano data export\n\nPrivate, unencrypted data. Use a library backup for restore.\n\nThe CSV files summarize active imported sessions and metrics. Empty values mean unavailable. JSON preserves notes, units, quality, provenance and identifiers. See manual_activities.json for manual entries, removed.json for removed activities, plans.json and workout_items.json for workouts. Original workout filenames are SHA-256 digests. Conversation numbers follow conversations.json in order. Map files are separate.\n")?;
     export.json("maps/manifest.json", &super::map_inventory(storage))?;
     let activities = frozen.list_activities()?;
     export.json("activities.json", &activities)?;

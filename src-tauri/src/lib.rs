@@ -5,6 +5,7 @@ pub mod coach;
 pub mod commands;
 pub mod credentials;
 pub mod import;
+mod inbox;
 pub mod library;
 pub mod maps;
 pub mod metrics;
@@ -40,7 +41,10 @@ fn get_app_info() -> AppInfo {
 pub fn run() {
     use tauri::{Emitter as _, Manager as _};
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(inbox::android());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(coach::CoachProbeRuns::default())
@@ -81,6 +85,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             review::training_review,
+            inbox::workout_inbox,
             commands::activities::activity_detail,
             commands::activities::list_activities,
             commands::activities::list_duplicate_candidates,

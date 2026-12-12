@@ -62,8 +62,15 @@ export async function selectAndStartFitImport(): Promise<ImportJob | null> {
         name: m.common_picker_fit_activities(),
         extensions:
           import.meta.env.TAURI_ENV_PLATFORM === "android"
-            ? ["image/fits", "application/octet-stream"]
-            : ["fit"],
+            ? [
+                "image/fits",
+                "application/octet-stream",
+                "application/gpx+xml",
+                "application/vnd.garmin.tcx+xml",
+                "application/xml",
+                "text/xml",
+              ]
+            : ["fit", "gpx", "tcx"],
       },
     ],
   });
