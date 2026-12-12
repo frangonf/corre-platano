@@ -12,6 +12,10 @@ This file owns current delivery status and open work. The [PRD](./CorrePlatano.m
 - Follow [AGENTS.md](../AGENTS.md) for architecture and verification commands. Run `mise run verify` for product PRs and the Pixel-scoped Android journey for relevant native/WebView changes; physical-phone checks use their separate deployment process.
 - The owner authorized S9–S15 as a parallel draft stack. Keep S8 acceptance separate and verify each later slice independently.
 
+## Month calendar
+
+Plan opens in Month view unless a week preference was saved. Choose a day to see its agenda and start a workout plan. The month heading opens a date field. The selected year loads with surrounding months so older history and upcoming training blocks do not appear empty outside a fixed window. Today and review links include the session date. The [planner contract](./decisions/S5-planner-journal.md) covers keyboard navigation, counts and links.
+
 ## Training data review
 
 The [training baseline review](./decisions/training-baseline.md) documents journal eligibility, missing data and the bounded Coach summary. Keep exercise read permission limited to sessions.

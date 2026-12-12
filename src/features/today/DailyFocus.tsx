@@ -69,7 +69,7 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
             className="action-row"
             key={p.id}
             to="/plan"
-            search={{ planId: p.id }}
+            search={{ planId: p.id, day: p.localDate }}
           >
             {sessions.some((a) => a.sport === p.sport && !a.linkedPlanId) &&
             !p.actuals.length
@@ -99,7 +99,12 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
               {label}
             </Link>
           ) : (
-            <Link className="action-row" key={a.activityId} to="/plan">
+            <Link
+              className="action-row"
+              key={a.activityId}
+              to="/plan"
+              search={{ day: a.localDate }}
+            >
               {label}
             </Link>
           );
@@ -113,7 +118,7 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
           <Link
             className="action-row"
             to="/plan"
-            search={{ planId: recent.id }}
+            search={{ planId: recent.id, day: recent.localDate }}
           >
             {m.v_review({ day: formatLocalDate(recent.localDate) })} ·{" "}
             {recent.title || formatSport(recent.sport)}

@@ -7,45 +7,6 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@schedule-x/react", () => ({
-  ScheduleXCalendar: ({
-    calendarApp,
-  }: {
-    calendarApp: {
-      callbacks: { onClickDate: (date: { toString: () => string }) => void };
-      events: { id: string; title?: string }[];
-    };
-  }) => (
-    <div>
-      <button
-        aria-label="Training calendar"
-        onClick={() =>
-          calendarApp.callbacks.onClickDate({
-            toString: () => "2026-09-22",
-          })
-        }
-      />
-      <div aria-label="Calendar events">
-        {calendarApp.events.map((event) => (
-          <span key={event.id} data-event-id={event.id}>
-            {event.title}
-          </span>
-        ))}
-      </div>
-    </div>
-  ),
-  useCalendarApp: (config: unknown) => config,
-}));
-vi.mock("@schedule-x/calendar", () => ({
-  createViewMonthGrid: () => ({ name: "month-grid" }),
-}));
-vi.mock("@schedule-x/calendar-controls", () => ({
-  createCalendarControlsPlugin: () => ({ setDate: vi.fn() }),
-}));
-vi.mock("@schedule-x/events-service", () => ({
-  createEventsServicePlugin: () => ({ set: vi.fn() }),
-}));
-
 import type { PlannerApi, PlannerCalendar } from "@/lib/planner";
 import { formatLocalDate, formatLocalDateWithYear } from "@/lib/date";
 import { m } from "@/paraglide/messages.js";
@@ -114,6 +75,13 @@ describe("PlannerPage", () => {
     expect(
       vi.mocked(api.createManualActivity).mock.calls[0]?.[0],
     ).not.toHaveProperty("sessionRpe");
+    const effort = screen.getByLabelText(m.planner_manual_rpe_label());
+    fireEvent.change(effort, { target: { value: "7" } });
+    fireEvent.click(screen.getByText(m.planner_manual_save()));
+    await waitFor(() => expect(effort).toHaveValue(""));
+    expect(
+      vi.mocked(api.createManualActivity).mock.calls[1]?.[0],
+    ).toHaveProperty("sessionRpe", 7);
   });
 
   it("opens the selected day editor and previews intervals as they change", () => {
@@ -162,8 +130,12 @@ describe("PlannerPage", () => {
       />,
     );
 
-    const renderedCalendar = screen.getByLabelText("Training calendar");
-    fireEvent.click(renderedCalendar);
+    const renderedCalendar = screen.getByLabelText(m.month_calendar());
+    fireEvent.click(
+      within(renderedCalendar).getByRole("button", {
+        name: /22 September 2026/,
+      }),
+    );
 
     expect(
       screen.getByRole("heading", {
@@ -176,7 +148,10 @@ describe("PlannerPage", () => {
     expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
       "2026-09-22",
     );
-    expect(screen.getByLabelText("Training calendar")).toBe(renderedCalendar);
+    expect(screen.getByLabelText(m.month_calendar())).toBe(renderedCalendar);
+    expect(screen.getByLabelText(m.planner_manual_date_label())).toHaveValue(
+      "2026-09-22",
+    );
 
     fireEvent.click(
       screen.getByRole("button", { name: m.planner_view_week() }),
@@ -221,18 +196,11 @@ describe("PlannerPage", () => {
       />,
     );
 
-    const trainingCalendar = screen.getByLabelText("Training calendar");
-    expect(trainingCalendar.parentElement?.parentElement).toHaveClass("h-fit");
-    const recordedEvent = within(
-      screen.getByLabelText("Calendar events"),
-    ).getByText(
-      `${m.planner_actual_title_recorded({ sport: "running" })} · 7.50 km`,
-    );
-    expect(recordedEvent).toBeInTheDocument();
-    expect(recordedEvent).toHaveAttribute(
-      "data-event-id",
-      "actual-fit-fictional-0",
-    );
+    const trainingCalendar = screen.getByLabelText(m.month_calendar());
+    const recordedEvent = within(trainingCalendar).getByRole("button", {
+      name: /Recorded running.*7.50 km/,
+    });
+    expect(recordedEvent).toHaveAttribute("aria-pressed", "true");
     const dayAgenda = screen
       .getByRole("heading", {
         name: m.planner_agenda_heading({
@@ -288,7 +256,7 @@ describe("PlannerPage", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Training calendar")).toBeInTheDocument();
+    expect(screen.getByLabelText(m.month_calendar())).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: m.planner_view_month() }),
     ).toHaveAttribute("aria-pressed", "true");
