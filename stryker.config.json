@@ -15,15 +15,14 @@
     "!/vitest.config.ts",
     "!/package.json",
     "/src/paraglide",
+    "/src/**/*.{test,spec}.{ts,tsx}",
+    "!/src/features/planner/{guidance,reschedule,planner-properties}.test.ts",
+    "!/src/features/planner/TrainingBlock.test.tsx",
     ".env*"
   ],
   "concurrency": 2,
   "reporters": ["progress", "clear-text", "json"],
   "coverageAnalysis": "perTest",
-  "testFiles": [
-    "src/features/planner/{guidance,reschedule,planner-properties}.test.ts",
-    "src/features/planner/TrainingBlock.test.tsx"
-  ],
   "jsonReporter": {
     "fileName": "reports/mutation/planner.json"
   }
