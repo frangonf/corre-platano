@@ -17,6 +17,12 @@ tags:
 - tapOn: Settings
 - tapOn:
     id: settings-data
+- scroll
+- scrollUntilVisible:
+    element: Export my data
+    direction: UP
+    centerElement: true
+    timeout: 60000
 - tapOn: Export my data
 - extendedWaitUntil:
     visible: "(?i)save"
@@ -24,6 +30,11 @@ tags:
 - tapOn: "(?i)save"
 - extendedWaitUntil:
     visible: Data exported.
+    timeout: 60000
+- scrollUntilVisible:
+    element: Back up library
+    direction: UP
+    centerElement: true
     timeout: 60000
 - tapOn: Back up library
 - extendedWaitUntil:
@@ -35,6 +46,19 @@ tags:
 - tapOn: "(?i)save"
 - extendedWaitUntil:
     visible: Portable snapshot created.
+    timeout: 60000
+- scrollUntilVisible:
+    element: Check plain backup
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: Check plain backup
+- extendedWaitUntil:
+    visible: "${ARCHIVE_ID}.*"
+    timeout: 30000
+- tapOn: "${ARCHIVE_ID}.*"
+- extendedWaitUntil:
+    visible: "Backup checked.*1.*unchanged.*"
     timeout: 60000
 - launchApp:
     clearState: true
@@ -54,8 +78,8 @@ tags:
 - scrollUntilVisible:
     element: Restore library
     direction: DOWN
+    centerElement: true
     timeout: 60000
-- scroll
 - tapOn: Restore library
 - extendedWaitUntil:
     visible: "${ARCHIVE_ID}.*"
