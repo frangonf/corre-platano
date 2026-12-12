@@ -19,6 +19,7 @@ mod question;
 pub mod review;
 pub mod storage;
 pub mod tracking;
+mod workout;
 mod year;
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -94,6 +95,7 @@ pub fn run() {
             question::stop_question,
             nearby::stop_nearby,
             nearby::sync_nearby,
+            workout::save_workout,
             year::training_year,
             year::save_training_card,
             review::training_review,
