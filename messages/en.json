@@ -1133,5 +1133,13 @@
   "rd_limits": "Imported workouts only. Pending duplicates are excluded. Compare up to 10 earlier sessions of the same sport within 10% of the distance. Terrain, weather and effort can differ.",
   "rd_evidence": "See comparison workouts",
   "rd_lap_pace": "Pace by recorded lap · longer bars mean more time per km",
-  "rd_split": "Lap {n}"
+  "rd_split": "Lap {n}",
+  "rd_atlas": "Personal route atlas",
+  "rd_atlas_empty": "No continuous GPS routes in {n} workouts. Check the other sport or open a workout to see its recorded segments.",
+  "rd_atlas_note": "{count} of {total} recent workouts · Brighter paths mark repeat visits. Showing up to 40 workouts, with continuous tracks of at least 200 m.",
+  "rd_pick_route": "Explore a route",
+  "rd_all_routes": "All eligible paths",
+  "rd_pass": "{n}. {date} · similar paths {count}",
+  "rd_slice": "Section · {start}% to {end}%",
+  "rd_atlas_limits": "Estimated elapsed times along the highlighted share of each GPS path. Matches use direction, length and shape. Open a workout to verify the route."
 }
