@@ -217,3 +217,41 @@ describe("activity library list", () => {
     });
   });
 });
+it("opens only newly imported clear workouts, even when a newer run is listed first", async () => {
+  const onSelectActivity = vi.fn();
+  renderPage(
+    {
+      ...emptyApi(),
+      listActivities: vi
+        .fn()
+        .mockResolvedValue([
+          fictionalActivity,
+          { ...fictionalActivity, id: "older" },
+          { ...fictionalActivity, id: "hold", duplicateStatus: "needs_review" },
+        ]),
+      getImportJob: vi.fn().mockResolvedValue({
+        id: 9,
+        status: "completed",
+        totalFiles: 2,
+        completedFiles: 2,
+        items: [
+          {
+            ordinal: 0,
+            sourceName: "again.fit",
+            status: "exactDuplicate",
+            activityIds: [fictionalActivity.id],
+          },
+          {
+            ordinal: 1,
+            sourceName: "older.fit",
+            status: "imported",
+            activityIds: ["older", "hold"],
+          },
+        ],
+      }),
+    },
+    { importJobId: 9, onSelectActivity },
+  );
+  fireEvent.click(await screen.findByText(m.focus_review()));
+  expect(onSelectActivity).toHaveBeenCalledWith("older");
+});
