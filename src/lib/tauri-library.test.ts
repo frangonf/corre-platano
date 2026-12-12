@@ -121,6 +121,21 @@ describe("typed Tauri library boundary", () => {
     );
   });
 
+  it("never falls back to plaintext and requires restore confirmation for encrypted archives", async () => {
+    tauri.saveDialog.mockResolvedValueOnce("private");
+    tauri.openDialog.mockResolvedValue("private");
+    tauri.confirmDialog
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const passphrase = "for testing only";
+    await createPortableSnapshot(passphrase);
+    expect(await restorePortableSnapshot(passphrase)).toBe(false);
+    expect(await restorePortableSnapshot(passphrase)).toBe(true);
+    expect(tauri.invoke.mock.calls).toEqual([
+      ["create_encrypted_snapshot", { destination: "private", passphrase }],
+      ["restore_encrypted_snapshot", { source: "private", passphrase }],
+    ]);
+  });
   it("only exports after a destination is chosen", async () => {
     tauri.saveDialog
       .mockResolvedValueOnce(null)

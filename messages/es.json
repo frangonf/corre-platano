@@ -1169,5 +1169,14 @@
   "rd_language": "Idioma",
   "rd_english": "English",
   "rd_spanish": "Español",
-  "rd_galician": "Galego"
+  "rd_galician": "Galego",
+  "rd_encrypt": "Copia cifrada",
+  "rd_secret": "Contraseña",
+  "rd_repeat": "Repite la contraseña",
+  "rd_encrypted_help": "Usa al menos 12 caracteres. Guarda la contraseña por separado. Sin ella no podrás recuperar la copia.",
+  "rd_invalid_secret": "Introduce al menos 12 caracteres y comprueba que las contraseñas coincidan al crear la copia.",
+  "rd_encrypt_now": "Guardar copia cifrada",
+  "rd_decrypt": "Restaurar copia cifrada",
+  "rd_restore_help": "Para restaurar, introduce la contraseña una vez. La restauración sustituirá esta biblioteca.",
+  "rd_secret_failure": "No se pudo completar. Comprueba la contraseña, el archivo, el espacio disponible y las importaciones activas."
 }
