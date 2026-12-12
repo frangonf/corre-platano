@@ -280,7 +280,7 @@ function PackFact({
 }) {
   return (
     <div>
-      <dt className="text-stone-500">{label}</dt>
+      <dt className="text-stone-400">{label}</dt>
       <dd className="break-words text-stone-200">{children}</dd>
     </div>
   );

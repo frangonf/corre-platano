@@ -317,7 +317,7 @@ function SourceProperty({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-stone-500">{label}</dt>
+      <dt className="text-stone-400">{label}</dt>
       <dd className="break-all">{children}</dd>
     </div>
   );
@@ -741,10 +741,10 @@ function SegmentMetric({ result }: { result: MetricResult }) {
         </p>
       </div>
       <details className="mt-2">
-        <summary className="cursor-pointer text-xs font-semibold text-stone-500">
+        <summary className="cursor-pointer text-xs font-semibold text-stone-400">
           {m.common_technical_details()}
         </summary>
-        <p className="mt-1 text-xs text-stone-500">
+        <p className="mt-1 text-xs text-stone-400">
           {m.activities_method_version({
             method: result.provenance.method,
             version: result.provenance.methodVersion,
@@ -764,7 +764,7 @@ function SegmentMetric({ result }: { result: MetricResult }) {
         ) : null}
       </details>
       {result.unavailableReason ? (
-        <p className="mt-2 text-xs leading-5 text-stone-500">
+        <p className="mt-2 text-xs leading-5 text-stone-400">
           {metricReason(result)}
         </p>
       ) : null}

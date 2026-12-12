@@ -120,7 +120,7 @@ export function ProposalCard({
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-stone-500">
+      <p className="mt-3 text-xs text-stone-400">
         {m.coach_proposal_preview_note()}
       </p>
       {error ? <div className="mt-2">{error}</div> : null}

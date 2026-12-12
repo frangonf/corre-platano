@@ -15,7 +15,6 @@ import { m } from "@/paraglide/messages.js";
 
 import { routeReplayFrame, terrainSampleAtElapsed } from "./activity-route-map";
 import { formatDuration } from "./format";
-import { mountActivityRouteMap } from "./maplibre-activity-map";
 
 export type RouteColorMode = "solid" | "pace";
 export type RouteReplayCameraMode = "overview" | "follow";
@@ -71,7 +70,48 @@ type ActivityRouteMapProps = {
   onFlyoverOpenChange?: ((open: boolean) => void) | undefined;
 };
 
-export function ActivityRouteMap({
+export function ActivityRouteMap(props: ActivityRouteMapProps) {
+  const hasRoute = props.route.displayPositionCount > 0;
+  const [renderer, setRenderer] = useState<ActivityRouteMapFactory | null>();
+  const factory = props.mapFactory ?? renderer;
+  useEffect(() => {
+    if (!hasRoute || factory !== undefined) return;
+    let active = true;
+    void import("./maplibre-activity-map").then(
+      ({ mountActivityRouteMap }) => {
+        if (active) setRenderer(() => mountActivityRouteMap);
+      },
+      () => {
+        if (active) setRenderer(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [hasRoute, factory]);
+
+  if (!hasRoute) {
+    return (
+      <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
+        <h2 className="text-xl font-bold">{m.map_activity_title()}</h2>
+        <p className="mt-2 text-sm leading-6 text-stone-400">
+          {m.map_empty_message()}
+        </p>
+      </section>
+    );
+  }
+
+  if (!factory) {
+    return (
+      <p role="status">
+        {factory === null ? m.map_status_unavailable() : m.map_status_opening()}
+      </p>
+    );
+  }
+  return <RouteWithMap {...props} mapFactory={factory} />;
+}
+
+function RouteWithMap({
   route,
   laps,
   pack,
@@ -80,11 +120,11 @@ export function ActivityRouteMap({
   selectedLapOrdinal,
   selectedRange,
   scrubElapsedSeconds,
-  mapFactory = mountActivityRouteMap,
+  mapFactory,
   onReplayElapsedChange,
   flyoverOpen,
   onFlyoverOpenChange,
-}: ActivityRouteMapProps) {
+}: ActivityRouteMapProps & { mapFactory: ActivityRouteMapFactory }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<ActivityRouteMapHandle | undefined>(undefined);
   const routeRef = useRef(route);
@@ -113,7 +153,6 @@ export function ActivityRouteMap({
     [onFlyoverOpenChange],
   );
   const replayCameraModeRef = useRef(replayCameraMode);
-  const hasRoute = route.displayPositionCount > 0;
   const hasRecordedPace = route.segments.some((segment) =>
     segment.points.some((point) => point.recordedSpeedMps !== null),
   );
@@ -131,7 +170,7 @@ export function ActivityRouteMap({
 
   useEffect(() => {
     const element = containerRef.current;
-    if (!element || !hasRoute) return;
+    if (!element) return;
     setStatus(m.map_status_opening());
     const mountedRoute = routeRef.current;
     const mountedLaps = lapsRef.current;
@@ -164,7 +203,6 @@ export function ActivityRouteMap({
       mapRef.current = undefined;
     };
   }, [
-    hasRoute,
     mapFactory,
     onReplayElapsedChange,
     pack?.sha256,
@@ -233,21 +271,10 @@ export function ActivityRouteMap({
       ? terrainSampleAtElapsed(route, terrainProfile, comparisonElapsedSeconds)
       : undefined;
 
-  if (!hasRoute) {
-    return (
-      <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-        <h2 className="text-xl font-bold">{m.map_activity_title()}</h2>
-        <p className="mt-2 text-sm leading-6 text-stone-400">
-          {m.map_empty_message()}
-        </p>
-      </section>
-    );
-  }
-
   return (
     <section
       aria-label={m.map_activity_title()}
-      className="-mx-6 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:-mx-10 sm:rounded-3xl sm:p-4"
+      className="-mx-4 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:-mx-10 sm:rounded-3xl sm:p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -537,8 +564,8 @@ export function ActivityRouteMap({
           </span>
         ) : null}
       </div>
-      <p className="mt-2 text-xs text-stone-500">{m.map_markers_note()}</p>
-      <details className="mt-2 text-xs text-stone-500">
+      <p className="mt-2 text-xs text-stone-400">{m.map_markers_note()}</p>
+      <details className="mt-2 text-xs text-stone-400">
         <summary className="cursor-pointer">
           {m.common_technical_details()}
         </summary>
@@ -637,14 +664,14 @@ function ElevationValue({
 }) {
   return (
     <div className="rounded-xl border border-white/10 bg-stone-950/40 p-2">
-      <p className="text-[0.65rem] tracking-wide text-stone-500">{label}</p>
+      <p className="text-[0.65rem] tracking-wide text-stone-400">{label}</p>
       <p className="mt-1 text-sm font-bold">
         {value === null
           ? m.map_value_unavailable()
           : m.common_metres({ value: formatDecimal(value, 1) })}
       </p>
       {diagnostic ? (
-        <p className="text-[0.65rem] text-stone-500">
+        <p className="text-[0.65rem] text-stone-400">
           {m.map_diagnostic_note()}
         </p>
       ) : null}

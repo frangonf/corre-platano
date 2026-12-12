@@ -45,7 +45,7 @@ export function TrackingPage({ api, activities, onDate }: TrackingPageProps) {
           {m.tracking_dashboard_load_error()}
         </h2>
         <p className="mt-2 text-stone-400">{m.common_error_generic()}</p>
-        <details className="mt-2 text-sm text-stone-500">
+        <details className="mt-2 text-sm text-stone-400">
           <summary>{m.common_technical_details()}</summary>
           <pre>{String(dashboard.error)}</pre>
         </details>
@@ -200,7 +200,7 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
               target: unitValue(progress.target),
             })}
           </h3>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-stone-400">
             {m.tracking_goal_period_range({
               start: formatLocalDateWithYear(progress.periodStart),
               end: formatLocalDateWithYear(progress.periodEnd),
@@ -327,7 +327,7 @@ function ComparisonGrid({ comparisons }: { comparisons: SavedComparison[] }) {
                     ].join(" · ")}
                   </p>
                   {index > 0 && metrics ? (
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p className="mt-1 text-xs text-stone-400">
                       {m.tracking_comparison_delta_row({
                         distance: formatSignedDistance(metrics.distanceDeltaM),
                         time: formatSignedDuration(metrics.timerDeltaSeconds),
@@ -667,7 +667,7 @@ function TrackingManager({
           <h2 className="text-lg font-bold">
             {m.tracking_goal_lifecycle_title()}
           </h2>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-stone-400">
             {m.tracking_goal_lifecycle_hint()}
           </p>
           <div className="mt-3 space-y-3">
@@ -705,7 +705,7 @@ function TrackingManager({
         <h2 className="text-lg font-bold">
           {m.tracking_comparison_form_title()}
         </h2>
-        <p className="mt-1 text-xs text-stone-500">
+        <p className="mt-1 text-xs text-stone-400">
           {m.tracking_comparison_form_hint()}
         </p>
         <Field label={m.tracking_comparison_name_label()}>
@@ -740,7 +740,7 @@ function TrackingManager({
         <h2 className="text-lg font-bold">
           {m.tracking_route_group_form_title()}
         </h2>
-        <p className="mt-1 text-xs text-stone-500">
+        <p className="mt-1 text-xs text-stone-400">
           {m.tracking_route_group_form_hint()}
         </p>
         <Field label={m.tracking_route_group_name_label()}>
@@ -772,7 +772,7 @@ function TrackingManager({
       >
         <div className="sm:col-span-2">
           <h2 className="text-lg font-bold">{m.tracking_shoe_form_title()}</h2>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-stone-400">
             {m.tracking_shoe_form_hint()}
           </p>
         </div>
@@ -833,7 +833,7 @@ function TrackingManager({
               >
                 <div>
                   <strong>{usage.shoe.name}</strong>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-stone-400">
                     {usage.isDefault
                       ? m.tracking_shoe_default_current()
                       : m.tracking_shoe_not_default()}
@@ -884,7 +884,7 @@ function TrackingManager({
           <h2 className="text-lg font-bold">
             {m.tracking_activity_shoes_title()}
           </h2>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-stone-400">
             {m.tracking_activity_shoes_hint()}
           </p>
           <ul className="mt-3 space-y-3">
@@ -957,7 +957,7 @@ function TrackingManager({
           <h2 className="text-lg font-bold">
             {m.tracking_removed_activities_title()}
           </h2>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-stone-400">
             {m.tracking_removed_activities_note()}
           </p>
           <ul className="mt-3 space-y-2">
@@ -1028,7 +1028,7 @@ function GoalManagementRow({
     >
       <div className="self-center">
         <p className="text-sm font-semibold capitalize">{description}</p>
-        <label className="mt-1 block text-xs text-stone-500">
+        <label className="mt-1 block text-xs text-stone-400">
           {m.tracking_goal_revision_date_label()}
           <input
             type="date"
@@ -1149,7 +1149,7 @@ function TrackingSection({
         <div>
           <h2 className="text-2xl font-black">{title}</h2>
           {subtitle ? (
-            <p className="text-sm text-stone-500">{subtitle}</p>
+            <p className="text-sm text-stone-400">{subtitle}</p>
           ) : null}
         </div>
       </div>
@@ -1182,7 +1182,7 @@ function TechnicalDetails({
   version: string;
 }) {
   return (
-    <details className="mt-3 text-xs text-stone-500">
+    <details className="mt-3 text-xs text-stone-400">
       <summary className="cursor-pointer">
         {m.common_technical_details()}
       </summary>

@@ -319,6 +319,18 @@ mise run android:avd:doctor
 mise run test:android
 """
 
+[tasks."test:android:avd:archives"]
+description = "Check document export and clean restore after the synthetic Pixel smoke"
+run = """
+set -eu
+unset ANDROID_SERIAL
+export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
+export CORRE_PLATANO_ANDROID_HEADLESS="${CORRE_PLATANO_ANDROID_HEADLESS:-1}"
+mise run test:android:avd
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+ANDROID_SERIAL="$serial" node scripts/run-android.ts maestro test --config .maestro/config.yaml --device "$serial" -e ARCHIVE_ID="S8$(date +%s)" .maestro/flows/archives.yaml
+"""
+
 [tasks."test:android:avd:probe"]
 description = "Run the Pixel smoke and live OpenCode Go probe with the local key"
 run = """
@@ -477,3 +489,19 @@ run = "node scripts/android-release.ts"
 [tasks."release:android:rehearse"]
 description = "Verify an ARM64 release with a disposable signing key and discard the signed APK"
 run = "node scripts/android-release.ts --rehearse"
+
+[tasks."bench:library"]
+description = "Measure local Rust import and query timings with an isolated synthetic library"
+run = "cargo test --manifest-path src-tauri/Cargo.toml --locked --test integration validation::synthetic_library_benchmark -- --ignored --nocapture"
+
+[tasks."bench:fixtures"]
+description = "Write the same synthetic FIT workload to a new directory under .cache for device checks"
+run = "cargo test --manifest-path src-tauri/Cargo.toml --locked --test integration validation::device_benchmark_files -- --ignored --nocapture"
+
+[tasks."bench:android:memory"]
+description = "Read the running app's memory summary on an explicitly selected device"
+run = """
+set -eu
+: "${ANDROID_SERIAL:?Select a device with ANDROID_SERIAL first}"
+node scripts/run-android.ts adb -s "$ANDROID_SERIAL" shell dumpsys meminfo -s com.frangonf.correplatano
+"""

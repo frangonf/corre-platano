@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createOfflineMapStyle } from "./offline-map-style";
+import { createOfflineMapStyle, offlineMapRequests } from "./offline-map-style";
 
 describe("offline map style", () => {
   it("uses only the selected PMTiles archive and bundled paint rules", () => {
@@ -31,4 +31,28 @@ describe("offline map style", () => {
     expect(serialized).not.toContain("https://");
     expect(serialized).not.toContain('"icon-');
   });
+});
+
+it("limits resource requests to registered packs and bundled glyphs", () => {
+  const request = offlineMapRequests("galicia-a1", "terrain-b2");
+  for (const url of [
+    "pmtiles://galicia-a1",
+    "pmtiles://galicia-a1/13/4/2",
+    "pmtiles://terrain-b2/9/1/5.png",
+  ]) {
+    expect(request(url)).toEqual({ url });
+  }
+  const glyphs = "./fonts/Noto%20Sans/0-255.pbf";
+  expect(request(glyphs).url).toBe(new URL(glyphs, window.location.href).href);
+  for (const url of [
+    "https://example.org/fonts/test.pbf",
+    "//example.org/fonts/test.pbf",
+    "pmtiles://https://example.org",
+    "pmtiles://galicia-a10",
+    "pmtiles://unknown/1/2/3",
+    "./fonts/../secret.pbf",
+    "data:text/plain,unexpected",
+  ]) {
+    expect(() => request(url)).toThrow();
+  }
 });

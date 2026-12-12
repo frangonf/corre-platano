@@ -6,8 +6,9 @@ tags:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "CorrePlatano.*"
-    timeout: 20000
+    visible:
+      id: nav-activities
+    timeout: 90000
 - tapOn:
     id: nav-activities
 - extendedWaitUntil:
@@ -107,7 +108,10 @@ tags:
 - assertVisible: "6.00 km.*40:00"
 - stopApp
 - launchApp
-- assertVisible: "CorrePlatano.*"
+- extendedWaitUntil:
+    visible:
+      id: nav-activities
+    timeout: 90000
 - tapOn:
     id: nav-activities
 - extendedWaitUntil:

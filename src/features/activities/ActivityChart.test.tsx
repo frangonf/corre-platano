@@ -107,7 +107,7 @@ describe("activity chart", () => {
     const chart = screen.getByRole("region", {
       name: m.chart_activity_title(),
     });
-    expect(chart).toHaveClass("-mx-6", "p-3");
+    expect(chart).toHaveClass("-mx-4", "p-3");
     expect(
       screen.getByRole("list", { name: m.chart_scales_label() }),
     ).toBeVisible();

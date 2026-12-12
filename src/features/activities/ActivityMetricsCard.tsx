@@ -145,7 +145,7 @@ export function ActivityMetricsCard({
         <dl className="mt-3 grid gap-2 sm:grid-cols-2">
           {technicalDetails.map((entry) => (
             <div key={entry.key} className="min-w-0">
-              <dt className="text-xs text-stone-500">{entry.label}</dt>
+              <dt className="text-xs text-stone-400">{entry.label}</dt>
               <dd className="text-xs text-stone-300">{entry.detail}</dd>
             </div>
           ))}
@@ -186,7 +186,7 @@ function MetricRow({ result }: { result: MetricResult }) {
         <h3 className="text-sm font-semibold">{metricLabel(result)}</h3>
         <p className="text-lg font-black">
           {result.value === null ? (
-            <span className="text-sm font-medium text-stone-500">
+            <span className="text-sm font-medium text-stone-400">
               {m.activities_value_unavailable()}
             </span>
           ) : (
@@ -210,7 +210,7 @@ function MetricRow({ result }: { result: MetricResult }) {
         </ul>
       ) : null}
       {result.unavailableReason ? (
-        <p className="mt-2 text-xs leading-5 text-stone-500">
+        <p className="mt-2 text-xs leading-5 text-stone-400">
           {result.value === null
             ? metricReason(result)
             : m.activities_metric_note({ reason: metricReason(result) })}
@@ -451,7 +451,7 @@ function VendorZoneDistribution({
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-stone-500">
+      <p className="mt-2 text-xs text-stone-400">
         {m.activities_watch_zones_note()}
       </p>
     </div>
@@ -586,7 +586,7 @@ function ZoneDistribution({ report }: { report: ActivityMetricsReport }) {
   return (
     <div>
       <h3 className="text-sm font-semibold">{m.activities_zones_title()}</h3>
-      <p className="mt-1 text-xs text-stone-500">
+      <p className="mt-1 text-xs text-stone-400">
         {m.activities_zones_total_time({ duration: formatDuration(total) })}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-5">

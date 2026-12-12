@@ -18,6 +18,7 @@ import {
   type CoachApi,
   type CoachConversation,
   type CoachEvidence,
+  type CoachErrorCode,
   type CoachMessage,
   type CoachProposal,
   type CoachToolCall,
@@ -63,37 +64,31 @@ function toolLabel(name: string): string {
   return TOOL_LABELS[name]?.() ?? m.coach_tool_unknown();
 }
 
-function rawErrorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "message" in error &&
-    typeof error.message === "string"
-  ) {
-    return error.message;
-  }
-  return String(error);
-}
+const ERROR_LABELS: Record<CoachErrorCode | "desktopOnly", () => string> = {
+  missingCredential: m.coach_error_missing_credential,
+  invalidCredential: m.coach_error_invalid_credential,
+  offline: m.coach_error_offline,
+  timeout: m.coach_error_timeout,
+  rateLimited: m.coach_error_rate_limited,
+  modelUnavailable: m.coach_error_model_unavailable,
+  providerProtocol: m.coach_error_provider_protocol,
+  malformedToolArguments: m.coach_error_tool_arguments,
+  toolLimitExceeded: m.coach_error_tool_limit,
+  localDataChanged: m.coach_error_local_data_changed,
+  storageFailure: m.coach_error_storage,
+  cancelled: m.coach_error_cancelled,
+  desktopOnly: m.coach_error_desktop_only,
+};
 
-function errorSummary(error: unknown): {
-  summary: string;
-  detail: string | undefined;
-} {
+function errorSummary(error: unknown): string {
   const code =
     typeof error === "object" && error !== null && "code" in error
       ? error.code
       : undefined;
-  switch (code) {
-    case "missingCredential":
-      return { summary: m.coach_error_missing_credential(), detail: undefined };
-    case "invalidCredential":
-      return { summary: m.coach_error_invalid_credential(), detail: undefined };
-    case "desktopOnly":
-      return { summary: m.coach_error_desktop_only(), detail: undefined };
-    default:
-      return { summary: m.common_error_generic(), detail: rawErrorText(error) };
-  }
+  // Even unexpected transport errors can include a private prompt or response.
+  if (typeof code !== "string" || !Object.hasOwn(ERROR_LABELS, code))
+    return m.common_error_generic();
+  return ERROR_LABELS[code as keyof typeof ERROR_LABELS]();
 }
 
 function ErrorNotice({
@@ -105,19 +100,13 @@ function ErrorNotice({
   retryable?: boolean | undefined;
   className?: string | undefined;
 }) {
-  const { summary, detail } = errorSummary(error);
+  const summary = errorSummary(error);
   return (
     <div role="alert" className={className}>
       <p>
         {summary}
         {retryable ? ` ${m.coach_error_retry_hint()}` : ""}
       </p>
-      {detail ? (
-        <details>
-          <summary>{m.common_technical_details()}</summary>
-          <pre className="whitespace-pre-wrap">{detail}</pre>
-        </details>
-      ) : null}
     </div>
   );
 }
@@ -733,7 +722,7 @@ export function CoachPage({
               style={{
                 bottom: keyboardVisible
                   ? `calc(${keyboardOffset}px + max(0.5rem, env(safe-area-inset-bottom)))`
-                  : "calc(4.5rem + env(safe-area-inset-bottom))",
+                  : "calc(var(--nav-height, 4.5rem) + 0.5rem)",
               }}
               onSubmit={(event) => {
                 event.preventDefault();
@@ -797,7 +786,7 @@ export function CoachPage({
                     )}
                   </button>
                 </div>
-                <div className="flex min-h-6 items-center gap-3 px-2 text-xs text-stone-500">
+                <div className="flex min-h-6 items-center gap-3 px-2 text-xs text-stone-400">
                   {visibleRun?.usage ? (
                     <span>
                       {m.coach_usage_tokens({
@@ -974,7 +963,7 @@ function ConversationButton({
       <span className="block truncate font-medium">
         {conversationTitle(conversation)}
       </span>
-      <span className="mt-0.5 block text-xs text-stone-500">
+      <span className="mt-0.5 block text-xs text-stone-400">
         {m.coach_conversation_message_count({
           count: conversation.messageCount,
         })}
@@ -1021,14 +1010,14 @@ function MessageBubble({
           </span>
           <time
             dateTime={new Date(message.createdAtUtc * 1_000).toISOString()}
-            className="text-xs text-stone-500"
+            className="text-xs text-stone-400"
           >
             {messageTime(message.createdAtUtc)}
           </time>
           {!isUser ? (
             <button
               type="button"
-              className="text-xs text-stone-500 underline hover:text-stone-200"
+              className="text-xs text-stone-400 underline hover:text-stone-200"
               onClick={() => {
                 if (!navigator.clipboard) return;
                 void navigator.clipboard
@@ -1139,7 +1128,7 @@ function EvidenceCard({ evidence }: { evidence: CoachEvidence }) {
         {evidence.valueSummary}
       </span>
       {evidence.methodVersion ? (
-        <span className="mt-0.5 block text-[0.65rem] text-stone-500">
+        <span className="mt-0.5 block text-[0.65rem] text-stone-400">
           {evidence.methodVersion}
         </span>
       ) : null}

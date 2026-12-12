@@ -136,12 +136,12 @@ export function SettingsPage({
             {m.settings_workspace_export_button()}
           </Button>
           {workspaceStatus ? (
-            <p className="text-sm break-words text-stone-500" role="status">
+            <p className="text-sm break-words text-stone-400" role="status">
               {workspaceStatus}
             </p>
           ) : null}
           {workspaceError ? (
-            <details className="mt-2 text-sm text-stone-500">
+            <details className="mt-2 text-sm text-stone-400">
               <summary>{m.common_technical_details()}</summary>
               <pre className="whitespace-pre-wrap">{workspaceError}</pre>
             </details>
