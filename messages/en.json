@@ -1079,5 +1079,9 @@
   "ux_source": "Source",
   "ux_charts": "Charts",
   "ux_all_charts": "Show individual charts and distributions",
-  "ux_fewer_charts": "Hide individual charts and distributions"
+  "ux_fewer_charts": "Hide individual charts and distributions",
+  "ux_add_plan": "Plan {date}",
+  "ux_warmup": "Warm up · {value} min",
+  "ux_intervals": "{count} × ({work} m + {recovery} m recovery)",
+  "ux_cooldown": "Cool down · {value} min"
 }
