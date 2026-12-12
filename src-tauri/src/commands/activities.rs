@@ -7,24 +7,26 @@ use crate::{
 };
 
 #[tauri::command]
-pub fn list_activities(
+pub async fn list_activities(
     library: tauri::State<'_, LibraryRuntime>,
 ) -> Result<Vec<ActivityListItem>, String> {
-    library
-        .storage
-        .list_activities()
-        .map_err(|error| error.to_string())
+    super::read_library(&library, move |storage| {
+        storage.list_activities().map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn activity_detail(
+pub async fn activity_detail(
     library: tauri::State<'_, LibraryRuntime>,
     activity_id: String,
 ) -> Result<Option<ActivityDetail>, String> {
-    library
-        .storage
-        .activity_detail(&activity_id)
-        .map_err(|error| error.to_string())
+    super::read_library(&library, move |storage| {
+        storage
+            .activity_detail(&activity_id)
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -47,13 +49,15 @@ pub fn update_activity_annotations(
 }
 
 #[tauri::command]
-pub fn list_duplicate_candidates(
+pub async fn list_duplicate_candidates(
     library: tauri::State<'_, LibraryRuntime>,
 ) -> Result<Vec<SemanticDuplicateCandidate>, String> {
-    library
-        .storage
-        .list_semantic_duplicate_candidates()
-        .map_err(|error| error.to_string())
+    super::read_library(&library, move |storage| {
+        storage
+            .list_semantic_duplicate_candidates()
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]

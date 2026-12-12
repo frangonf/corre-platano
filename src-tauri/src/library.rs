@@ -21,6 +21,15 @@ impl LibraryRuntime {
         if !self.imports.pending_job_ids()?.is_empty() {
             return Ok(None);
         }
+        // One read for the whole startup scan. Opening SQLite for every file
+        // made the cost of starting the application depend on connection setup.
+        let indexed = {
+            let connection = self.storage.connection()?;
+            let mut query = connection.prepare("SELECT sha256 FROM original_files")?;
+            query
+                .query_map([], |row| row.get::<_, String>(0))?
+                .collect::<Result<std::collections::HashSet<_>, _>>()?
+        };
         let mut inputs = Vec::new();
         for entry in fs::read_dir(self.storage.originals_path())? {
             let entry = entry?;
@@ -33,7 +42,7 @@ impl LibraryRuntime {
             if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
                 continue;
             }
-            if !self.storage.has_original(hash)? {
+            if !indexed.contains(hash) && entry.file_type()?.is_file() {
                 inputs.push((name, fs::read(entry.path())?));
             }
         }

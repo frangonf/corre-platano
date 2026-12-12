@@ -7,14 +7,16 @@ use crate::{
 };
 
 #[tauri::command]
-pub fn tracking_dashboard(
+pub async fn tracking_dashboard(
     library: tauri::State<'_, LibraryRuntime>,
     on_date: String,
 ) -> Result<TrackingDashboard, String> {
-    library
-        .storage
-        .tracking_dashboard(&on_date)
-        .map_err(|error| error.to_string())
+    super::read_library(&library, move |storage| {
+        storage
+            .tracking_dashboard(&on_date)
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 #[tauri::command]

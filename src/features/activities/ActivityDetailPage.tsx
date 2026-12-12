@@ -1,6 +1,12 @@
 import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 
 import type { PlannerApi } from "@/lib/planner";
 import { WorkoutMatch } from "./WorkoutMatch";
@@ -192,6 +198,7 @@ export function ActivityDetailPage({
       </div>
       {metricsApi ? (
         <ActivityAnalysis
+          key={activityId}
           api={metricsApi}
           activityId={selected.activity.id}
           laps={selected.laps}
@@ -578,17 +585,33 @@ function ActivityAnalysis({
     queryFn: () => api.activityMetrics(activityId),
     networkMode: "always",
   });
+  const mapSection = useRef<HTMLDivElement>(null);
+  const [approaching, loadMap] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
+  const mapEnabled = !!mapsApi && (approaching || !!flyoverOpen);
+  useEffect(() => {
+    if (!mapsApi || mapEnabled || !mapSection.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMap(true);
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(mapSection.current);
+    return () => observer.disconnect();
+  }, [mapEnabled, mapsApi]);
   const route = useQuery({
     queryKey: ["activity-route", activityId],
     queryFn: () => mapsApi?.activityRoute(activityId) ?? Promise.resolve(null),
-    enabled: mapsApi !== undefined,
+    enabled: mapEnabled,
     networkMode: "always",
   });
   const terrainProfile = useQuery({
     queryKey: ["activity-terrain-profile", activityId],
     queryFn: () =>
       mapsApi?.activityTerrainProfile(activityId) ?? Promise.resolve(null),
-    enabled: mapsApi !== undefined,
+    enabled: mapEnabled && !!route.data?.displayPositionCount,
     networkMode: "always",
   });
   const pack = useQuery({
@@ -596,7 +619,7 @@ function ActivityAnalysis({
     queryFn: () =>
       mapsApi?.packStatus() ??
       Promise.resolve({ pack: null, terrainPack: null }),
-    enabled: mapsApi !== undefined,
+    enabled: mapEnabled,
     networkMode: "always",
   });
   const [scrubElapsedSeconds, setScrubElapsedSeconds] = useState<number>();
@@ -667,9 +690,19 @@ function ActivityAnalysis({
       {metrics.data ? (
         <ActivitySummary result={metrics.data.averagePace} />
       ) : null}
-      <div id="detail-map" tabIndex={-1} className="scroll-mt-20 empty:hidden">
+      <div
+        ref={mapSection}
+        onFocus={() => loadMap(true)}
+        id="detail-map"
+        tabIndex={-1}
+        className="scroll-mt-20 empty:hidden"
+      >
         {mapsApi ? (
-          route.isPending || pack.isPending ? (
+          !mapEnabled ? (
+            <Button variant="outline" onClick={() => loadMap(true)}>
+              {m.map_activity_title()}
+            </Button>
+          ) : route.isPending || pack.isPending ? (
             <p role="status" className="text-sm text-stone-400">
               {m.activities_map_loading()}
             </p>
