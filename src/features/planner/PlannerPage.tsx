@@ -400,7 +400,7 @@ function WeekList({
               </button>
               <div className="min-w-0">
                 {dayPlans.length === 0 && dayActuals.length === 0 ? (
-                  <p className="py-3 text-sm text-stone-500">
+                  <p className="py-3 text-sm text-stone-400">
                     {m.planner_day_empty()}
                   </p>
                 ) : (

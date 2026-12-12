@@ -49,7 +49,7 @@ export function ActivityMetricCharts({
       <header>
         <h2 className="text-lg font-bold">{m.chart_metrics_title()}</h2>
       </header>
-      <details className="text-xs text-stone-500">
+      <details className="text-xs text-stone-400">
         <summary className="cursor-pointer">
           {m.common_technical_details()}
         </summary>
@@ -179,7 +179,7 @@ function HistogramCard({ histogram }: { histogram: ChartHistogram }) {
           />
         ))}
       </div>
-      <div className="mt-2 flex justify-between text-[11px] text-stone-500">
+      <div className="mt-2 flex justify-between text-[11px] text-stone-400">
         <span>
           {formatNumber(histogram.bins[0]?.lowerBound ?? 0)}{" "}
           {metricUnit(histogram.unit)}
@@ -189,7 +189,7 @@ function HistogramCard({ histogram }: { histogram: ChartHistogram }) {
           {metricUnit(histogram.unit)}
         </span>
       </div>
-      <details className="mt-2 text-xs text-stone-500">
+      <details className="mt-2 text-xs text-stone-400">
         <summary className="cursor-pointer">
           {m.common_technical_details()}
         </summary>
@@ -254,7 +254,7 @@ function CadenceStrideScatter({ data }: { data: ActivityChartData }) {
           {m.chart_unit_cm()}
         </text>
       </svg>
-      <details className="mt-2 text-xs text-stone-500">
+      <details className="mt-2 text-xs text-stone-400">
         <summary className="cursor-pointer">
           {m.common_technical_details()}
         </summary>

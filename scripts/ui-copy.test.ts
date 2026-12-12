@@ -111,3 +111,10 @@ await test("app and probe UI text comes from the registry", () => {
   }).flatMap((file) => literalCopy(readFileSync(file, "utf8"), file));
   assert.deepEqual(violations, []);
 });
+
+await test("the app allows pinch zoom for low-vision users", () => {
+  const page = readFileSync("index.html", "utf8");
+  const viewport = page.match(/<meta[^>]*name="viewport"[^>]*>/iu)?.[0];
+  assert.ok(viewport);
+  assert.doesNotMatch(viewport, /maximum-scale|user-scalable/iu);
+});

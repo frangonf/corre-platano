@@ -320,7 +320,7 @@ function ProfileForm({
           </details>
         </div>
       ) : null}
-      <p className="text-xs leading-5 text-stone-500">
+      <p className="text-xs leading-5 text-stone-400">
         {m.settings_profile_validation_hint()}
       </p>
       <Button type="submit" disabled={saving}>

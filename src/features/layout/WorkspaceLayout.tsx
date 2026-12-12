@@ -12,7 +12,7 @@ import {
   MessageCircle,
   Settings,
 } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useSoftwareKeyboard } from "@/lib/use-software-keyboard";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,7 @@ export function WorkspaceLayout() {
 
   return (
     <main className="min-h-screen bg-stone-950 text-stone-50">
-      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pt-8 pb-28 sm:px-10 sm:pt-12">
+      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 pt-8 pb-[calc(var(--nav-height,5rem)+2rem)] sm:px-10 sm:pt-12">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
@@ -45,7 +45,7 @@ export function WorkspaceLayout() {
               alt=""
               className="size-10 rounded-2xl ring-1 ring-yellow-300/30"
             />
-            <span className="font-semibold tracking-tight">
+            <span className="font-semibold tracking-tight wrap-anywhere">
               {m.layout_app_name()}
             </span>
           </div>
@@ -69,21 +69,38 @@ function BottomNav() {
     select: (state) => state.location.pathname,
   });
 
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = nav.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
+    const update = () =>
+      root.setProperty("--nav-height", element.offsetHeight + "px");
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.removeProperty("--nav-height");
+    };
+  }, [keyboardVisible]);
+
   if (keyboardVisible) return null;
 
   return (
     <nav
+      ref={nav}
       aria-label={m.layout_nav_region_label()}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-stone-950/95 backdrop-blur"
     >
-      <ul className="mx-auto flex max-w-5xl items-stretch justify-around px-4 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <ul className="mx-auto flex max-w-5xl items-stretch justify-around px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {NAV_ITEMS.map(({ label, to, icon: Icon }) => {
           const isActive =
             to === "/"
               ? pathname === "/"
               : pathname === to || pathname.startsWith(`${to}/`);
           return (
-            <li key={to} className="flex-1">
+            <li key={to} className="min-w-0 flex-1">
               <Link
                 to={to}
                 id={to === "/activities" ? "nav-activities" : undefined}
@@ -95,7 +112,7 @@ function BottomNav() {
                     : undefined
                 }
                 aria-current={isActive ? "page" : undefined}
-                className="group flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300"
+                className="group flex flex-col items-center gap-1 rounded-xl px-0.5 py-2 text-center text-xs font-medium text-stone-400 transition-colors hover:text-stone-100 focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none aria-[current=page]:text-yellow-300"
               >
                 <span className="relative">
                   <Icon className="size-5" aria-hidden="true" />
@@ -106,7 +123,7 @@ function BottomNav() {
                     />
                   ) : null}
                 </span>
-                <span>{label}</span>
+                <span className="max-w-full wrap-anywhere">{label}</span>
               </Link>
             </li>
           );
@@ -179,7 +196,7 @@ export function WorkspaceBackLink({
     <Link
       to={to}
       className={cn(
-        "inline-flex h-11 w-fit items-center rounded-xl border border-white/15",
+        "inline-flex min-h-11 w-fit items-center rounded-xl border border-white/15",
         "px-5 text-sm font-semibold transition-colors hover:bg-white/5",
       )}
     >
