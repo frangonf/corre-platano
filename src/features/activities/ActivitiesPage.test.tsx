@@ -99,6 +99,36 @@ describe("activity library list", () => {
     expect(onSportFilterChange).toHaveBeenCalledWith("running");
   });
 
+  it("finds a note locally and keeps comparison order across searches", async () => {
+    const api = emptyApi();
+    vi.mocked(api.listActivities).mockResolvedValue([
+      fictionalActivity,
+      { ...fictionalActivity, id: "two", note: "River path" },
+    ]);
+    const createSavedComparison = vi
+      .fn()
+      .mockResolvedValue({ name: "Test", activities: [], deltas: [] });
+    renderPage(api, { tracking: { createSavedComparison } });
+    fireEvent.click(await screen.findByText(m.ux_compare()));
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "RIVER" } });
+    fireEvent.click(screen.getByText(m.ux_select()));
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(screen.getByText(m.ux_select()));
+    fireEvent.change(
+      screen.getByLabelText(m.tracking_comparison_name_label()),
+      { target: { value: "Test" } },
+    );
+    fireEvent.click(screen.getByText(m.tracking_comparison_save_button()));
+    await waitFor(() =>
+      expect(createSavedComparison).toHaveBeenCalledWith({
+        name: "Test",
+        activityIds: ["two", fictionalActivity.id],
+      }),
+    );
+    expect(await screen.findByText("Test")).toBeVisible();
+  });
+
   it("reports per-file import failures without losing successful files", async () => {
     const api: ActivityLibraryApi = {
       ...emptyApi(),
