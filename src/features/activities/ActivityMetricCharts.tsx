@@ -1,3 +1,4 @@
+import { metricUnit } from "./format";
 import { useEffect, useRef } from "react";
 
 import type {
@@ -167,7 +168,7 @@ function HistogramCard({ histogram }: { histogram: ChartHistogram }) {
             title={m.chart_histogram_bin_tooltip({
               lower: formatNumber(bin.lowerBound),
               upper: formatNumber(bin.upperBound),
-              unit: histogram.unit,
+              unit: metricUnit(histogram.unit),
               duration: formatHistogramDuration(bin.seconds),
             })}
             className="min-h-0 flex-1 rounded-t-sm"
@@ -180,11 +181,12 @@ function HistogramCard({ histogram }: { histogram: ChartHistogram }) {
       </div>
       <div className="mt-2 flex justify-between text-[11px] text-stone-500">
         <span>
-          {formatNumber(histogram.bins[0]?.lowerBound ?? 0)} {histogram.unit}
+          {formatNumber(histogram.bins[0]?.lowerBound ?? 0)}{" "}
+          {metricUnit(histogram.unit)}
         </span>
         <span>
           {formatNumber(histogram.bins.at(-1)?.upperBound ?? 0)}{" "}
-          {histogram.unit}
+          {metricUnit(histogram.unit)}
         </span>
       </div>
       <details className="mt-2 text-xs text-stone-500">
@@ -245,7 +247,7 @@ function CadenceStrideScatter({ data }: { data: ActivityChartData }) {
         ))}
         <text x="169" y="175" textAnchor="middle" fill="#a8a29e" fontSize="10">
           {m.chart_scale_cadence({
-            unit: data.cadenceUnit ?? m.chart_unit_source_units(),
+            unit: metricUnit(data.cadenceUnit),
           })}
         </text>
         <text x="4" y="14" fill="#a8a29e" fontSize="10">
@@ -288,7 +290,7 @@ function summariesForChannel(
 
   const unit =
     channel === "cadence"
-      ? (data.cadenceUnit ?? m.chart_unit_source_units())
+      ? metricUnit(data.cadenceUnit)
       : channel === "heart_rate"
         ? m.chart_unit_bpm()
         : channel === "stride_length"
@@ -337,7 +339,9 @@ function channelValue(
 
 function formatPace(secondsPerKm: number): string {
   const seconds = Math.round(secondsPerKm);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} /km`;
+  return m.common_pace({
+    value: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
+  });
 }
 
 function formatNumber(value: number): string {

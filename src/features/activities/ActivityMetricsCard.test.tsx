@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { metricReason, metricLabel } from "@/lib/tauri-metrics";
 import type {
   ActivityMetricsReport,
   MetricsApi,
@@ -115,6 +116,7 @@ function report(): ActivityMetricsReport {
       label: "Session-RPE load",
       value: null,
       unavailableReason: "no session RPE recorded",
+      issue: { code: "no_rpe" },
       qualityFlags: ["insufficient_coverage"],
     },
     cadence: {
@@ -182,6 +184,21 @@ describe("activity metrics card", () => {
     expect(
       screen.getByText(m.activities_zones_total_time({ duration: "3:20" })),
     ).toBeVisible();
+  });
+
+  it("uses structured metric explanations and local fallbacks", () => {
+    expect(
+      metricReason(result({ issue: { code: "low_coverage", percent: 84.23 } })),
+    ).toBe(m.activities_reason_low_coverage({ percent: "84.2" }));
+    expect(
+      metricReason(
+        result({ issue: { code: "residual", session: 1.04, lap: -2.2 } }),
+      ),
+    ).toBe(m.activities_reason_residual({ session: "+1.0", lap: "-2.2" }));
+    expect(
+      metricReason(result({ unavailableReason: "legacy diagnostic" })),
+    ).toBe(m.activities_reason_unknown());
+    expect(metricLabel(result())).toBe(m.activities_metric_unknown());
   });
 
   it("groups unavailable metric cards in a collapsed section", async () => {
@@ -321,6 +338,7 @@ describe("activity metrics card", () => {
           value: null,
           coverage: null,
           unavailableReason: "no effective athlete profile",
+          issue: { code: "no_profile" },
         }),
       }),
     };
@@ -329,7 +347,7 @@ describe("activity metrics card", () => {
     expect(
       (await screen.findAllByText(m.activities_value_unavailable())).length,
     ).toBeGreaterThan(0);
-    const reason = screen.getByText("no effective athlete profile");
+    const reason = screen.getByText(m.activities_reason_no_profile());
     expect(reason).not.toBeVisible();
     fireEvent.click(
       screen.getByText(m.activities_unavailable_metrics_count({ count: 2 })),

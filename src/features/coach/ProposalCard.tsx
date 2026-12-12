@@ -1,5 +1,7 @@
+import { sportName } from "@/features/activities/format";
 import type { ReactNode } from "react";
 
+import { formatLocalDateWithYear } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import type { CoachProposal, CoachProposalChange } from "@/lib/coach";
 import { m } from "@/paraglide/messages.js";
@@ -30,13 +32,13 @@ function changeSummary(change: CoachProposalChange): string {
   const before = parseJson(change.beforeJson);
   const sport =
     typeof after?.sport === "string"
-      ? after.sport
+      ? sportName(after.sport)
       : m.coach_proposal_change_sport_fallback();
   const date =
     typeof after?.localDate === "string"
-      ? after.localDate
+      ? formatLocalDateWithYear(after.localDate)
       : typeof before?.localDate === "string"
-        ? before.localDate
+        ? formatLocalDateWithYear(before.localDate)
         : m.coach_proposal_change_date_fallback();
   const title =
     typeof after?.title === "string"
@@ -53,7 +55,7 @@ function changeSummary(change: CoachProposalChange): string {
     case "move": {
       const fromDate =
         typeof before?.localDate === "string"
-          ? before.localDate
+          ? formatLocalDateWithYear(before.localDate)
           : m.coach_proposal_change_from_date_fallback();
       return m.coach_proposal_change_move({ sport, fromDate, toDate: date });
     }
