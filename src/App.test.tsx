@@ -425,6 +425,12 @@ describe("application shell", () => {
         name: m.settings_workspace_backup_button(),
       }),
     ).toBeEnabled();
+    const restoreWarning = screen.getByText(m.settings_workspace_description());
+    expect(restoreWarning).toBeVisible();
+    expect(restoreWarning).toHaveTextContent(/replaces your current library/i);
+    expect(restoreWarning).toHaveTextContent(
+      /coach sharing settings stay the same/i,
+    );
     expect(
       screen.getByRole("button", {
         name: m.settings_workspace_restore_button(),
@@ -590,7 +596,7 @@ describe("application shell", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: "Close coach probe" }),
+      await screen.findByRole("link", { name: m.probe_coach_close() }),
     ).toBeVisible();
 
     window.history.back();

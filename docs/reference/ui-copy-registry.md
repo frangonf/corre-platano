@@ -1,28 +1,32 @@
 # UI copy and message registry
 
-Every user-facing string that React renders — visible text, `placeholder`, `aria-label`, `<title>` and `role="status"` announcements — lives in `messages/en.json`. Paraglide JS compiles that file into typed functions under `src/paraglide/`, which is generated and not tracked. Components, plain modules and tests import the same functions, so changing copy never changes a test unless the meaning changed. Rust-owned contract data stays outside the registry: metric headings are mapped to registry keys in `src/lib/tauri-metrics.ts`, while raw technical payloads (parser metadata labels, tracker state, provider key-test diagnostics) render only in collapsed technical-details sections.
+Use `messages/en.json` for app-authored interface text, including the splash screen, accessibility labels, status announcements, map controls, chart labels and developer probes. Paraglide compiles the catalogue into typed functions in the generated `src/paraglide/` directory.
+
+Keep user content, provider responses, stored coach evidence and tool transcripts, imported metadata, proper names and required attribution in their original form. Technical disclosures can show the original diagnostic, method version or data definition. Native file pickers and third-party widgets supply their own system text.
+
+Rust sends stable metric identifiers and structured `MetricIssue` values. Map them in `src/lib/tauri-metrics.ts`. Preserve the original English diagnostic for existing consumers. Achievement headings use `kind` and the numeric `target` from Rust, measured in metres for distance records and seconds for duration efforts.
 
 ## How the registry works
 
 - `project.inlang/settings.json` sets `baseLocale` to `en`, lists `locales` (currently only `en`) and loads the message-format plugin from `node_modules`, so compilation is offline and lockfile-pinned.
 - Vite and Vitest compile the messages on startup through `paraglideVitePlugin`. `pnpm typecheck` and `pnpm build:web` run `pnpm messages:compile` first (`scripts/compile-messages.ts`) so a clean checkout has the declarations `tsc` needs.
 - Only `messages/en.json` is edited by hand. `src/paraglide/` is git-ignored, prettier-ignored and oxlint-ignored.
-- Adding a locale means adding its code to `locales` and a `messages/<locale>.json`; nothing else changes.
+- To add a locale, register it in `locales`, provide `messages/<locale>.json` and verify locale selection and third-party calendar support. `src/lib/locale.ts` uses the active Paraglide locale and preserves British date formatting for English.
 - The developer probes gate on the `import.meta.env.DEV || VITE_ENABLE_PROBES === "1"` check in the probe routes and the settings probe section. Development and explicit probe builds (`VITE_ENABLE_PROBES=1`, set by the `:probe` mise tasks) keep them; shipped builds fold the check and tree-shake the probe screens.
 
 ```ts
 import { m } from "@/paraglide/messages.js";
 
 m.activities_import_button(); // "Import FIT"
-m.activities_count({ count: 3 }); // "3 activities"
+m.today_recent_activity_count({ count: 3 }); // "3 activities"
 ```
 
 ## Adding or changing a message
 
 1. Add the key to `messages/en.json` in its feature group. Groups are separated by a blank line; keys inside a group are alphabetical.
-2. Name keys `<feature>_<element>_<purpose>` in `snake_case`, after what the string is for, never after its current wording: `activities_import_button`, not `import_fit`. Feature prefixes in use: `common`, `layout`, `today`, `activities`, `chart`, `map`, `coach`, `planner`, `tracking`, `settings`.
-3. Use the message syntax for anything dynamic: `{name}` for a value, `{count, plural, one {1 activity} other {# activities}}` for plurals, `{kind, select, fit {Recorded} manual {Logged} other {Unknown}}` for enumerated variants, `{'{'}` for a literal brace.
-4. Pass values already formatted: dates through `Temporal` and `Intl.DateTimeFormat("en-GB")`, durations and distances through the existing `format` helpers. Raw ISO dates appear only in `datetime` attributes.
+2. Name keys `<feature>_<element>_<purpose>` in `snake_case`, after what the string is for, never after its current wording: `activities_import_button`, not `import_fit`. Feature prefixes in use: `common`, `layout`, `today`, `activities`, `chart`, `map`, `coach`, `planner`, `tracking`, `settings`, `probe`.
+3. Use `{name}` for interpolation. For plurals, follow `today_recent_activity_count` in `messages/en.json`. Declare `input count` and `local countPlural = count :plural`, select on `countPlural` and provide `match` entries for `countPlural=one` and `countPlural=other`. For enumerated values, follow `tracking_goal_summary_label`, including its wildcard fallback.
+4. Pass values already formatted: dates through the helpers in `src/lib/date.ts`, decimal values through `formatDecimal`, durations and distances through the existing `format` helpers. Raw ISO dates appear only in `datetime` attributes.
 5. Use the function wherever the text appears: the component, the plain module that builds a label map, and the test — `screen.getByRole("button", { name: m.activities_import_button() })`.
 6. Run `pnpm typecheck` (compiles) and the feature's tests.
 
@@ -65,6 +69,8 @@ Metrics, plans, coach messages and map packs expose method versions, coverage, q
 
 ## Tests and end-to-end
 
+Run `mise run test:tooling` to check for hardcoded JSX text, text attributes, direct status strings and DOM accessibility labels. The check parses source files with Vite. It cannot infer the content of arbitrary variables, function calls or backend payloads. Review those at their rendering sites and test their mappings with representative data.
+
 - Assert by role and name through the registry: `getByRole(name: m.key())`, `getByLabelText(m.key())`, `getByText(m.key({ count }))`. Literal strings remain only in data-format assertions such as `"6.00 km.*40:00"`.
 - `aria-label` matches the visible text (label-in-name). Toggle buttons keep one stable label and expose state through `aria-pressed`.
-- Maestro flows locate copy-bound elements by accessibility identifier (`id:`), so copy changes do not touch `.maestro/flows/smoke.yaml` (the OpenCode probe flow keeps visible-text selectors for the probe section names). Flows stay Pixel-AVD-scoped.
+- Both Pixel AVD Maestro flows use visible text. The smoke flow also uses stable accessibility identifiers such as `nav-activities` and `route-replay-play`. When changing copy, check `.maestro/flows/smoke.yaml` and `.maestro/flows/opencode-go-probe.yaml` for affected selectors and assertions.

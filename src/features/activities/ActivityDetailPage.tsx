@@ -1,3 +1,4 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
@@ -16,7 +17,11 @@ import type {
   MetricsApi,
   MetricResult,
 } from "@/lib/tauri-metrics";
-import { DEFAULT_CHART_MAX_POINTS, metricLabel } from "@/lib/tauri-metrics";
+import {
+  DEFAULT_CHART_MAX_POINTS,
+  metricLabel,
+  metricReason,
+} from "@/lib/tauri-metrics";
 
 import { ActivityChart } from "./ActivityChart";
 import {
@@ -25,7 +30,12 @@ import {
 } from "./ActivityRouteMap";
 import { ActivityMetricCharts } from "./ActivityMetricCharts";
 import { ActivityMetricsCard, ActivitySummary } from "./ActivityMetricsCard";
-import { formatDistance, formatDuration, formatSport } from "./format";
+import {
+  formatDistance,
+  formatDuration,
+  formatSport,
+  metricUnit,
+} from "./format";
 import { activityDetailOptions, activityKeys } from "./queries";
 
 export type ActivityDetailViewState = {
@@ -189,7 +199,7 @@ function formatSourceStartTime(
       typeof timezone === "string"
     ) {
       try {
-        return new Intl.DateTimeFormat("en-GB", {
+        return new Intl.DateTimeFormat(formattingLocale(), {
           hour: "2-digit",
           minute: "2-digit",
           hour12: false,
@@ -263,7 +273,7 @@ function FitSourceDetails({
         <dl className="mt-3 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
           <SourceProperty label={m.activities_source_size_label()}>
             {m.activities_source_size_value({
-              value: source.bytes.toLocaleString(),
+              value: source.bytes.toLocaleString(formattingLocale()),
             })}
           </SourceProperty>
           <SourceProperty label={m.activities_source_parser_label()}>
@@ -287,8 +297,8 @@ function FitSourceDetails({
             <li key={label}>
               {m.activities_coverage_row({
                 label,
-                count: count.toLocaleString(),
-                total: detail.sampleCount.toLocaleString(),
+                count: count.toLocaleString(formattingLocale()),
+                total: detail.sampleCount.toLocaleString(formattingLocale()),
               })}
             </li>
           ))}
@@ -440,7 +450,9 @@ function LapComparison({ laps }: { laps: ActivityLap[] }) {
 
 function formatCompactPace(secondsPerKm: number): string {
   const rounded = Math.round(secondsPerKm);
-  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}/km`;
+  return m.common_pace_compact({
+    value: `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`,
+  });
 }
 
 function formatLapSources(lap: ActivityLap): string {
@@ -724,8 +736,8 @@ function SegmentMetric({ result }: { result: MetricResult }) {
           {result.value === null
             ? m.activities_value_unavailable()
             : result.unit === "%"
-              ? `${result.value.toFixed(1)}%`
-              : `${result.value.toFixed(2)} ${result.unit}`}
+              ? `${formatDecimal(result.value, 1)}%`
+              : `${formatDecimal(result.value, 2)} ${metricUnit(result.unit)}`}
         </p>
       </div>
       <details className="mt-2">
@@ -741,18 +753,19 @@ function SegmentMetric({ result }: { result: MetricResult }) {
         {result.coverage ? (
           <p className="mt-1 text-xs text-stone-400">
             {m.activities_metric_common_coverage({
-              value: (
+              value: formatDecimal(
                 (result.coverage.coveredSeconds /
                   Math.max(result.coverage.totalSeconds, 1)) *
-                100
-              ).toFixed(1),
+                  100,
+                1,
+              ),
             })}
           </p>
         ) : null}
       </details>
       {result.unavailableReason ? (
         <p className="mt-2 text-xs leading-5 text-stone-500">
-          {result.unavailableReason}
+          {metricReason(result)}
         </p>
       ) : null}
     </article>

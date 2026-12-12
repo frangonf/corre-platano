@@ -1,3 +1,5 @@
+import { formatDecimal, formattingLocale } from "@/lib/locale";
+import { metricUnit } from "./format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -143,9 +145,9 @@ export function ActivityChart({
   }, [cursorElapsedSeconds]);
 
   const interactiveChartLabel = m.chart_interactive_label({
-    channels: visibleChannels
-      .map((channel) => CHANNEL_LABELS[channel]())
-      .join(" and "),
+    channels: new Intl.ListFormat(formattingLocale()).format(
+      visibleChannels.map((channel) => CHANNEL_LABELS[channel]()),
+    ),
   });
   const gapCounts = data.gaps.reduce(
     (counts, gap) => {
@@ -237,14 +239,15 @@ export function ActivityChart({
         {data.downsampled ? (
           <span>
             {m.chart_samples_display({
-              display: data.displaySampleCount.toLocaleString(),
-              total: data.sourceSampleCount.toLocaleString(),
+              display:
+                data.displaySampleCount.toLocaleString(formattingLocale()),
+              total: data.sourceSampleCount.toLocaleString(formattingLocale()),
             })}
           </span>
         ) : (
           <span>
             {m.chart_samples_all({
-              count: data.sourceSampleCount.toLocaleString(),
+              count: data.sourceSampleCount.toLocaleString(formattingLocale()),
             })}
           </span>
         )}
@@ -335,7 +338,7 @@ function scaleLabel(channel: ChartChannel, data: ActivityChartData): string {
       return m.chart_scale_elevation();
     case "cadence":
       return m.chart_scale_cadence({
-        unit: data.cadenceUnit ?? m.chart_unit_source_units(),
+        unit: metricUnit(data.cadenceUnit),
       });
     case "stride_length":
       return m.chart_scale_stride_length();
@@ -396,20 +399,22 @@ function formatPointSummary(
   ];
   if (point.elevationM !== null) {
     values.push(
-      m.chart_point_elevation({ value: point.elevationM.toFixed(0) }),
+      m.chart_point_elevation({ value: formatDecimal(point.elevationM, 0) }),
     );
   }
   if (point.cadence !== null && data.cadenceUnit) {
     values.push(
       m.chart_point_cadence({
-        value: point.cadence.toFixed(0),
-        unit: data.cadenceUnit,
+        value: formatDecimal(point.cadence, 0),
+        unit: metricUnit(data.cadenceUnit),
       }),
     );
   }
   if (point.strideLengthCm !== null && point.strideLengthCm !== undefined) {
     values.push(
-      m.chart_point_stride_length({ value: point.strideLengthCm.toFixed(0) }),
+      m.chart_point_stride_length({
+        value: formatDecimal(point.strideLengthCm, 0),
+      }),
     );
   }
   return values.join(" · ");

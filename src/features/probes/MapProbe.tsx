@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -32,13 +33,13 @@ export function MapProbe({
   const mapRef = useRef<MapHandle | undefined>(undefined);
   const mapGenerationRef = useRef(0);
   const mapLoadTimeoutRef = useRef<number | undefined>(undefined);
-  const [status, setStatus] = useState("No map loaded");
+  const [status, setStatus] = useState<string>(m.probe_map_empty());
   const [loading, setLoading] = useState(false);
 
   const openArchive = useCallback(
     (path: string, openingStatus: string) => {
       const element = containerRef.current;
-      if (!element) throw new Error("Offline map container is unavailable");
+      if (!element) throw new Error(m.probe_map_missing());
       const generation = ++mapGenerationRef.current;
       if (mapLoadTimeoutRef.current !== undefined) {
         window.clearTimeout(mapLoadTimeoutRef.current);
@@ -61,15 +62,15 @@ export function MapProbe({
         mapRef.current?.destroy();
         mapRef.current = undefined;
         mapLoadTimeoutRef.current = undefined;
-        setStatus("Map failed: local map did not become ready in 20 s");
+        setStatus(m.probe_map_timeout());
       }, 20_000);
 
       try {
         mapRef.current = mapFactory(
           element,
           path,
-          () => settle("Offline map ready"),
-          (message) => settle(`Map failed: ${message}`),
+          () => settle(m.probe_map_ready()),
+          (message) => settle(m.probe_map_failed({ detail: message })),
         );
       } catch (error) {
         window.clearTimeout(mapLoadTimeoutRef.current);
@@ -103,12 +104,14 @@ export function MapProbe({
           !containerRef.current
         )
           return;
-        openArchive(path, "Opening bundled Lugo map…");
+        openArchive(path, m.probe_map_bundled());
       })
       .catch((error: unknown) => {
         if (active) {
           setStatus(
-            `Map failed: ${error instanceof Error ? error.message : String(error)}`,
+            m.probe_map_failed({
+              detail: error instanceof Error ? error.message : String(error),
+            }),
           );
         }
       });
@@ -126,7 +129,7 @@ export function MapProbe({
     }
     mapRef.current?.destroy();
     mapRef.current = undefined;
-    setStatus("No map loaded");
+    setStatus(m.probe_map_empty());
   }
 
   async function chooseArchive() {
@@ -135,10 +138,12 @@ export function MapProbe({
       const path = await pickArchive();
       if (!path || !containerRef.current) return;
 
-      openArchive(path, "Opening local PMTiles…");
+      openArchive(path, m.probe_map_local());
     } catch (error) {
       setStatus(
-        `Map failed: ${error instanceof Error ? error.message : String(error)}`,
+        m.probe_map_failed({
+          detail: error instanceof Error ? error.message : String(error),
+        }),
       );
     } finally {
       setLoading(false);
@@ -148,24 +153,26 @@ export function MapProbe({
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
       <p className="text-xs font-semibold tracking-[0.14em] text-emerald-200 uppercase">
-        S0 offline check
+        {m.probe_map_check()}
       </p>
-      <h2 className="mt-1 text-xl font-bold">Lugo PMTiles probe</h2>
+      <h2 className="mt-1 text-xl font-bold">{m.probe_map_title()}</h2>
       <p className="mt-1 text-sm leading-6 text-stone-400">
-        The bundled Lugo map opens automatically. Choose another PMTiles pack to
-        review document loading, then test airplane mode, gestures, and
-        relaunch.
+        {m.probe_map_description()}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <Button
           disabled={loading}
           onClick={() => void chooseArchive()}
-          aria-label="Choose Lugo PMTiles pack"
+          aria-label={m.probe_map_choose()}
         >
-          {loading ? "Opening map…" : "Review another pack"}
+          {loading ? m.probe_map_opening() : m.probe_map_review()}
         </Button>
-        <Button variant="outline" onClick={unload} aria-label="Unload map">
-          Unload
+        <Button
+          variant="outline"
+          onClick={unload}
+          aria-label={m.probe_map_unload_label()}
+        >
+          {m.probe_map_unload()}
         </Button>
       </div>
       <p className="mt-3 text-sm text-stone-300" role="status">
@@ -174,7 +181,7 @@ export function MapProbe({
       <div
         ref={containerRef}
         className="mt-4 h-[55vh] min-h-80 overflow-hidden rounded-2xl bg-stone-900"
-        aria-label="Offline Lugo map"
+        aria-label={m.probe_map_label()}
       />
       <p className="mt-3 text-xs text-stone-500">
         <a
@@ -183,7 +190,7 @@ export function MapProbe({
           target="_blank"
           rel="noreferrer"
         >
-          © OpenStreetMap contributors · Protomaps
+          {m.map_attribution()}
         </a>
       </p>
     </section>

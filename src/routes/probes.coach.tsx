@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { CoachProbe } from "@/features/probes/CoachProbe";
@@ -8,7 +9,10 @@ export const Route = createFileRoute("/probes/coach")({
   // `import.meta.env` check folds at build time so shipped builds drop these.
   component: () =>
     import.meta.env.DEV || import.meta.env.VITE_ENABLE_PROBES === "1" ? (
-      <ProbeScreen title="Coach probe" closeLabel="Close coach probe">
+      <ProbeScreen
+        title={m.settings_probe_coach_link()}
+        closeLabel={m.probe_coach_close()}
+      >
         <CoachProbe />
       </ProbeScreen>
     ) : (

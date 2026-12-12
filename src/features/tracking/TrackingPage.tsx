@@ -1,3 +1,6 @@
+import { achievementLabel } from "@/lib/tracking";
+import { formatDecimal, formattingLocale } from "@/lib/locale";
+import { formatSport, sportName } from "@/features/activities/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Footprints, Route, Target, Trophy } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -5,7 +8,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 import type { ActivityListItem } from "@/lib/activity-library";
-import { formatLocalDate } from "@/lib/date";
+import { formatLocalDateWithYear } from "@/lib/date";
 import type {
   Achievement,
   GoalProgress,
@@ -187,7 +190,7 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wide text-yellow-300 uppercase">
             {m.tracking_goal_summary_label({
-              sport: progress.sport,
+              sport: sportName(progress.sport),
               repeats: progress.goal.cadence,
             })}
           </p>
@@ -199,8 +202,8 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
           </h3>
           <p className="mt-1 text-xs text-stone-500">
             {m.tracking_goal_period_range({
-              start: formatLocalDate(progress.periodStart),
-              end: formatLocalDate(progress.periodEnd),
+              start: formatLocalDateWithYear(progress.periodStart),
+              end: formatLocalDateWithYear(progress.periodEnd),
             })}
           </p>
         </div>
@@ -208,13 +211,19 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
       <p className="mt-4 text-sm text-stone-300">
         {progress.missingActivityCount === 0
           ? m.tracking_goal_coverage_complete({
-              sport: progress.sport,
-              measure: progress.goal.measure,
+              sport: sportName(progress.sport),
+              measure:
+                progress.goal.measure === "distance"
+                  ? m.common_measure_distance()
+                  : m.common_measure_duration(),
             })
           : m.tracking_goal_coverage_partial({
               count: progress.missingActivityCount,
-              sport: progress.sport,
-              measure: progress.goal.measure,
+              sport: sportName(progress.sport),
+              measure:
+                progress.goal.measure === "distance"
+                  ? m.common_measure_distance()
+                  : m.common_measure_duration(),
             })}
       </p>
       <TechnicalDetails
@@ -228,7 +237,7 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
         <ul className="mt-3 space-y-2 text-xs text-stone-400">
           {progress.history.map((period) => (
             <li key={period.periodStart} className="flex justify-between gap-4">
-              <span>{formatLocalDate(period.periodStart)}</span>
+              <span>{formatLocalDateWithYear(period.periodStart)}</span>
               <span>
                 {m.tracking_goal_history_row({
                   value: unitValue(period.value),
@@ -247,9 +256,11 @@ function AchievementCard({ achievement }: { achievement: Achievement }) {
   return (
     <article className="rounded-3xl border border-yellow-300/20 bg-yellow-300/[0.04] p-5">
       <p className="text-xs font-semibold tracking-wide text-yellow-300 uppercase">
-        {m.tracking_achievement_kicker({ sport: achievement.sport })}
+        {m.tracking_achievement_kicker({ sport: sportName(achievement.sport) })}
       </p>
-      <h3 className="mt-2 text-xl font-bold">{achievement.label}</h3>
+      <h3 className="mt-2 text-xl font-bold">
+        {achievementLabel(achievement)}
+      </h3>
       <p className="mt-3 text-3xl font-black">
         {formatAchievement(achievement)}
       </p>
@@ -286,8 +297,8 @@ function ComparisonGrid({ comparisons }: { comparisons: SavedComparison[] }) {
                   <div className="flex justify-between gap-4">
                     <span className="capitalize">
                       {m.tracking_activity_summary({
-                        sport: activity.sport,
-                        date: formatLocalDate(activity.localDate),
+                        sport: sportName(activity.sport),
+                        date: formatLocalDateWithYear(activity.localDate),
                       })}
                     </span>
                     <span className="text-stone-300">
@@ -364,8 +375,8 @@ function CollectionGrid({
               <li key={activity.id} className="flex justify-between gap-4 py-3">
                 <span className="capitalize">
                   {m.tracking_activity_summary({
-                    sport: activity.sport,
-                    date: formatLocalDate(activity.localDate),
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
                   })}
                 </span>
                 <span className="text-stone-300">
@@ -581,7 +592,7 @@ function TrackingManager({
           >
             {sportOptions.map((option) => (
               <option key={option} value={option} className="capitalize">
-                {option.charAt(0).toUpperCase() + option.slice(1)}
+                {formatSport(option)}
               </option>
             ))}
           </select>
@@ -884,8 +895,8 @@ function TrackingManager({
               >
                 <span className="self-center text-sm capitalize">
                   {m.tracking_activity_summary_distance({
-                    sport: activity.sport,
-                    date: formatLocalDate(activity.localDate),
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
                     distance:
                       activity.distanceM == null
                         ? m.common_distance_unavailable()
@@ -895,14 +906,14 @@ function TrackingManager({
                 <label className="text-xs text-stone-400">
                   <span className="sr-only">
                     {m.tracking_shoe_assign_label({
-                      sport: activity.sport,
-                      date: formatLocalDate(activity.localDate),
+                      sport: sportName(activity.sport),
+                      date: formatLocalDateWithYear(activity.localDate),
                     })}
                   </span>
                   <select
                     aria-label={m.tracking_shoe_assign_label({
-                      sport: activity.sport,
-                      date: formatLocalDate(activity.localDate),
+                      sport: sportName(activity.sport),
+                      date: formatLocalDateWithYear(activity.localDate),
                     })}
                     value={data.activityShoeIds[activity.id] ?? ""}
                     onChange={(event) =>
@@ -928,8 +939,8 @@ function TrackingManager({
                   variant="outline"
                   className="border-red-300/30 text-red-200"
                   aria-label={m.tracking_activity_remove_label({
-                    sport: activity.sport,
-                    date: formatLocalDate(activity.localDate),
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
                   })}
                   onClick={() => removeActivity.mutate(activity.id)}
                 >
@@ -957,16 +968,16 @@ function TrackingManager({
               >
                 <span className="text-sm capitalize">
                   {m.tracking_activity_summary({
-                    sport: activity.sport,
-                    date: formatLocalDate(activity.localDate),
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
                   })}
                 </span>
                 <Button
                   type="button"
                   variant="outline"
                   aria-label={m.tracking_activity_restore_label({
-                    sport: activity.sport,
-                    date: formatLocalDate(activity.localDate),
+                    sport: sportName(activity.sport),
+                    date: formatLocalDateWithYear(activity.localDate),
                   })}
                   onClick={() => restoreActivity.mutate(activity.id)}
                 >
@@ -998,9 +1009,12 @@ function GoalManagementRow({
     effectiveDate > earliestDate ? effectiveDate : earliestDate,
   );
   const description = m.tracking_goal_description({
-    sport: progress.sport,
+    sport: sportName(progress.sport),
     repeats: progress.goal.cadence,
-    measure: progress.goal.measure,
+    measure:
+      progress.goal.measure === "distance"
+        ? m.common_measure_distance()
+        : m.common_measure_duration(),
   });
   return (
     <form
@@ -1082,15 +1096,15 @@ function ActivityChoices({
             checked={selected.includes(activity.id)}
             onChange={() => onToggle(activity.id)}
             aria-label={m.tracking_activity_select_label({
-              sport: activity.sport,
-              date: formatLocalDate(activity.localDate),
+              sport: sportName(activity.sport),
+              date: formatLocalDateWithYear(activity.localDate),
               purpose,
             })}
           />
           <span className="min-w-0 capitalize">
             {m.tracking_activity_summary_distance({
-              sport: activity.sport,
-              date: formatLocalDate(activity.localDate),
+              sport: sportName(activity.sport),
+              date: formatLocalDateWithYear(activity.localDate),
               distance:
                 activity.distanceM == null
                   ? m.common_distance_unavailable()
@@ -1185,40 +1199,49 @@ function nextDate(date: string): string {
 }
 
 function formatDistance(metres: number): string {
-  return `${(metres / 1_000).toFixed(2)} km`;
+  return m.common_distance_km({ value: formatDecimal(metres / 1000, 2) });
 }
 
 function formatDuration(seconds: number): string {
   const hours = Math.floor(seconds / 3_600);
   const minutes = Math.round((seconds % 3_600) / 60);
-  return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
+  return hours > 0
+    ? m.common_hours_minutes({ hours, minutes })
+    : m.common_minutes({ value: minutes });
 }
 
 function formatPace(seconds: number): string {
   const rounded = Math.round(seconds);
-  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")} /km`;
+  return m.common_pace({
+    value: `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`,
+  });
 }
 
 function signed(value: number): string {
-  return value > 0 ? `+${value}` : String(value);
+  return value.toLocaleString(formattingLocale(), {
+    useGrouping: false,
+    signDisplay: "exceptZero",
+  });
 }
 
 function formatSignedDistance(value: number | null): string {
   return value == null
     ? m.tracking_comparison_value_unavailable()
-    : `${signed(Number((value / 1_000).toFixed(2)))} km`;
+    : m.common_distance_km({
+        value: signed(Number((value / 1_000).toFixed(2))),
+      });
 }
 
 function formatSignedDuration(value: number | null): string {
   return value == null
     ? m.tracking_comparison_value_unavailable()
-    : `${signed(Math.round(value))} s`;
+    : m.common_seconds({ value: signed(Math.round(value)) });
 }
 
 function formatSignedPace(value: number | null): string {
   return value == null
     ? m.tracking_comparison_value_unavailable()
-    : `${signed(Math.round(value))} s/km`;
+    : m.common_seconds_per_km({ value: signed(Math.round(value)) });
 }
 
 function formatAchievement(achievement: Achievement): string {

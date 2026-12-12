@@ -1,5 +1,6 @@
 //! Activity metrics report: assembles every calculator over one session.
 
+use super::MetricIssue;
 use serde::{Deserialize, Serialize};
 
 use super::daily::{DailyLoadInput, LoadSeed};
@@ -134,13 +135,13 @@ pub fn recorded_average_pace(session: &MetricSession) -> MetricResult {
         .distance_m
         .filter(|distance| distance.is_finite() && *distance > 0.0)
     else {
-        return builder.unavailable("no recorded positive distance for average pace");
+        return builder.unavailable(MetricIssue::PaceDistance);
     };
     let Some(timer_seconds) = session
         .timer_seconds
         .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
     else {
-        return builder.unavailable("no recorded positive timer duration for average pace");
+        return builder.unavailable(MetricIssue::PaceTime);
     };
     builder.value(timer_seconds / (distance_m / 1_000.0), None, Vec::new())
 }
@@ -417,6 +418,10 @@ mod tests {
         missing_distance.distance_m = None;
         let unavailable = recorded_average_pace(&missing_distance);
         assert_eq!(unavailable.value, None);
+        assert_eq!(
+            serde_json::to_value(&unavailable).unwrap()["issue"],
+            serde_json::json!({"code":"pace_distance"})
+        );
         assert_eq!(
             unavailable.unavailable_reason.as_deref(),
             Some("no recorded positive distance for average pace")

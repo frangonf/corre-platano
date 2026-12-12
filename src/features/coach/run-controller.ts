@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import type {
   CoachApi,
   CoachError,
@@ -64,7 +65,7 @@ export class CoachRunController {
     onSettled?: () => void,
   ): Promise<void> {
     if (this.state?.status === "streaming") {
-      throw new Error("Another coach request is already active.");
+      throw new Error(m.coach_active_error());
     }
     this.pendingText = "";
     this.latestSequence = 0;
@@ -98,7 +99,7 @@ export class CoachRunController {
           status: "failed",
           error: {
             code: "providerProtocol",
-            message: "The coach request could not be started. Try again.",
+            message: m.coach_start_error(),
             retryable: true,
           },
         };

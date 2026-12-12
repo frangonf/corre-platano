@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 
@@ -32,6 +33,17 @@ function removeIconProperties(layer: LayerSpecification): LayerSpecification {
   };
 }
 
+export function mapControlLocale() {
+  return {
+    "Map.Title": m.map_control_title(),
+    "Marker.Title": m.map_control_marker(),
+    "NavigationControl.ResetBearing": m.map_control_north(),
+    "NavigationControl.ZoomIn": m.map_control_zoom_in(),
+    "NavigationControl.ZoomOut": m.map_control_zoom_out(),
+    "ScaleControl.Meters": m.activities_unit_m(),
+    "ScaleControl.Kilometers": m.map_control_kilometres(),
+  };
+}
 export function createOfflineMapStyle(archiveKey: string): StyleSpecification {
   const offlineLayers = layers("protomaps", namedFlavor("light"), {
     lang: "es",
@@ -71,7 +83,7 @@ export function createOfflineMapStyle(archiveKey: string): StyleSpecification {
       protomaps: {
         type: "vector",
         url: `pmtiles://${archiveKey}`,
-        attribution: "© OpenStreetMap contributors · Protomaps",
+        attribution: m.map_attribution(),
       },
     },
     layers: offlineLayers,

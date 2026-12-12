@@ -13,7 +13,12 @@ import type {
 
 export type { ActivityLibraryApi } from "@/lib/activity-library";
 
-import { formatDistance, formatDuration, formatSport } from "./format";
+import {
+  formatDistance,
+  formatDuration,
+  formatSport,
+  sportName,
+} from "./format";
 import { activityKeys, activitiesListOptions } from "./queries";
 
 const sportFilters = ["all", "running", "walking"] as const;
@@ -189,7 +194,7 @@ export function ActivitiesPage({
                     {formatLocalDateWithYear(activity.localDate)}
                   </p>
                   <h2 className="text-lg font-bold capitalize">
-                    {activity.sport}
+                    {sportName(activity.sport)}
                   </h2>
                   <p className="mt-2">
                     <span>{formatDistance(activity.distanceM)}</span> ·{" "}
@@ -308,7 +313,13 @@ function ImportJobStatus({
           .map((item) => (
             <li key={item.ordinal} className="text-sm text-red-300">
               <strong>{item.sourceName}</strong>:{" "}
-              <span>{item.errorMessage ?? m.activities_import_failed()}</span>
+              <span>{m.activities_import_failed()}</span>
+              {item.errorMessage ? (
+                <details>
+                  <summary>{m.common_technical_details()}</summary>
+                  <pre className="whitespace-pre-wrap">{item.errorMessage}</pre>
+                </details>
+              ) : null}
             </li>
           ))}
       </ul>

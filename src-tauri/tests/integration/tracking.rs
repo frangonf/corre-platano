@@ -292,6 +292,7 @@ fn achievements_expose_stable_source_and_method_definitions() {
         .find(|achievement| achievement.kind == "sourceLap")
         .expect("recorded lap achievement");
     assert_eq!(achievement.activity_id, activity_id);
+    assert_eq!(achievement.target, 1_000.0);
     assert_eq!(achievement.origin, "recorded");
     assert_eq!(achievement.sport, "running");
     assert!(achievement.definition.contains("recorded FIT lap"));

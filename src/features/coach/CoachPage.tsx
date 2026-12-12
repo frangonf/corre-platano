@@ -1,3 +1,4 @@
+import { formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Menu, Send, Square, X } from "lucide-react";
@@ -59,7 +60,7 @@ const TOOL_LABELS: Record<string, () => string> = {
 };
 
 function toolLabel(name: string): string {
-  return TOOL_LABELS[name]?.() ?? name;
+  return TOOL_LABELS[name]?.() ?? m.coach_tool_unknown();
 }
 
 function rawErrorText(error: unknown): string {
@@ -134,9 +135,12 @@ function scrollLogToLatest(log: HTMLDivElement | null) {
 }
 
 function messageTime(timestampSeconds: number): string {
-  return new Date(timestampSeconds * 1_000).toLocaleTimeString(undefined, {
-    timeStyle: "short",
-  });
+  return new Date(timestampSeconds * 1_000).toLocaleTimeString(
+    formattingLocale(),
+    {
+      timeStyle: "short",
+    },
+  );
 }
 
 export function CoachPage({
@@ -804,8 +808,10 @@ export function CoachPage({
                   ) : null}
                   <span>
                     {m.coach_composer_counter({
-                      count: draft.length.toLocaleString(),
-                      max: COACH_MAX_USER_MESSAGE_CHARS.toLocaleString(),
+                      count: draft.length.toLocaleString(formattingLocale()),
+                      max: COACH_MAX_USER_MESSAGE_CHARS.toLocaleString(
+                        formattingLocale(),
+                      ),
                     })}
                   </span>
                   <button
