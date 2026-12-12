@@ -141,25 +141,30 @@ describe("today page", () => {
   });
 
   it("shows upcoming planned sessions without changing their status", async () => {
+    const plan: Plan = {
+      id: "plan-1",
+      localDate: "2026-09-21",
+      sport: "running",
+      title: "Easy run",
+      status: "planned",
+      rowRevision: 1,
+      targetDurationSeconds: 2_700,
+      blocks: [],
+      actuals: [],
+      missingDurationCount: 0,
+      missingDistanceCount: 0,
+      comparisonMethodVersion: "plan-whole-activity/v1",
+      comparisonDefinition: "Whole activity comparison",
+    };
     renderPage(api(emptySeries), vi.fn(), [
-      {
-        id: "plan-1",
-        localDate: "2026-09-21",
-        sport: "running",
-        title: "Easy run",
-        status: "planned",
-        rowRevision: 1,
-        targetDurationSeconds: 2_700,
-        blocks: [],
-        actuals: [],
-        missingDurationCount: 0,
-        missingDistanceCount: 0,
-        comparisonMethodVersion: "plan-whole-activity/v1",
-        comparisonDefinition: "Whole activity comparison",
-      },
+      plan,
+      { ...plan, id: "cancel", title: "Cancelled run", status: "cancelled" },
+      { ...plan, id: "done", title: "Finished run", status: "completed" },
     ]);
 
     expect(await screen.findByText(m.today_upcoming_title())).toBeVisible();
+    expect(screen.queryByText("Cancelled run")).toBeNull();
+    expect(screen.queryByText("Finished run")).toBeNull();
     expect(screen.getByRole("link", { name: /Easy run/ })).toHaveAttribute(
       "href",
       "/plan",
