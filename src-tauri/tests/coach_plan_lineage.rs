@@ -183,6 +183,21 @@ async fn accepted_coach_proposal_plan_remains_local_after_revoke() {
         )
         .unwrap();
     assert_eq!(repeat.plans[0].title, accepted.title);
+    let (reader, _) = run(
+        &storage,
+        ConsentSnapshot::initial(),
+        "before-revoke",
+        Arc::default(),
+    );
+    let visible = call(&reader, CoachToolName::GetGoalsAndSchedule, range.clone()).await;
+    assert_eq!(
+        visible["data"]["followThrough"],
+        json!([{
+            "planId":accepted.id,"date":day,"sport":"running","acceptedChanges":1,
+            "currentStatus":"planned","linkedWorkouts":0
+        }])
+    );
+    finish_run(&storage, "before-revoke");
     let consent = storage
         .update_coach_consent(
             &[ConsentCategory::GoalsAndSchedule, ConsentCategory::Notes],
@@ -195,6 +210,7 @@ async fn accepted_coach_proposal_plan_remains_local_after_revoke() {
     let schedule = call(&runtime, CoachToolName::GetGoalsAndSchedule, range).await;
     let provider_plans = schedule["data"]["plans"].as_array().unwrap();
     assert_eq!(provider_plans.len(), 1);
+    assert_eq!(schedule["data"]["followThrough"], json!([]));
     assert_eq!(provider_plans[0]["id"], owner.id);
 
     let notes = call(
@@ -295,6 +311,22 @@ async fn schedule_actual_links_follow_plan_consent_even_outside_the_requested_da
         let (runtime, _) = run(&storage, consent, id, Arc::default());
         let result = call(&runtime, CoachToolName::GetGoalsAndSchedule, range.clone()).await;
         assert_eq!(result["data"]["plans"], json!([]));
+        assert_eq!(result["data"]["followThrough"], json!([]));
+        let full = call(
+            &runtime,
+            CoachToolName::GetGoalsAndSchedule,
+            json!({"startDate":actual_day,"endDate":plan_day}),
+        )
+        .await;
+        if enabled {
+            assert_eq!(full["data"]["followThrough"][0]["linkedWorkouts"], 1);
+            assert_eq!(
+                full["data"]["followThrough"][0]["currentStatus"],
+                "completed"
+            );
+        } else {
+            assert_eq!(full["data"]["followThrough"], json!([]));
+        }
         let actual = &result["data"]["actualActivities"][0];
         assert_eq!(actual["activityId"], activity.activity.id);
         if enabled {
@@ -349,6 +381,10 @@ async fn coach_plan_keeps_history_and_transitive_lineage_but_not_failed_tools() 
     let (runtime, _) = run(&storage, consent, "read-run", Arc::default());
     let schedule = call(&runtime, CoachToolName::GetGoalsAndSchedule, range.clone()).await;
     assert_eq!(schedule["data"]["plans"][0]["id"], applied.plans[0].id);
+    let item = &schedule["data"]["followThrough"][0];
+    assert_eq!(item["acceptedChanges"], 1);
+    assert!(item.get("linkedWorkouts").is_none());
+    assert!(item.get("rationale").is_none());
     let audited_calls = storage.list_coach_tool_calls("read-run").unwrap();
     assert_eq!(
         audited_calls[0].categories,
