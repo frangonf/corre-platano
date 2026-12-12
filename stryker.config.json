@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "mutate": [
+    "src/features/planner/guidance.ts",
+    "src/features/planner/reschedule.ts",
+    "src/features/planner/training-block.ts"
+  ],
+  "ignorePatterns": [
+    "/*",
+    "!/src",
+    "!/messages",
+    "!/project.inlang",
+    "!/vitest.config.ts",
+    "!/package.json",
+    "/src/paraglide",
+    ".env*"
+  ],
+  "concurrency": 2,
+  "reporters": ["progress", "clear-text", "json"],
+  "coverageAnalysis": "perTest",
+  "testFiles": [
+    "src/features/planner/{guidance,reschedule,planner-properties}.test.ts",
+    "src/features/planner/TrainingBlock.test.tsx"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/planner.json"
+  }
+}

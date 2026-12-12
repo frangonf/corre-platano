@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PlannerCalendar } from "@/lib/planner";
+import type { Plan, PlannerCalendar } from "@/lib/planner";
 import { reschedule } from "./reschedule";
 it("preserves adjacent days across a year boundary and checks for possible matches", () => {
   const p = {
@@ -47,20 +47,60 @@ it("ignores today and linked plans when choosing the most recent missed session"
     calendarRevision: 1,
     templates: [],
     manualActivities: [],
-    actualActivities: [{ ...actual, origin: "fit", linkedPlanId: "03" }],
+    actualActivities: [
+      { ...actual, origin: "fit", linkedPlanId: "2026-03-03" },
+    ],
     plans: ["01", "02", "03", "04"].map((day) => ({
-      id: day,
-      rowRevision: 1,
-      status: "planned" as const,
-      localDate: "2026-03-" + day,
-      sport: "running",
-      blocks: [],
+      ...plan("2026-03-" + day),
       actuals: day === "03" ? [actual] : [],
       missingDurationCount: day === "03" ? 1 : 0,
       missingDistanceCount: day === "03" ? 1 : 0,
-      comparisonMethodVersion: "1",
-      comparisonDefinition: "",
     })),
   };
   expect(reschedule(calendar, "2026-03-04")?.plan.localDate).toBe("2026-03-02");
+});
+
+function plan(localDate: string, status: Plan["status"] = "planned"): Plan {
+  return {
+    id: localDate,
+    localDate,
+    status,
+    rowRevision: 1,
+    sport: "running",
+    blocks: [],
+    actuals: [],
+    missingDurationCount: 0,
+    missingDistanceCount: 0,
+    comparisonMethodVersion: "1",
+    comparisonDefinition: "",
+  };
+}
+
+it("limits recovery to seven days and distinguishes a walk from a missed run", () => {
+  const miss = plan("2026-03-01");
+  const calendar: PlannerCalendar = {
+    calendarRevision: 1,
+    templates: [],
+    manualActivities: [],
+    plans: [
+      miss,
+      plan("2026-03-07", "skipped"),
+      plan("2026-03-09", "cancelled"),
+    ],
+    actualActivities: [
+      {
+        activityId: "walk",
+        origin: "manual",
+        sport: "walking",
+        localDate: miss.localDate,
+      },
+    ],
+  };
+  expect(reschedule(calendar, "2026-03-09")).toBeUndefined();
+  expect(reschedule(calendar, "2026-03-08")).toEqual({
+    plan: miss,
+    day: "2026-03-09",
+  });
+  calendar.plans.push(plan("2026-03-10", "completed"), plan("2026-03-13"));
+  expect(reschedule(calendar, "2026-03-08")?.day).toBe("2026-03-15");
 });

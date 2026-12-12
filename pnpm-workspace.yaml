@@ -14,3 +14,8 @@ engineStrict: true
 
 allowBuilds:
   esbuild: true
+
+# Keep Stryker's two pinned transitive ranges clear of registry audit findings.
+overrides:
+  "@stryker-mutator/core@10.1.1>minimatch": 11.0.10
+  "typed-rest-client@2.3.1>qs": 6.17.2
