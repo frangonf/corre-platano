@@ -94,7 +94,7 @@ export function ActivityDetailScreen() {
   );
 
   return (
-    <section className="flex flex-1 flex-col justify-center py-16 sm:py-24">
+    <section className="workspace-page">
       <WorkspaceBackLink to="/activities">
         {m.activities_back_link()}
       </WorkspaceBackLink>

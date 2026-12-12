@@ -65,7 +65,7 @@ export function SettingsPage({
   }
 
   return (
-    <section className="flex flex-1 flex-col justify-center py-16 sm:py-24">
+    <section className="workspace-page">
       <h1 className="text-3xl font-black">{m.settings_page_title()}</h1>
 
       <div className="mt-8 space-y-3">
