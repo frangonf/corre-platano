@@ -1337,5 +1337,83 @@
   "month_calendar": "Training calendar",
   "month_logged": "Logged · {total}",
   "month_planned": "Planned · {total}",
-  "month_closed": "Closed plans · {total}"
+  "month_closed": "Closed plans · {total}",
+  "date_month_long": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "January",
+        "index=n2": "February",
+        "index=n3": "March",
+        "index=n4": "April",
+        "index=n5": "May",
+        "index=n6": "June",
+        "index=n7": "July",
+        "index=n8": "August",
+        "index=n9": "September",
+        "index=n10": "October",
+        "index=n11": "November",
+        "index=n12": "December",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_month_short": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "Jan",
+        "index=n2": "Feb",
+        "index=n3": "Mar",
+        "index=n4": "Apr",
+        "index=n5": "May",
+        "index=n6": "Jun",
+        "index=n7": "Jul",
+        "index=n8": "Aug",
+        "index=n9": "Sept",
+        "index=n10": "Oct",
+        "index=n11": "Nov",
+        "index=n12": "Dec",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_weekday_long": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "Monday",
+        "index=n2": "Tuesday",
+        "index=n3": "Wednesday",
+        "index=n4": "Thursday",
+        "index=n5": "Friday",
+        "index=n6": "Saturday",
+        "index=n7": "Sunday",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_weekday_short": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "Mon",
+        "index=n2": "Tue",
+        "index=n3": "Wed",
+        "index=n4": "Thu",
+        "index=n5": "Fri",
+        "index=n6": "Sat",
+        "index=n7": "Sun",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_day_month": "{day} {month}",
+  "date_short_year": "{day} {month} {year}",
+  "date_month_year": "{month} {year}",
+  "date_full": "{weekday}, {day} {month} {year}"
 }

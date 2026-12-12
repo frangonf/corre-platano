@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Temporal } from "temporal-polyfill";
-import { formattingLocale } from "@/lib/locale";
-import { localDateOffset, formatLocalDate } from "@/lib/date";
+import { weekday, localDateOffset, formatLocalDate } from "@/lib/date";
 import { formatSport, formatDuration } from "@/features/activities/format";
 import type { PlannerCalendar } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
@@ -44,9 +43,7 @@ export function DailyFocus({ calendar }: { calendar: PlannerCalendar }) {
               className="min-w-0 rounded-xl py-2 text-sm transition-colors aria-pressed:bg-yellow-300 aria-pressed:text-black motion-reduce:transition-none"
               onClick={() => select(d)}
             >
-              <span className="block truncate text-xs">
-                {date.toLocaleString(formattingLocale(), { weekday: "short" })}
-              </span>
+              <span className="block truncate text-xs">{weekday(date)}</span>
               <strong>{date.day}</strong>
               <span
                 className="mt-1 flex h-2 justify-center gap-0.5"
