@@ -1,6 +1,6 @@
 # Export and restore a library
 
-Open **Settings → Workspace** after imports finish. Both file types contain unencrypted routes, notes and conversations. Save them to a private location outside the app. Keep the last known good backup until a separate test installation can open its replacement.
+Open **Settings → Backup and export** after imports finish. Both file types contain unencrypted routes, notes and conversations. Save them to a private location outside the app. Keep the last known good backup until a separate test installation can open its replacement.
 
 ## Read the data outside CorrePlatano
 

@@ -139,7 +139,11 @@ export function TodayPage({
           {m.ux_optional_profile()}
           <ChevronRight className="ml-auto" aria-hidden="true" />
         </Link>
-        <Link to="/settings" className="action-row">
+        <Link
+          to="/settings"
+          search={{ section: "data" }}
+          className="action-row"
+        >
           {m.settings_workspace_restore_button()}
           <ChevronRight className="ml-auto" aria-hidden="true" />
         </Link>

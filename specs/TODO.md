@@ -57,6 +57,8 @@ Historical checks included an owner-private Zepp export and synthetic edge cases
 
 **IN PROGRESS.** Maps to CP-16. The target is the Moto G85 5G/Android 15 with a representative owner history of approximately 40 activities of 20–60 minutes. Pixel 9/API 36 is the Maestro target. Personal HR settings require explicit owner input; missing parameters leave dependent metrics unavailable.
 
+The mobile UX work in the [draft stack starting at #31](https://github.com/frangonf/corre-platano/pull/31) supports this gate. Recheck first import, the next planned session, duplicate review, comparison, activity navigation, week editing, coach consent and recovery during the owner exercise.
+
 - [x] Export readable activities, metrics, plans and conversations plus original FIT files. See [export and restore](../docs/how-to/export-and-restore.md).
 - [x] Back up the authoritative SQLite library and original FITs in one versioned, checksummed snapshot. Platform credentials stay outside the archive.
 - [x] Include map inventory in the manifest and document reinstallation of separate packs.

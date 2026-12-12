@@ -26,10 +26,10 @@ tags:
     timeout: 30000
 - assertVisible: "6.00 km.*40:00"
 - tapOn: Settings
-- scrollUntilVisible:
-    element: Bundled Galicia map
-    direction: DOWN
-    centerElement: true
+- tapOn:
+    id: settings-maps
+- extendedWaitUntil:
+    visible: Bundled Galicia map
     timeout: 20000
 - assertVisible: Bundled Galicia map
 - assertVisible: 114.7 MiB
