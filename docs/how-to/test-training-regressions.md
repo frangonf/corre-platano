@@ -25,6 +25,8 @@ mise run test:mutations:rust
 
 Stryker runs the focused planner tests against workout timing, rescheduling and block generation. Its sandbox only needs the frontend files and Vite aliases. The normal typecheck handles the project references separately. Read the console summary or `reports/mutation/planner.json`.
 
+Select test files through `ignorePatterns` in `stryker.config.json`. With the pinned Stryker and Vitest runner, setting `testFiles` activates mutations after imports. This can report false survivors for values created when a module loads, such as the initial workout timer.
+
 The Rust check targets the inclusive date, positive duration, active week and median eligibility boundaries. It builds a disposable copy under `.cache/mutants` using Git's file selection, so ignored Android output stays out. New files must pass the repository allowlist. Check `src-tauri/mutants.out/missed.txt` and the per-case logs. Allow time for a cold Rust build.
 
 For each survivor, look for a valid input where the result differs. Assert that result in the smallest relevant test. Record equivalent mutations separately. Timeouts and build failures need investigation before drawing conclusions about test quality. The mutation runs stay outside ordinary pull request checks.
