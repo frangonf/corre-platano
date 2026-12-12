@@ -109,7 +109,7 @@ function BottomNav() {
           return (
             <li
               key={to}
-              className="min-w-0 flex-1 @max-[19rem]:flex-[1_1_27%] @max-[19rem]:nth-2:basis-[40%]"
+              className="min-w-0 flex-auto @max-[19rem]:flex-[1_1_27%] @max-[19rem]:nth-2:basis-[40%]"
             >
               <Link
                 to={to}

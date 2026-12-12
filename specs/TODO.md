@@ -101,6 +101,12 @@ S9–S15 are authorized for implementation above the mobile UX drafts. They exte
 | S14   | Recaps, milestones, stories, sharing and languages                              |
 | S15   | Encrypted recovery, peer exchange and provider choice including local inference |
 
+### Draft validation still needed
+
+- S9–S12 need real exporter samples, Android folder permission and revocation tests, and field checks of comparable workouts and repeated routes. Health Connect and watch pairing remain research.
+- S13–S14 need a real race plan review, owner review of saved planning preferences, native PNG saving, and speaker review of Spanish and Galician. The Galician draft used offline translation assistance.
+- S15 needs independent review of encrypted recovery and the one-use sync protocol, two-device tests and a live check with the owner's chosen models. [Recovery and sync](../docs/how-to/export-and-restore.md) and [model setup](../docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) describe the supported scope.
+
 ## Outside the original MVP
 
 - Hardware integration and wireless sync: [research candidates and feasibility gates](./decisions/post-mvp-hardware-integration.md).

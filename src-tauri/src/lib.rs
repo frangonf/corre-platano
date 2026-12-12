@@ -15,6 +15,7 @@ pub mod metrics;
 mod nearby;
 pub mod planner;
 mod platform_credentials;
+mod question;
 pub mod review;
 pub mod storage;
 pub mod tracking;
@@ -89,6 +90,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            question::ask_once,
+            question::stop_question,
             nearby::stop_nearby,
             nearby::sync_nearby,
             year::training_year,
