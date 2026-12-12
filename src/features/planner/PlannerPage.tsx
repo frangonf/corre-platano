@@ -573,6 +573,7 @@ function CalendarSurface({
 }
 
 type PlannerPageProps = {
+  initialPlanId?: string | undefined;
   api: PlannerApi;
   calendar: PlannerCalendar;
   activities: ActivityListItem[];
@@ -583,6 +584,7 @@ type PlannerPageProps = {
 };
 
 export function PlannerPage({
+  initialPlanId,
   api,
   calendar,
   activities,
@@ -592,9 +594,15 @@ export function PlannerPage({
   onSelectActivity,
 }: PlannerPageProps) {
   const [tab, setTab] = useState<"calendar" | "progress">("calendar");
-  const [selectedDate, setSelectedDate] = useState(() =>
-    rememberedCalendarDate().toString(),
+  const initialPlan = calendar.plans.find((plan) => plan.id === initialPlanId);
+  const [selectedDate, setSelectedDate] = useState(
+    () => initialPlan?.localDate ?? rememberedCalendarDate().toString(),
   );
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (initialPlanId)
+      document.getElementById("plan-" + initialPlanId)?.focus();
+  }, [initialPlanId]);
   const [status, setStatus] = useState<string>();
   const [error, setError] = useState<string>();
   const [formError, setFormError] = useState<string>();
@@ -607,8 +615,12 @@ export function PlannerPage({
 
   async function submitPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+    const form = event.currentTarget;
     setFormError(undefined);
-    const data = new FormData(event.currentTarget);
+    setError(undefined);
+    setStatus(undefined);
+    const data = new FormData(form);
     const minutes = Number(data.get("minutes"));
     const structured = data.get("structured") === "on";
     let blocks: WorkoutBlockInput[];
@@ -694,19 +706,24 @@ export function PlannerPage({
       blocks,
     };
     const time = formString(data, "time");
-    const targetRpe = Number(data.get("targetRpe"));
+    const targetRpe =
+      formString(data, "targetRpe") === ""
+        ? Number.NaN
+        : Number(data.get("targetRpe"));
     if (time) input.localTime = time;
     if (targetRpe >= 0 && targetRpe <= 10) input.targetRpe = targetRpe;
-    setError(undefined);
+    setSaving(true);
     try {
       const key = mutationKey("create-plan");
       await api.createPlan(input, calendar.calendarRevision, key);
       setUndoKey(key);
       setStatus(m.planner_saved_status());
-      event.currentTarget.reset();
+      form.reset();
       await onChanged();
     } catch (reason) {
       setError(String(reason));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -823,9 +840,10 @@ export function PlannerPage({
               <StructuredFields />
               <button
                 type="submit"
+                disabled={saving}
                 className="min-h-11 rounded-xl bg-yellow-300 px-4 font-semibold text-stone-950"
               >
-                {m.planner_create_submit()}
+                {saving ? m.ux_saving() : m.planner_create_submit()}
               </button>
             </form>
           </details>
@@ -1476,6 +1494,8 @@ function PlanCards({
       <h2 className="text-xl font-semibold">{m.planner_plans_heading()}</h2>
       {plans.map((plan) => (
         <article
+          id={"plan-" + plan.id}
+          tabIndex={-1}
           key={plan.id}
           className="rounded-3xl border border-white/10 bg-stone-900 p-5"
         >

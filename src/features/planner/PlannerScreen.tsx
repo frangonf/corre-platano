@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import {
+  useNavigate,
+  useRouteContext,
+  useSearch,
+} from "@tanstack/react-router";
 
 import { localDateOffset } from "@/lib/date";
 import { TrackingPage } from "@/features/tracking/TrackingPage";
@@ -12,6 +16,7 @@ export function PlannerScreen() {
     from: "/plan",
   });
   const navigate = useNavigate();
+  const { planId } = useSearch({ from: "/plan" });
   const rangeStart = localDateOffset(-366);
   const rangeEnd = localDateOffset(730);
   const calendar = useQuery({
@@ -57,6 +62,8 @@ export function PlannerScreen() {
 
   return (
     <PlannerPage
+      key={planId}
+      initialPlanId={planId}
       api={planner}
       calendar={calendar.data}
       activities={activities.data}

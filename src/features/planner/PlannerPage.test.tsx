@@ -278,6 +278,11 @@ describe("PlannerPage", () => {
     );
 
     await waitFor(() => expect(api.createPlan).toHaveBeenCalledOnce());
+    expect(await screen.findByText(m.planner_saved_status())).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      within(editor!).getByLabelText(m.planner_form_plan_title()),
+    ).toHaveValue("");
     expect(api.createPlan).toHaveBeenCalledWith(
       expect.objectContaining({
         localDate: "2026-09-21",
