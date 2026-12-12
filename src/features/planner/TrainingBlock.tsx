@@ -21,7 +21,7 @@ export function TrainingBlock({
   ask?: (() => void) | undefined;
   start: string;
   scenario?: Scenario | undefined;
-  api: PlannerApi;
+  api: Pick<PlannerApi, "applyBatch">;
   calendar: PlannerCalendar;
   saved: (key: string, count: number) => void;
 }) {
