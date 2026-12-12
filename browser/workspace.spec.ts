@@ -1,0 +1,179 @@
+import { readFileSync } from "node:fs";
+import { test as base, expect, type Page } from "@playwright/test";
+import en from "../messages/en.json" with { type: "json" };
+import es from "../messages/es.json" with { type: "json" };
+import gl from "../messages/gl.json" with { type: "json" };
+import { responses } from "./fixtures";
+
+const font = readFileSync(
+  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+  "base64",
+);
+const test = base.extend({
+  page: async ({ page, baseURL }, runTest) => {
+    const failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    page.on("console", (event) => {
+      if (event.type() === "error") failures.push(event.text());
+    });
+    await page.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === baseURL) return route.continue();
+      failures.push(url.origin);
+      await route.abort();
+    });
+    await page.clock.setFixedTime(new Date("2026-03-18T08:00:00Z"));
+    await runTest(page);
+    expect(failures).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(page.viewportSize()!.width);
+  },
+});
+
+async function open(page: Page, path: string, language = "en", empty = false) {
+  await page.addInitScript(
+    ({ data, language, font }) => {
+      localStorage.setItem("PARAGLIDE_LOCALE", language);
+      document.fonts.add(
+        new FontFace("Inter", "url(data:font/woff2;base64," + font + ")", {
+          weight: "100 900",
+        }),
+      );
+      Object.assign(window, {
+        isTauri: true,
+        __TAURI_INTERNALS__: {
+          transformCallback: () => 1,
+          unregisterCallback: () => undefined,
+          invoke: (name: string, args: Record<string, unknown>) => {
+            if (
+              name === "accept_coach_proposal" &&
+              args.proposalId === "proposal" &&
+              args.expectedCalendarRevision === 1
+            ) {
+              Object.assign(data.coach_conversation_detail.proposals[0], {
+                status: "accepted",
+                applyCalendarRevision: 2,
+              });
+              return Promise.resolve({
+                proposalId: "proposal",
+                calendarRevision: 2,
+                plans: [],
+                deletedPlanIds: [],
+              });
+            }
+            if (!Object.hasOwn(data, name)) {
+              console.error("Missing fixture for " + name);
+              throw new Error(name);
+            }
+            return Promise.resolve(
+              structuredClone(data[name as keyof typeof data]),
+            );
+          },
+        },
+      });
+    },
+    { data: responses(empty), language, font },
+  );
+  await page.goto("/#" + path);
+  await expect(page.locator("html")).toHaveAttribute("lang", language);
+  await page.evaluate(() =>
+    document.fonts.load("16px Inter").then(() => undefined),
+  );
+}
+
+for (const [locale, width, messages] of [
+  ["es", 320, es],
+  ["gl", 390, gl],
+  ["en", 1440, en],
+] as const) {
+  test("six-week calendar in " + locale, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/plan", locale);
+    const grid = page.getByRole("region", { name: messages.month_calendar });
+    const cells = grid.locator("button[data-date]");
+    await expect(cells).toHaveCount(42);
+    if (locale === "gl") {
+      await expect(grid).toContainText("marzo de 2026");
+      await expect(
+        grid.locator('[data-date="2026-03-18"]'),
+      ).toHaveAccessibleName(/mércores, 18 de marzo de 2026/);
+    }
+    await expect(grid.getByRole("button", { pressed: true })).toHaveAttribute(
+      "data-date",
+      "2026-03-18",
+    );
+    expect(
+      await cells.evaluateAll((days) =>
+        days.every((day) => {
+          const r = day.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth && r.height >= 44;
+        }),
+      ),
+    ).toBe(true);
+    await expect(grid).toHaveScreenshot("month-" + locale + ".png");
+    await grid.getByRole("button", { name: messages.v_cal_pick }).click();
+    await grid.locator("input[type=date]").fill("2026-12-31");
+    const last = grid.locator('[data-date="2026-12-31"][aria-pressed=true]');
+    await last.press("ArrowRight");
+    await expect(
+      grid.locator('[data-date="2027-01-01"][aria-pressed=true]'),
+    ).toBeFocused();
+  });
+}
+
+for (const empty of [true, false]) {
+  test(empty ? "first visit" : "next session", async ({ page }) => {
+    await open(page, "/", "en", empty);
+    const hero = page.locator(".session-hero");
+    await expect(hero).toContainText(empty ? en.ux_welcome : "Easy run");
+    await expect(hero).toHaveScreenshot(
+      empty ? "welcome.png" : "next-session.png",
+    );
+  });
+}
+
+test("block review leaves an occupied day unchecked", async ({ page }) => {
+  await open(page, "/plan");
+  await page.getByText(en.rd_block, { exact: true }).click();
+  await page.getByLabel(en.rd_block_title).fill("Spring walks");
+  await page.getByLabel(en.rd_block_sport).selectOption("walking");
+  await page.getByText(en.rd_preview_block).click();
+  const review = page
+    .getByRole("heading", { name: en.rd_block_review })
+    .locator("..");
+  await expect(review.getByRole("checkbox")).toHaveCount(4);
+  await expect(review.getByRole("checkbox").first()).not.toBeChecked();
+  await expect(review).toHaveScreenshot("block.png");
+});
+
+test("recorded pace and heart rate chart", async ({ page }) => {
+  await open(page, "/activities/run");
+  const charts = page.getByRole("region", { name: en.chart_activity_title });
+  await expect(charts.locator("canvas").first()).toBeVisible();
+  await expect(charts).toHaveScreenshot("chart.png");
+});
+
+test("review a Coach proposal and see undo after approval", async ({
+  page,
+}) => {
+  await open(page, "/coach?conversation=week");
+  const card = page.getByRole("region", { name: en.coach_proposal_label });
+  await expect(card).toHaveScreenshot("proposal.png");
+  await card.getByRole("button", { name: en.coach_proposal_accept }).click();
+  await expect(
+    card.getByRole("button", { name: en.coach_proposal_undo }),
+  ).toBeEnabled();
+});
+
+test("find backup and restore actions", async ({ page }) => {
+  await open(page, "/settings", "es");
+  await page.locator("#settings-data").click();
+  await expect(
+    page.getByText(es.settings_workspace_restore_button, { exact: true }),
+  ).toBeVisible();
+  const backup = page
+    .getByRole("heading", { name: es.ux_recovery_copy })
+    .locator("..");
+  await expect(backup).toHaveScreenshot("backup.png");
+});

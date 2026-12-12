@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Temporal } from "temporal-polyfill";
 
 import { Button } from "@/components/ui/button";
-import { formattingLocale } from "@/lib/locale";
-import { formatLocalDateWithYear } from "@/lib/date";
+import { weekday, formatLocalDateWithYear } from "@/lib/date";
 import type { PlannerApi, PlannerCalendar, NewPlan } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
 
@@ -129,9 +128,7 @@ export function TrainingBlock({
                   }
                   value={i}
                 />
-                {anchor
-                  .add({ days: i })
-                  .toLocaleString(formattingLocale(), { weekday: "short" })}
+                {weekday(anchor.add({ days: i }))}
               </label>
             ))}
           </div>

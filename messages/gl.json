@@ -1327,5 +1327,83 @@
   "month_calendar": "Calendario de adestramento",
   "month_logged": "Rexistradas · {total}",
   "month_planned": "Previstas · {total}",
-  "month_closed": "Plans pechados · {total}"
+  "month_closed": "Plans pechados · {total}",
+  "date_month_long": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "xaneiro",
+        "index=n2": "febreiro",
+        "index=n3": "marzo",
+        "index=n4": "abril",
+        "index=n5": "maio",
+        "index=n6": "xuño",
+        "index=n7": "xullo",
+        "index=n8": "agosto",
+        "index=n9": "setembro",
+        "index=n10": "outubro",
+        "index=n11": "novembro",
+        "index=n12": "decembro",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_month_short": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "xan.",
+        "index=n2": "feb.",
+        "index=n3": "mar.",
+        "index=n4": "abr.",
+        "index=n5": "maio",
+        "index=n6": "xuño",
+        "index=n7": "xul.",
+        "index=n8": "ago.",
+        "index=n9": "set.",
+        "index=n10": "out.",
+        "index=n11": "nov.",
+        "index=n12": "dec.",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_weekday_long": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "luns",
+        "index=n2": "martes",
+        "index=n3": "mércores",
+        "index=n4": "xoves",
+        "index=n5": "venres",
+        "index=n6": "sábado",
+        "index=n7": "domingo",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_weekday_short": [
+    {
+      "declarations": ["input index"],
+      "selectors": ["index"],
+      "match": {
+        "index=n1": "luns",
+        "index=n2": "mar.",
+        "index=n3": "mér.",
+        "index=n4": "xov.",
+        "index=n5": "ven.",
+        "index=n6": "sáb.",
+        "index=n7": "dom.",
+        "index=*": "{index}"
+      }
+    }
+  ],
+  "date_day_month": "{day} de {month}",
+  "date_short_year": "{day} de {month} de {year}",
+  "date_month_year": "{month} de {year}",
+  "date_full": "{weekday}, {day} de {month} de {year}"
 }
