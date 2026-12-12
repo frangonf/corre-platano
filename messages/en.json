@@ -1188,5 +1188,19 @@
   "rd_encrypt_now": "Save encrypted backup",
   "rd_decrypt": "Restore encrypted backup",
   "rd_restore_help": "To restore, enter the passphrase once. A successful restore replaces this library.",
-  "rd_secret_failure": "Could not finish. Check the passphrase, backup file, available space and active imports."
+  "rd_secret_failure": "Could not finish. Check the passphrase, backup file, available space and active imports.",
+  "rd_near": "Nearby workout sync",
+  "rd_near_scope": "Only pair your own trusted devices. Both send missing original files, including GPS, health data and device IDs. App notes, plans, keys and deletions stay local.",
+  "rd_host": "Host",
+  "rd_join": "Join",
+  "rd_local_ip": "This device’s private Wi-Fi IPv4 address",
+  "rd_invitation": "Full invitation from your other device",
+  "rd_pair_help": "Use the same private network. Keep the invitation secret and enter it on your other device within two minutes.",
+  "rd_offer": "Create one-time invitation",
+  "rd_accept": "Sync both ways",
+  "rd_stop": "Stop sync",
+  "rd_wait": "Waiting for both devices to finish…",
+  "rd_synced": "Files sent · {sent} / Received · {received}",
+  "rd_more": "More workouts remain. Pair again to continue.",
+  "rd_near_failed": "Sync stopped or incomplete. Check Activities and use a new invitation to retry."
 }

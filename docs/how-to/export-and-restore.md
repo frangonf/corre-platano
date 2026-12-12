@@ -8,6 +8,14 @@ Choose **Encrypted backup**, enter and repeat a long unique passphrase of at lea
 
 The encrypted file uses the [age format](https://age-encryption.org/v1) with a passphrase and scrypt work factor 16. The same validated library archive is inside. Private app storage temporarily holds plaintext during export and restore. The working database, readable exports and existing backups remain unchanged. Encryption protects the exported file only. Test recovery independently before relying on it.
 
+## Sync original workouts nearby
+
+On two trusted devices on the same private network, open **Nearby workout sync**. On the first device select **Host**, enter its private IPv4 address from Wi-Fi settings and create an invitation. On the second device select **Join**, enter the entire invitation and start sync. Protect the invitation like a password. It permits a single connection within two minutes. Stop or leave the page to end the offer.
+
+Both devices exchange missing active original files, including any embedded locations, timestamps, identifiers and health data. They keep separate app notes, manual entries, deletions, plans, keys and conversations. Files with removed or unselected sessions stay out. The app checks SHA-256 digests and runs normal imports. Review possible duplicates in Activities. A transfer can add some files before interruption. Retry with a fresh invitation. Each direction accepts up to 128 files or 64 MiB per pass, 32 MiB per file, with up to 50,000 eligible files per catalog.
+
+This experimental path uses [Noise](https://noiseprotocol.org/noise.html) NNpsk0 with an ephemeral invitation on a direct TCP connection. Network observers can still see addresses and traffic volume. Test with synthetic workouts before trusting either device. There is no background sync or relay.
+
 ## Read the data outside CorrePlatano
 
 Choose **Export my data**. Extract the ZIP and open README.md. CSV files summarize active FIT sessions. Use JSON for exact notes, missing values, manual entries, metric provenance, plans, links and tracking history. Conversation numbers correspond to the order in conversations.json. Original workout filenames are their SHA-256 digests. The manifest lists each payload's size and digest.
