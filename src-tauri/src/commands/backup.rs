@@ -51,6 +51,23 @@ mod tests {
     }
 
     #[test]
+    fn startup_removes_only_disposable_database_copies() {
+        let root = tempfile::tempdir().unwrap();
+        let db = stage_database(root.path()).unwrap().keep();
+        drop(crate::storage::LibraryStorage::open(&db, "UTC").unwrap());
+        fs::write(db.join("library.sqlite3-wal"), b"unfinished").unwrap();
+        let unknown = stage_database(root.path()).unwrap().keep();
+        fs::create_dir(unknown.join("originals")).unwrap();
+        fs::write(unknown.join("originals/keep.fit"), b"keep").unwrap();
+        let _library = crate::storage::LibraryStorage::open(root.path(), "UTC").unwrap();
+        assert!(!db.exists());
+        assert_eq!(
+            fs::read(unknown.join("originals/keep.fit")).unwrap(),
+            b"keep"
+        );
+    }
+
+    #[test]
     fn overlapping_restore_staging_keeps_each_selected_input() {
         let root = tempfile::tempdir().unwrap();
         let first = stage_snapshot(root.path(), &b"first archive"[..]).unwrap();
@@ -81,6 +98,32 @@ fn create_staging(root: &Path, prefix: &str) -> io::Result<tempfile::TempDir> {
     Ok(temporary)
 }
 
+const DATABASE_STAGING: &str = "snapshot-db-";
+
+pub(crate) fn stage_database(root: &Path) -> io::Result<tempfile::TempDir> {
+    create_staging(root, DATABASE_STAGING)
+}
+
+fn known_database_entry(child: &fs::DirEntry) -> io::Result<bool> {
+    let kind = child.file_type()?;
+    let name = child.file_name();
+    if kind.is_dir() {
+        return Ok((name == "originals" || name == "import-staging")
+            && fs::read_dir(child.path())?.next().is_none());
+    }
+    Ok(kind.is_file()
+        && [
+            STAGING_MARKER,
+            ".workspace.lock",
+            "library.sqlite3",
+            "library.sqlite3-wal",
+            "library.sqlite3-shm",
+            "library.sqlite3-journal",
+        ]
+        .iter()
+        .any(|allowed| name == *allowed))
+}
+
 pub(crate) fn cleanup_abandoned_staging(root: &Path) -> io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
@@ -88,7 +131,8 @@ pub(crate) fn cleanup_abandoned_staging(root: &Path) -> io::Result<()> {
         let Some(name) = name.to_str() else { continue };
         let suffix = name
             .strip_prefix("snapshot-export-")
-            .or_else(|| name.strip_prefix("snapshot-restore-"));
+            .or_else(|| name.strip_prefix("snapshot-restore-"))
+            .or_else(|| name.strip_prefix(DATABASE_STAGING));
         if !suffix.is_some_and(|value| {
             value.len() == 6 && value.bytes().all(|byte| byte.is_ascii_alphanumeric())
         }) || !entry.file_type()?.is_dir()
@@ -106,11 +150,15 @@ pub(crate) fn cleanup_abandoned_staging(root: &Path) -> io::Result<()> {
         let mut safe = true;
         for child in fs::read_dir(&path)? {
             let child = child?;
-            if ![STAGING_MARKER, "snapshot", "snapshot.tmp"]
-                .iter()
-                .any(|name| child.file_name() == *name)
-                || !child.file_type()?.is_file()
-            {
+            let known = if name.starts_with(DATABASE_STAGING) {
+                known_database_entry(&child)?
+            } else {
+                child.file_type()?.is_file()
+                    && [STAGING_MARKER, "snapshot", "snapshot.tmp"]
+                        .iter()
+                        .any(|name| child.file_name() == *name)
+            };
+            if !known {
                 safe = false;
                 break;
             }

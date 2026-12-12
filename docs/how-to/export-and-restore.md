@@ -9,7 +9,7 @@ Choose **Export my data**. Extract the ZIP and open README.md. CSV files summari
 ## Move or recover a library
 
 1. Choose **Back up library** and save a new `.correplatano-backup` file. A readable ZIP cannot be restored. Keep the backup under 2 GiB with a database up to 512 MiB and individual originals up to 32 MiB.
-2. On a clean test installation, stop active coaching and imports. **Restore library replaces the destination library.** Save any existing data first. Choose the backup and wait for confirmation. If the library is busy, close the activity being read and retry. After an interruption, relaunch to let recovery finish before trying again.
+2. On a clean test installation, stop active coaching and imports. **Restore library replaces the destination library.** Save any existing data first. Choose the backup, review the warning and select **Replace library**. Select **Keep current library** to cancel. Wait for the restore confirmation. If the library is busy, close the activity being read and retry. After an interruption, relaunch to let recovery finish before trying again.
 3. Restart, check a known original, profile, note, linked plan, goal, shoe mileage and conversation. Verify the destination's coach sharing choices. The source's API key is excluded. On a clean device enter it separately if you want to use coaching.
 4. Check the map inventory in the backup's manifest.json under `mapPacks`, or in the readable ZIP under `maps/manifest.json`. Maps stay on the destination. Bundled maps come with Android builds. Keep a separate copy of any installed vector pack, then [verify and add it again](prepare-and-verify-offline-maps.md) if needed. An unavailable inventory means the app could not inspect local packs during backup.
 
