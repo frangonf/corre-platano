@@ -67,6 +67,26 @@ async function open(
               calendar.calendarRevision = 2;
               return Promise.resolve(structuredClone(data.planning_context));
             }
+            if (
+              name === "update_plan" &&
+              args.planId === "plan-2" &&
+              args.expectedPlanRevision === 1 &&
+              args.expectedCalendarRevision === calendar.calendarRevision &&
+              args.idempotencyKey
+            ) {
+              const { plan } = args.input as {
+                plan: { title: string; localDate: string };
+              };
+              const row = calendar.plans.find((p) => p.id === args.planId);
+              if (row && row.localDate === plan.localDate) {
+                Object.assign(row, { title: plan.title, rowRevision: 2 });
+                calendar.calendarRevision++;
+                return Promise.resolve({
+                  plan: structuredClone(row),
+                  calendarRevision: calendar.calendarRevision,
+                });
+              }
+            }
             const candidate = calendar.plans.find((p) => p.id === "recorded");
             if (
               name === "link_plan_actual" &&
@@ -392,4 +412,46 @@ test("a short screen defers the map until requested and skips terrain without a 
   await expect(page.getByText(en.activities_route_unavailable)).toBeVisible();
   expect(await calls("activity_route")).toBe(1);
   expect(await calls("activity_terrain_profile")).toBe(0);
+});
+test("inspect week volume, an athlete phase and an event before editing a session from the month", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page, "/plan");
+  await page.getByText(en.planner_context_heading, { exact: true }).click();
+  await page.getByRole("button", { name: en.phase_add }).click();
+  await page.getByLabel(en.phase_name).fill("Spring base");
+  await page.getByLabel(en.phase_from).fill("2026-03-09");
+  await page.getByLabel(en.phase_to).fill("2026-03-29");
+  await page
+    .getByLabel(en.planner_context_key_dates)
+    .fill("2026-03-22 River 10K");
+  await page.getByRole("button", { name: en.planner_context_save }).click();
+  const week = page.getByRole("region", { name: en.overview_calendar });
+  await expect(week).toContainText("Spring base · Week 2 of 3");
+  await expect(week).toContainText("Days left · 4");
+  await expect(week).toContainText("90:00");
+  await expect(week).toContainText("40:00 · 6.00 km");
+  await week.evaluate((el) =>
+    el.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(week).toHaveScreenshot("month-overview.png");
+  await week.getByRole("button", { name: en.overview_next }).click();
+  await expect(week).toContainText("Spring base · Week 3 of 3");
+  await week.getByRole("button", { name: en.overview_back }).click();
+  await week.getByRole("button", { name: /Edit Long run/ }).click();
+  const actions = page.getByRole("group", { name: "Actions for Long run" });
+  const title = actions.getByLabel(en.planner_form_plan_title);
+  await expect(title).toBeFocused();
+  await title.fill("Coastal loop");
+  await week.getByRole("button", { name: /Edit Long run/ }).click();
+  await expect(title).toHaveValue("Coastal loop");
+  await actions.getByRole("button", { name: en.planner_edit_save }).click();
+  await expect(
+    week.getByRole("button", { name: /Edit Coastal loop/ }),
+  ).toBeVisible();
+  await expect(page.locator('[data-date="2026-03-22"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

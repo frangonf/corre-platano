@@ -1,8 +1,10 @@
 mod reconcile;
+mod weeks;
 use chrono::{NaiveDate, NaiveTime};
 pub use reconcile::ReconcileWorkout;
 use rusqlite::{OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
+pub use weeks::WeekVolume;
 
 use crate::{
     coach::{ConsentCategory, ConsentSnapshot, context::union_categories},
@@ -381,6 +383,7 @@ pub struct CalendarActualActivity {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlannerCalendar {
+    pub weeks: std::collections::BTreeMap<String, WeekVolume>,
     pub calendar_revision: i64,
     pub plans: Vec<Plan>,
     pub templates: Vec<PlanTemplate>,
@@ -413,7 +416,16 @@ pub struct CoachProposalUndoResult {
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TrainingPhase {
+    pub start: String,
+    pub end: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PlanningContextInput {
+    pub phases: Option<Vec<TrainingPhase>>,
     /// Omission preserves rules for clients that only edit the free-text fields.
     pub unavailable_weekdays: Option<Vec<u8>>,
     pub availability: Vec<String>,
@@ -425,6 +437,7 @@ pub struct PlanningContextInput {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanningContext {
+    pub phases: Vec<TrainingPhase>,
     pub unavailable_weekdays: Vec<u8>,
     pub availability: Vec<String>,
     pub key_dates: Vec<String>,
@@ -490,7 +503,9 @@ impl LibraryStorage {
     pub fn planning_context(&self) -> Result<PlanningContext, StorageError> {
         self.connection()?.query_row(
             "SELECT availability_json, key_dates_json, preferences, constraints_text, row_revision,
-                (SELECT json_group_array(weekday) FROM (SELECT weekday FROM planning_days_off ORDER BY weekday))
+                (SELECT json_group_array(weekday) FROM (SELECT weekday FROM planning_days_off ORDER BY weekday)),
+                (SELECT json_group_array(json_object('start', start_date, 'end', end_date, 'name', name))
+                 FROM (SELECT * FROM planning_phases ORDER BY start_date))
              FROM planning_context WHERE singleton = 1",
             [],
             |row| {
@@ -503,12 +518,15 @@ impl LibraryStorage {
                     row.get(3)?,
                     row.get(4)?,
                     row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
                 ))
             },
         )
         .map_err(StorageError::from)
-        .and_then(|(availability, key_dates, preferences, constraints, row_revision, days)| {
+        .and_then(|(availability, key_dates, preferences, constraints, row_revision, days, phases)| {
             Ok(PlanningContext {
+                phases: serde_json::from_str(&phases)
+                    .map_err(|error| StorageError::new(error.to_string()))?,
                 unavailable_weekdays: serde_json::from_str(&days)
                     .map_err(|error| StorageError::new(error.to_string()))?,
                 availability: serde_json::from_str(&availability)
@@ -577,6 +595,36 @@ impl LibraryStorage {
             transaction.execute("DELETE FROM planning_days_off", [])?;
             for day in days {
                 transaction.execute("INSERT INTO planning_days_off(weekday) VALUES (?1)", [day])?;
+            }
+        }
+        if let Some(phases) = &input.phases {
+            if phases.len() > 50 {
+                return Err(StorageError::new("too many training phases"));
+            }
+            let mut sorted = phases.iter().collect::<Vec<_>>();
+            sorted.sort_by_key(|phase| &phase.start);
+            transaction.execute("DELETE FROM planning_phases", [])?;
+            let mut last_end = None;
+            for phase in sorted {
+                let name = clean_optional(&Some(phase.name.clone()), 80, "training phase")?
+                    .ok_or_else(|| StorageError::new("empty training phase"))?;
+                let start = validate_date(&phase.start)?;
+                let end = validate_date(&phase.end)?;
+                if phase.start.len() != 10
+                    || phase.end.len() != 10
+                    || start.to_string() != phase.start
+                    || end.to_string() != phase.end
+                    || phase.start.starts_with("0000")
+                    || start > end
+                    || last_end.is_some_and(|last| last >= start)
+                {
+                    return Err(StorageError::new("invalid or overlapping training phase"));
+                }
+                transaction.execute(
+                    "INSERT INTO planning_phases(start_date,end_date,name) VALUES(?1,?2,?3)",
+                    params![phase.start, phase.end, name],
+                )?;
+                last_end = Some(end);
             }
         }
         // A preview made before a schedule edit must not be applied afterwards.
@@ -2489,6 +2537,7 @@ impl LibraryStorage {
         let manual_activities = load_manual_activities(&connection, range_start, range_end)?;
         let actual_activities = load_calendar_actuals(&connection, range_start, range_end)?;
         Ok(PlannerCalendar {
+            weeks: weeks::by_week(&plans, &actual_activities)?,
             calendar_revision,
             plans,
             templates,

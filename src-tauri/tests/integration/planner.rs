@@ -126,9 +126,15 @@ fn stores_local_planning_context_with_revision_checks() {
     let context = storage.planning_context().expect("empty context");
     assert_eq!(context.row_revision, 0);
 
+    let base = corre_platano_lib::planner::TrainingPhase {
+        start: "2026-09-01".into(),
+        end: "2026-09-30".into(),
+        name: "Base".into(),
+    };
     let saved = storage
         .update_planning_context(
             &PlanningContextInput {
+                phases: Some(vec![base.clone()]),
                 unavailable_weekdays: Some(vec![7, 5]),
                 availability: vec!["Tuesday evening".to_owned(), "Sunday morning".to_owned()],
                 key_dates: vec!["2026-11-08 Valencia 10K".to_owned()],
@@ -151,6 +157,7 @@ fn stores_local_planning_context_with_revision_checks() {
             storage
                 .update_planning_context(
                     &PlanningContextInput {
+                        phases: None,
                         unavailable_weekdays: Some(days),
                         availability: vec![],
                         key_dates: vec![],
@@ -165,18 +172,38 @@ fn stores_local_planning_context_with_revision_checks() {
         assert_eq!(storage.calendar_revision().unwrap(), 1);
     }
     let mut notes_only = PlanningContextInput {
+        phases: None,
         unavailable_weekdays: None,
         availability: Vec::new(),
         key_dates: Vec::new(),
         preferences: Some("Short runs".to_owned()),
         constraints: None,
     };
+    assert_eq!(saved.phases, std::slice::from_ref(&base));
+    for invalid in [
+        vec![base.clone(), base.clone()],
+        vec![corre_platano_lib::planner::TrainingPhase {
+            end: "2026-08-31".into(),
+            ..base.clone()
+        }],
+    ] {
+        let input = PlanningContextInput {
+            phases: Some(invalid),
+            ..notes_only.clone()
+        };
+        assert!(storage.update_planning_context(&input, 1).is_err());
+        assert_eq!(storage.planning_context().unwrap(), saved);
+        assert_eq!(storage.calendar_revision().unwrap(), 1);
+    }
     assert!(storage.update_planning_context(&notes_only, 0).is_err());
     let edited = storage.update_planning_context(&notes_only, 1).unwrap();
     assert_eq!(edited.unavailable_weekdays, [5, 7]);
+    assert_eq!(edited.phases, [base]);
+    notes_only.phases = Some(vec![]);
     notes_only.unavailable_weekdays = Some(vec![]);
     let cleared = storage.update_planning_context(&notes_only, 2).unwrap();
     assert!(cleared.unavailable_weekdays.is_empty());
+    assert!(cleared.phases.is_empty());
 }
 
 #[test]
@@ -205,6 +232,11 @@ fn creates_a_week_as_one_atomic_idempotent_batch() {
     let before = storage
         .planner_calendar("2026-09-01", "2026-10-01")
         .expect("before");
+    let week = serde_json::to_value(&before.weeks["2026-09-21"]).unwrap();
+    assert_eq!(week["planned"], 2);
+    assert_eq!(week["plannedSeconds"], 7800.0);
+    assert_eq!(week["recorded"], 0);
+    assert!(week["plannedMetres"].is_null());
     let mut invalid = simple_plan("2026-09-22", "Invalid", 1_200.0);
     invalid.local_date = "not-a-date".to_owned();
     assert!(

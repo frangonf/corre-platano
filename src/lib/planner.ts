@@ -130,7 +130,16 @@ export type CalendarActualActivity = {
   linkedPlanId?: string | null;
 };
 
+export type WeekVolume = {
+  planned: number;
+  recorded: number;
+  plannedSeconds: number | null;
+  recordedSeconds: number | null;
+  plannedMetres: number | null;
+  recordedMetres: number | null;
+};
 export type PlannerCalendar = {
+  weeks?: Record<string, WeekVolume>;
   calendarRevision: number;
   plans: Plan[];
   templates: PlanTemplate[];
@@ -178,7 +187,9 @@ export type PlannerBatchResult = {
   plans: Plan[];
 };
 
+export type TrainingPhase = { start: string; end: string; name: string };
 export type PlanningContext = {
+  phases?: TrainingPhase[];
   unavailableWeekdays?: number[];
   availability: string[];
   keyDates: string[];

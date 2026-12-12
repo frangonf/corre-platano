@@ -20,6 +20,16 @@ export function ScheduleEditor({
   save: (input: PlanningContextInput) => Promise<void>;
 }) {
   const [dates, setDates] = useState(context.keyDates.join("\n"));
+  const [phases, setPhases] = useState(context.phases ?? []);
+  const ordered = [...phases].sort((a, b) => a.start.localeCompare(b.start));
+  const invalidPhase = ordered.some(
+    (p, i) =>
+      !p.name.trim() ||
+      !p.start ||
+      !p.end ||
+      p.end < p.start ||
+      (i > 0 && ordered[i - 1]!.end >= p.start),
+  );
   const [day, setDay] = useState("");
   const [failed, setFailed] = useState(false);
   const lines = (value: string) =>
@@ -46,13 +56,14 @@ export function ScheduleEditor({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy) return;
+          if (busy || invalidPhase) return;
           const data = new FormData(event.currentTarget);
           setFailed(false);
           void save({
             unavailableWeekdays: data.getAll("off").map(Number),
             availability: lines(formString(data, "availability")),
             keyDates: withDay(),
+            ...(context.phases || phases.length ? { phases: ordered } : {}),
             preferences: formString(data, "preferences"),
             constraints: formString(data, "constraints"),
           }).catch(() => setFailed(true));
@@ -129,6 +140,72 @@ export function ScheduleEditor({
               className={field}
             />
           </label>
+          <div className="space-y-2">
+            <h3 className="font-semibold">{m.phase_heading()}</h3>
+            {phases.map((phase, i) => {
+              const change = (patch: Partial<typeof phase>) =>
+                setPhases(
+                  phases.map((p, j) => (j === i ? { ...p, ...patch } : p)),
+                );
+              return (
+                <fieldset
+                  key={i}
+                  className="grid min-w-0 gap-2 rounded-xl bg-white/5 p-3"
+                >
+                  <label>
+                    {m.phase_name()}
+                    <input
+                      className={field}
+                      required
+                      maxLength={80}
+                      value={phase.name}
+                      onChange={(event) =>
+                        change({ name: event.currentTarget.value })
+                      }
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {(["start", "end"] as const).map((key) => (
+                      <label key={key} className="min-w-0 flex-[1_1_10rem]">
+                        {key === "start" ? m.phase_from() : m.phase_to()}
+                        <input
+                          className={field}
+                          type="date"
+                          required
+                          min="0001-01-01"
+                          max="9999-12-31"
+                          value={phase[key]}
+                          onChange={(event) =>
+                            change({ [key]: event.currentTarget.value })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPhases(phases.filter((_, j) => i !== j))}
+                  >
+                    {m.phase_remove()}
+                  </Button>
+                </fieldset>
+              );
+            })}
+            {invalidPhase && (
+              <p className="text-sm text-yellow-200">{m.phase_invalid()}</p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={phases.length >= 50}
+              onClick={() =>
+                setPhases([...phases, { name: "", start: "", end: "" }])
+              }
+            >
+              {m.phase_add()}
+            </Button>
+          </div>
           <label>
             {m.planner_context_preferences()}
             <textarea
@@ -150,7 +227,9 @@ export function ScheduleEditor({
               {m.rd_apply_error()}
             </p>
           )}
-          <Button type="submit">{m.planner_context_save()}</Button>
+          <Button disabled={invalidPhase} type="submit">
+            {m.planner_context_save()}
+          </Button>
         </fieldset>
       </form>
     </details>
