@@ -1237,5 +1237,19 @@
   "v_hc_saved": "Saved to your calendar",
   "v_hc_add": "Save elapsed time",
   "v_hc_conflict": "Same sport on this date · {times}",
-  "v_hc_other": "Save as separate session"
+  "v_hc_other": "Save as separate session",
+  "v_replan": "Review {title} from {date}",
+  "v_buffer": "No matching session that day. {date} has no entries and both adjacent days are open. Check your commitments before moving the original workout.",
+  "v_full": "No open day with space on both sides in the next seven days. Review the original plan.",
+  "v_original": "View original day",
+  "v_move": "Move to {date}",
+  "v_model": "Your last 13 weeks",
+  "v_typical": "Last 7 days · {time} · typical week {median}",
+  "v_load": "Effort load · {now} · typical {median}",
+  "v_confidence": "{rated} of {total} sessions rated with time · {complete} of 12 earlier weeks with complete effort data",
+  "v_method": "Weekly time and minutes × perceived effort for imported sessions. Each median requires at least three active weeks with complete data for that measure. Missing ratings leave gaps. Load alone cannot predict fatigue.",
+  "v_terrain": "Median {pace} / km · {n} matches within 5 m of ascent per km",
+  "v_climb": "Similar climb",
+  "v_change": "Last half minus first half by lap count · {seconds} s/km. Weighted by distance, excluding the middle lap if odd. Negative means faster.",
+  "v_intervals": "Possible intervals on laps {numbers}. Repeated similar distances alternate with laps taking at least 15% longer per km."
 }

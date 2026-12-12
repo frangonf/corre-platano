@@ -7,10 +7,25 @@ import {
   formatDuration,
   formatSport,
 } from "@/features/activities/format";
+import { formatDecimal } from "@/lib/locale";
 import { formatLocalDateWithYear } from "@/lib/date";
 import { m } from "@/paraglide/messages.js";
 type Comparison = { id: string; date: string; pace: number; metres: number };
+type Week = {
+  start: string;
+  sessions: number;
+  rated: number;
+  duration: number | null;
+  load: number | null;
+};
 type Report = {
+  weeks: Week[];
+  typicalTime: number | null;
+  typicalLoad: number | null;
+  intervals: number[];
+  paceChange: number | null;
+  terrain: string[];
+  terrainMedian: number | null;
   sport: string;
   days: [string, number][];
   active: number;
@@ -22,6 +37,58 @@ type Report = {
   evidence: Comparison[];
   splits: { ordinal: number; metres: number; pace: number }[];
 };
+function TrainingLoad({ report }: { report: Report }) {
+  const week = report.weeks.at(-1)!;
+  const prior = report.weeks.slice(0, -1).filter((w) => w.sessions > 0);
+  const workload = (v: number | null) =>
+    v == null ? "—" : formatDecimal(v, 0);
+  const max = Math.max(1, ...report.weeks.map((w) => w.duration ?? 0));
+  return (
+    <section className="space-y-2 rounded-2xl bg-stone-950 p-4 text-sm">
+      <h3 className="text-base font-bold">{m.v_model()}</h3>
+      <div className="flex h-24 items-end gap-1" aria-hidden="true">
+        {report.weeks.map((w) => (
+          <span
+            className="flex-1 rounded-t bg-teal-400 last:bg-yellow-300"
+            key={w.start}
+            style={{
+              height: Math.max(2, (100 * (w.duration ?? 0)) / max) + "%",
+            }}
+          />
+        ))}
+      </div>
+      <strong className="block">
+        {m.v_typical({
+          time: formatDuration(week.duration),
+          median: formatDuration(report.typicalTime),
+        })}
+      </strong>
+      <p>
+        {m.v_load({
+          now: workload(week.sessions ? week.load : null),
+          median: workload(report.typicalLoad),
+        })}
+      </p>
+      <p>
+        {m.v_confidence({
+          rated: week.rated,
+          total: week.sessions,
+          complete: prior.filter((w) => w.load !== null).length,
+        })}
+      </p>
+      <details>
+        <summary>{m.rd_evidence()}</summary>
+        <p className="py-2 text-stone-400">{m.v_method()}</p>
+        {report.weeks.map((w) => (
+          <p key={w.start}>
+            {formatLocalDateWithYear(w.start)} · {formatDuration(w.duration)} ·{" "}
+            {workload(w.sessions ? w.load : null)}
+          </p>
+        ))}
+      </details>
+    </section>
+  );
+}
 export function Insights({
   day,
   activity,
@@ -77,6 +144,7 @@ export function Insights({
         <p>{m.common_loading()}</p>
       ) : (
         <div className="space-y-3">
+          {!activity && r.weeks.length > 0 && <TrainingLoad report={r} />}
           <p className="text-sm">
             {m.rd_recent_days({ days: r.active, before: r.priorActive })}
           </p>
@@ -124,6 +192,14 @@ export function Insights({
                 })
               : m.rd_need_baseline()}
           </p>
+          {r.terrainMedian != null && (
+            <p>
+              {m.v_terrain({
+                pace: formatDuration(r.terrainMedian),
+                n: r.terrain.length,
+              })}
+            </p>
+          )}
           <p className="text-sm text-stone-300">{m.rd_limits()}</p>
           {!!r.evidence.length && (
             <details>
@@ -135,6 +211,7 @@ export function Insights({
                   params={{ activityId: e.id }}
                   key={e.id}
                 >
+                  {r.terrain.includes(e.id) && <strong>{m.v_climb()}</strong>}
                   {formatLocalDateWithYear(e.date)} · {formatDistance(e.metres)}{" "}
                   · {m.rd_pace({ value: formatDuration(e.pace) })}
                 </Link>
@@ -144,6 +221,20 @@ export function Insights({
           {r.splits.length > 0 && (
             <div>
               <h3 className="font-bold">{m.rd_lap_pace()}</h3>
+              {r.paceChange != null && (
+                <p className="my-2 text-sm">
+                  {m.v_change({
+                    seconds: formatDecimal(r.paceChange, 1, true),
+                  })}
+                </p>
+              )}
+              {r.intervals.length > 0 && (
+                <p className="rounded-xl bg-teal-950 p-3 text-sm">
+                  {m.v_intervals({
+                    numbers: r.intervals.map((i) => i + 1).join(", "),
+                  })}
+                </p>
+              )}
               {r.splits.map((l) => (
                 <div key={l.ordinal} className="my-2 text-sm">
                   <span>

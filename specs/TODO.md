@@ -21,6 +21,8 @@ The owner authorized independent work through S28. S19 on-device inference is ex
 
 - S18 adds explicit [Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started) review on Android 14+. Read the latest 100 exercise records within 28 days and show supported runs and walks. Compare the source package, start, elapsed time and same-day calendar entries before saving a manual summary. FIT remains the detailed source. To validate Zepp, record a known run and walk, verify origin, offset, duplicates and revocation, then repeat after synchronizing the watch. Store declaration, actual Zepp write support and device data remain unverified.
 
+- S20–S22 add 13-week sport-specific baselines, a buffered rescheduling proposal with undo, lap pacing and possible interval recognition, and ascent-matched evidence. RPE load describes recorded training. Fitness, fatigue and race readiness cannot be inferred from it alone. Compare decisions with a real training cycle before accepting these heuristics.
+
 ## Current snapshot
 
 - **IN PROGRESS:** S8 — Integrated personal release (CP-16).
