@@ -6,6 +6,7 @@ pub mod commands;
 pub mod credentials;
 pub mod import;
 mod inbox;
+mod insights;
 pub mod library;
 pub mod maps;
 pub mod metrics;
@@ -85,6 +86,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             review::training_review,
+            insights::training_insights,
             inbox::workout_inbox,
             commands::activities::activity_detail,
             commands::activities::list_activities,
