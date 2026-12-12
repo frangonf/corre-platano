@@ -109,6 +109,18 @@ pub enum DuplicateResolution {
     SameWorkout,
 }
 
+/// One session per accepted import or active manual entry. Keep pending candidates
+/// in the library for review, outside the journal used for training decisions.
+pub(crate) const TRAINING_SESSIONS: &str = "
+    SELECT a.id AS activity_id, 'fit' AS origin, s.local_date, NULL AS local_time,
+           s.sport, s.distance_m, s.timer_seconds AS duration_seconds, a.session_rpe, a.note
+    FROM activities a JOIN source_sessions s ON s.id = a.selected_source_session_id
+    WHERE a.library_status = 'active' AND a.duplicate_status = 'clear'
+      AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
+    UNION ALL
+    SELECT id, 'manual', local_date, local_time, sport, distance_m, duration_seconds, session_rpe, note
+    FROM manual_activities WHERE removed = 0 AND replaced = 0";
+
 impl LibraryStorage {
     pub fn recent_activity_summary(
         &self,
@@ -126,29 +138,15 @@ impl LibraryStorage {
         }
 
         let connection = self.connection()?;
-        let mut statement = connection.prepare(
-            "WITH recent AS (
-                 SELECT s.sport, s.distance_m, s.timer_seconds AS duration_seconds
-                 FROM activities a
-                 JOIN source_sessions s ON s.id = a.selected_source_session_id
-                 WHERE a.library_status = 'active'
-                   AND s.local_date BETWEEN ?1 AND ?2
-                   AND NOT EXISTS(
-                       SELECT 1 FROM activity_removals removal WHERE removal.activity_id = a.id
-                   )
-                 UNION ALL
-                 SELECT manual.sport, manual.distance_m, manual.duration_seconds
-                 FROM manual_activities manual
-                 WHERE manual.removed = 0 AND manual.replaced = 0
-                   AND manual.local_date BETWEEN ?1 AND ?2
-             )
+        let mut statement = connection.prepare(&format!(
+            "WITH recent AS ({TRAINING_SESSIONS})
              SELECT sport, COUNT(*), SUM(distance_m), SUM(duration_seconds),
                     SUM(CASE WHEN distance_m IS NULL THEN 1 ELSE 0 END),
                     SUM(CASE WHEN duration_seconds IS NULL THEN 1 ELSE 0 END)
-             FROM recent
+             FROM recent WHERE local_date BETWEEN ?1 AND ?2
              GROUP BY sport
-             ORDER BY sport",
-        )?;
+             ORDER BY sport"
+        ))?;
         let sports = statement
             .query_map(params![start_date, end_date], |row| {
                 Ok(RecentActivitySportSummary {

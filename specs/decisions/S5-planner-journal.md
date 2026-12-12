@@ -14,7 +14,7 @@ CorrePlatano provides a useful local planner without requiring an AI provider. T
 - Calendar weeks begin on Monday. The initial view is month; the last month/week view and selected date are remembered locally.
 - Month is a compact grid with a selected-day agenda. Week is a mobile-first seven-day list with explicit previous/next controls, including open days rather than an hourly grid. The selected date is shared with the plan editor, and date changes update Schedule-X through its controls plugin without remounting the calendar.
 - Schedule-X is presentation-only. Drag-and-drop is disabled. Moving a plan is an explicit accessible date action routed through Rust.
-- The calendar query projects every active, non-removed FIT activity and every unreplaced manual activity in range as an actual event on its authoritative local date. This projection never creates a plan or link; linking remains explicit. Recorded, manual, and planned events have distinct presentation, unavailable duration or distance remains absent rather than becoming zero, and recorded cards in the weekly list and selected-day agenda open the existing activity detail route.
+- The calendar query projects every active, non-removed import cleared of pending duplicates and every active unreplaced manual activity in range as an actual event on its authoritative local date. This projection never creates a plan or link; linking remains explicit. Recorded, manual, and planned events have distinct presentation, unavailable duration or distance remains absent rather than becoming zero, and recorded cards in the weekly list and selected-day agenda open the existing activity detail route.
 - Plan dates are stable local `YYYY-MM-DD` values. Time is optional. Untimed plans appear as **Any time** and use date-only calendar events. Timed events are projected in the library timezone without changing the stored local date or time.
 - Today may show upcoming planned sessions, but passing a date never changes plan status.
 
@@ -60,7 +60,7 @@ Plans have `planned`, `completed`, `skipped`, or `cancelled` status. The first a
 A basic manual activity stores sport, local date, positive duration, optional local time, distance, session RPE, note, shoe, and plan link.
 
 - It may contribute to plan comparison and the separate session-RPE load series.
-- It does not contribute to FIT-recorded distance goals, achievements, or shoe mileage.
+- [Calendar goals v2](./training-baseline.md) include logged distance and time with missing measurements flagged. Achievements and shoe mileage remain import-only. A manual entry marks the heart-rate series incomplete without contributing a measured heart-rate load.
 - It is presented as `origin: manual` so consumers cannot mistake it for recorded data.
 
 ## Replace with FIT

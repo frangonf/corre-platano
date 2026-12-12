@@ -752,7 +752,7 @@
   "tracking_goal_add_button": "Añadir objetivo",
   "tracking_goal_archive_button": "Archivar",
   "tracking_goal_archive_label": "Archivar objetivo {description}",
-  "tracking_goal_coverage_complete": "Todas las actividades de {sport} importadas en este período incluyen {measure}.",
+  "tracking_goal_coverage_complete": "Todas las actividades de {sport} registradas en este período incluyen {measure}.",
   "tracking_goal_coverage_partial": [
     {
       "declarations": [
@@ -1120,7 +1120,7 @@
   "rd_pace": "{value} / km",
   "rd_median": "Ritmo mediano · {value} / km en {count} entrenamientos anteriores",
   "rd_need_baseline": "La referencia necesita un entrenamiento cronometrado y tres anteriores similares.",
-  "rd_limits": "Solo entrenamientos importados sin duplicados pendientes. Se comparan hasta 10 sesiones anteriores del mismo deporte con una diferencia máxima del 10% en distancia. El terreno, el tiempo y el esfuerzo pueden variar.",
+  "rd_limits": "El ritmo solo se compara entre entrenamientos importados sin duplicados pendientes. Se comparan hasta 10 sesiones anteriores del mismo deporte con una diferencia máxima del 10% en distancia. El terreno, el tiempo y el esfuerzo pueden variar.",
   "rd_evidence": "Ver entrenamientos comparados",
   "rd_lap_pace": "Ritmo por vuelta registrada · barras más largas indican más tiempo por km",
   "rd_split": "Vuelta {n}",
@@ -1236,8 +1236,8 @@
   "v_model": "Tus últimas 13 semanas",
   "v_typical": "Últimos 7 días · {time} · semana habitual {median}",
   "v_load": "Carga percibida · {now} · habitual {median}",
-  "v_confidence": "{rated} de {total} sesiones valoradas con tiempo · {complete} de 12 semanas previas con esfuerzo completo",
-  "v_method": "Tiempo semanal y minutos × esfuerzo percibido de sesiones importadas. Cada mediana requiere al menos tres semanas activas con datos completos de esa medida. Las valoraciones ausentes dejan huecos. La carga por sí sola no predice la fatiga.",
+  "v_confidence": "{rated} de {total} sesiones valoradas con tiempo · 12 semanas anteriores · {timed} con tiempo, {complete} con tiempo y esfuerzo",
+  "v_method": "Esfuerzo semanal en minutos × RPE de cada sesión. Se usa el cronómetro en las importaciones y el tiempo registrado en las entradas manuales, con pausas en Health Connect. Cada mediana requiere al menos tres semanas activas con datos completos de esa medida. Las valoraciones ausentes dejan huecos. La carga por sí sola no predice la fatiga.",
   "v_terrain": "Mediana {pace} / km · {n} coincidencias con una diferencia de hasta 5 m de ascenso por km",
   "v_climb": "Ascenso similar",
   "v_change": "Última mitad menos primera por vueltas · {seconds} s/km. Ponderado por distancia, sin la vuelta central si son impares. Negativo indica más rapidez.",
@@ -1331,5 +1331,10 @@
   "v_cal_multiple": "Eventos de día completo y de varios días",
   "v_cal_events": "Mostrar {n} eventos más del {date}",
   "v_cal_event": "Mostrar otro evento del {date}",
-  "v_cal_week": "Semana {week}"
+  "v_cal_week": "Semana {week}",
+  "training_no_hr": "Aún no hay carga por pulso disponible. Revisa tu perfil y el pulso registrado o elige el RPE de sesión si has valorado tus entrenamientos.",
+  "training_no_rpe": "Valora tu esfuerzo después de entrenar para ver esta tendencia. Las sesiones sin valorar quedan sin datos.",
+  "training_volume_scope": "Incluye sesiones manuales e importadas. Los huecos indican que faltan datos.",
+  "training_baseline_evidence": "{sport} · mediana de tiempo por semana activa · {median}",
+  "training_goal_method": "Incluye importaciones y registros manuales hasta la fecha de revisión. Excluye registros eliminados, duplicados pendientes y medidas ausentes."
 }

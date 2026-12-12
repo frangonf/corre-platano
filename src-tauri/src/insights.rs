@@ -1,6 +1,7 @@
 use crate::{
     library::LibraryRuntime,
-    storage::{ActivityLap, ActivityListItem},
+    planner::{CalendarActualActivity, load_calendar_actuals},
+    storage::{ActivityLap, ActivityListItem, LibraryStorage, StorageError},
 };
 use chrono::{Days, NaiveDate};
 use serde::Serialize;
@@ -23,14 +24,40 @@ pub struct Split {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Week {
-    start: String,
-    sessions: usize,
-    rated: usize,
-    duration: Option<f64>,
-    load: Option<f64>,
+    pub(crate) start: String,
+    pub(crate) sessions: usize,
+    pub(crate) rated: usize,
+    pub(crate) duration: Option<f64>,
+    pub(crate) load: Option<f64>,
 }
 
-fn history(rows: &[&ActivityListItem], end: NaiveDate) -> Result<Vec<Week>, String> {
+/// Seven days ending on the requested date against the preceding twelve windows.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Baseline {
+    pub(crate) weeks: Vec<Week>,
+    pub(crate) typical_time: Option<f64>,
+    pub(crate) typical_load: Option<f64>,
+    pub(crate) time_weeks: usize,
+    pub(crate) load_weeks: usize,
+}
+
+pub(crate) fn journal(
+    storage: &LibraryStorage,
+    end: NaiveDate,
+) -> Result<Vec<CalendarActualActivity>, StorageError> {
+    let first = end
+        .checked_sub_days(Days::new(90))
+        .ok_or_else(|| StorageError::new("Invalid date"))?;
+    let connection = storage.connection()?;
+    load_calendar_actuals(&connection, &first.to_string(), &end.to_string())
+}
+
+pub(crate) fn history(
+    rows: &[CalendarActualActivity],
+    sport: &str,
+    end: NaiveDate,
+) -> Result<Baseline, String> {
     let first = end
         .checked_sub_days(Days::new(90))
         .ok_or("Date outside range")?;
@@ -43,8 +70,9 @@ fn history(rows: &[&ActivityListItem], end: NaiveDate) -> Result<Vec<Week>, Stri
             load: Some(0.),
         })
         .collect();
+    let last = end.to_string();
     for a in rows {
-        if a.local_date > end.to_string() {
+        if a.sport != sport || a.local_date > last {
             continue;
         }
         let index = weeks.partition_point(|w| w.start <= a.local_date);
@@ -53,7 +81,7 @@ fn history(rows: &[&ActivityListItem], end: NaiveDate) -> Result<Vec<Week>, Stri
         }
         let w = &mut weeks[index - 1];
         w.sessions += 1;
-        let seconds = a.timer_seconds.filter(|v| v.is_finite() && *v > 0.);
+        let seconds = a.duration_seconds.filter(|v| v.is_finite() && *v > 0.);
         w.duration = w.duration.zip(seconds).map(|(d, s)| d + s);
         let scored = seconds.zip(a.session_rpe);
         w.rated += usize::from(scored.is_some());
@@ -62,7 +90,16 @@ fn history(rows: &[&ActivityListItem], end: NaiveDate) -> Result<Vec<Week>, Stri
             .zip(scored)
             .map(|(load, (s, r))| load + s * r as f64 / 60.);
     }
-    Ok(weeks)
+    let prior = weeks[..12].iter().filter(|w| w.sessions > 0);
+    let mut time: Vec<_> = prior.clone().filter_map(|w| w.duration).collect();
+    let mut load: Vec<_> = prior.filter_map(|w| w.load).collect();
+    Ok(Baseline {
+        typical_time: median(&mut time),
+        typical_load: median(&mut load),
+        time_weeks: time.len(),
+        load_weeks: load.len(),
+        weeks,
+    })
 }
 
 fn alternations(laps: &[Split]) -> Vec<usize> {
@@ -88,9 +125,8 @@ fn alternations(laps: &[Split]) -> Vec<usize> {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Insights {
-    weeks: Vec<Week>,
-    typical_time: Option<f64>,
-    typical_load: Option<f64>,
+    #[serde(flatten)]
+    history: Baseline,
     intervals: Vec<usize>,
     pace_change: Option<f64>,
     terrain: Vec<String>,
@@ -133,6 +169,7 @@ fn median(values: &mut [f64]) -> Option<f64> {
 }
 fn analyze(
     data: &[ActivityListItem],
+    journal: &[CalendarActualActivity],
     laps: &[ActivityLap],
     sport: &str,
     date: NaiveDate,
@@ -152,7 +189,11 @@ fn analyze(
     let mut days: Vec<_> = (0..56)
         .map(|d| ((start + Days::new(d)).to_string(), 0usize))
         .collect();
-    for a in &rows {
+    let actuals: Vec<_> = journal
+        .iter()
+        .filter(|a| a.sport == sport && a.local_date <= end)
+        .collect();
+    for a in &actuals {
         if let Ok(i) = days.binary_search_by(|(day, _)| day.cmp(&a.local_date)) {
             days[i].1 += 1
         }
@@ -160,7 +201,8 @@ fn analyze(
     let active = days[28..].iter().filter(|(_, count)| *count > 0).count();
     let prior_active = days[..28].iter().filter(|(_, count)| *count > 0).count();
     let total = |recent: bool| -> Option<f64> {
-        rows.iter()
+        actuals
+            .iter()
             .filter(|a| a.local_date >= days[0].0 && (a.local_date >= days[28].0) == recent)
             .map(|a| a.distance_m)
             .sum()
@@ -194,22 +236,6 @@ fn analyze(
             })
         })
         .collect();
-    let weeks = history(&rows, date)?;
-    let prior = &weeks[..12];
-    let typical_time = median(
-        &mut prior
-            .iter()
-            .filter(|w| w.sessions > 0)
-            .filter_map(|w| w.duration)
-            .collect::<Vec<_>>(),
-    );
-    let typical_load = median(
-        &mut prior
-            .iter()
-            .filter(|w| w.sessions > 0)
-            .filter_map(|w| w.load)
-            .collect::<Vec<_>>(),
-    );
     let intervals = alternations(&splits);
     let pace_change = if splits.len() >= 2 && splits.len() == laps.len() {
         let side = |slice: &[Split]| {
@@ -222,9 +248,7 @@ fn analyze(
         None
     };
     Ok(Insights {
-        weeks,
-        typical_time,
-        typical_load,
+        history: history(journal, sport, date)?,
         intervals,
         pace_change,
         terrain: vec![],
@@ -287,17 +311,22 @@ pub async fn training_insights(
         } else {
             vec![]
         };
-        let mut report=analyze(
-            &data,
-            &laps,
-            &sport,
-            day.parse().map_err(|_| "Invalid date")?,
-            activity_id.as_deref(),
-        )?;
-let conn=storage.connection().map_err(|e|e.to_string())?;
-let mut query=conn.prepare("SELECT s.total_ascent_m FROM activities a JOIN source_sessions s ON s.id=a.selected_source_session_id WHERE a.id=?1").map_err(|e|e.to_string())?;
-report.terrain_matches(|id|query.query_row([id],|r|r.get(0)).map_err(|e|e.to_string()))?;
-Ok(report)
+        let date = day.parse().map_err(|_| "Invalid date")?;
+        let actuals = journal(&storage, date).map_err(|e| e.to_string())?;
+        let mut report = analyze(&data, &actuals, &laps, &sport, date, activity_id.as_deref())?;
+        let conn = storage.connection().map_err(|e| e.to_string())?;
+        let mut query = conn
+            .prepare(
+                "SELECT s.total_ascent_m FROM activities a JOIN source_sessions s
+             ON s.id=a.selected_source_session_id WHERE a.id=?1",
+            )
+            .map_err(|e| e.to_string())?;
+        report.terrain_matches(|id| {
+            query
+                .query_row([id], |r| r.get(0))
+                .map_err(|e| e.to_string())
+        })?;
+        Ok(report)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -352,17 +381,35 @@ mod tests {
         rows.push(make(-1, "walking", 1000.));
         rows.push(make(-2, "running", 1500.));
         rows[4].duplicate_status = "needs_review".into();
+        let actual = |a: &ActivityListItem| CalendarActualActivity {
+            activity_id: a.id.clone(),
+            sport: a.sport.clone(),
+            local_date: a.local_date.clone(),
+            duration_seconds: a.timer_seconds,
+            distance_m: a.distance_m,
+            session_rpe: a.session_rpe,
+            local_time: None,
+            linked_plan_id: None,
+            origin: "fit".into(),
+            note: None,
+        };
+        let mut journal = rows
+            .iter()
+            .filter(|a| a.duplicate_status == "clear")
+            .map(actual)
+            .collect::<Vec<_>>();
         let mut r = analyze(
             &rows,
+            &journal,
             &[],
             "running",
             "2026-03-01".parse().unwrap(),
             Some("5"),
         )
         .unwrap();
-        assert_eq!(r.weeks[12].sessions, 6);
-        assert_eq!(r.weeks[12].load, None);
-        assert_eq!(r.typical_load, None);
+        assert_eq!(r.history.weeks[12].sessions, 6);
+        assert_eq!(r.history.weeks[12].load, None);
+        assert_eq!(r.history.typical_load, None);
         r.terrain_matches(|id| Ok(Some(if id == "1" { 40. } else { 10. })))
             .unwrap();
         assert!(r.terrain_median.is_none());
@@ -375,12 +422,36 @@ mod tests {
                 .to_string();
             scored.push(a);
         }
-        let hist = analyze(&scored, &[], "running", "2026-03-01".parse().unwrap(), None).unwrap();
+        let hist = history(
+            &scored.iter().map(actual).collect::<Vec<_>>(),
+            "running",
+            "2026-03-01".parse().unwrap(),
+        )
+        .unwrap();
         assert_eq!(hist.typical_time, Some(302.));
         assert_eq!(hist.typical_load, Some(30.2));
         assert_eq!(r.baseline, Some(303.));
         assert_eq!(r.evidence.len(), 3);
         assert_eq!(r.active, 1);
         assert_eq!(r.prior_active, 0);
+
+        let mut manual = actual(&make(10, "running", 1000.));
+        manual.origin = "manual".into();
+        manual.local_date = "2026-02-28".into();
+        manual.distance_m = None;
+        journal.push(manual);
+        let mixed = analyze(
+            &rows,
+            &journal,
+            &[],
+            "running",
+            "2026-03-01".parse().unwrap(),
+            Some("5"),
+        )
+        .unwrap();
+        assert_eq!(mixed.active, 2);
+        assert_eq!(mixed.distance, None);
+        assert_eq!(mixed.history.weeks[12].sessions, 7);
+        assert_eq!(mixed.baseline, r.baseline);
     }
 }

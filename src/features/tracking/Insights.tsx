@@ -20,6 +20,8 @@ type Week = {
 };
 type Report = {
   weeks: Week[];
+  timeWeeks: number;
+  loadWeeks: number;
   typicalTime: number | null;
   typicalLoad: number | null;
   intervals: number[];
@@ -39,7 +41,6 @@ type Report = {
 };
 function TrainingLoad({ report }: { report: Report }) {
   const week = report.weeks.at(-1)!;
-  const prior = report.weeks.slice(0, -1).filter((w) => w.sessions > 0);
   const workload = (v: number | null) =>
     v == null ? "—" : formatDecimal(v, 0);
   const max = Math.max(1, ...report.weeks.map((w) => w.duration ?? 0));
@@ -57,6 +58,7 @@ function TrainingLoad({ report }: { report: Report }) {
           />
         ))}
       </div>
+      <p className="text-sm text-stone-300">{m.training_volume_scope()}</p>
       <strong className="block">
         {m.v_typical({
           time: formatDuration(week.duration),
@@ -73,7 +75,8 @@ function TrainingLoad({ report }: { report: Report }) {
         {m.v_confidence({
           rated: week.rated,
           total: week.sessions,
-          complete: prior.filter((w) => w.load !== null).length,
+          complete: report.loadWeeks,
+          timed: report.timeWeeks,
         })}
       </p>
       <details>
@@ -184,14 +187,16 @@ export function Insights({
               {m.rd_pace({ value: formatDuration(r.subject.pace) })} ↗
             </Link>
           )}
-          <p className="font-bold">
-            {r.baseline
-              ? m.rd_median({
-                  value: formatDuration(r.baseline),
-                  count: r.evidence.length,
-                })
-              : m.rd_need_baseline()}
-          </p>
+          {r.subject && (
+            <p className="font-bold">
+              {r.baseline
+                ? m.rd_median({
+                    value: formatDuration(r.baseline),
+                    count: r.evidence.length,
+                  })
+                : m.rd_need_baseline()}
+            </p>
+          )}
           {r.terrainMedian != null && (
             <p>
               {m.v_terrain({

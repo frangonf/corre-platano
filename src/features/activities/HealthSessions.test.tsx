@@ -37,10 +37,14 @@ it("requires review and skips a calendar start already recorded", async () => {
   fireEvent.click(screen.getByText(m.v_read()));
   await screen.findByText(m.v_hc_exists());
   expect(createManualActivity).not.toHaveBeenCalled();
+  const effort = screen.getByLabelText(m.activities_rpe_label());
+  expect(effort).toHaveValue("");
+  fireEvent.change(effort, { target: { value: "0" } });
   fireEvent.click(screen.getByText(m.v_hc_other()));
   await screen.findByText(m.v_hc_saved());
   expect(createManualActivity).toHaveBeenCalledWith(
     {
+      sessionRpe: 0,
       localDate: row.localDate,
       localTime: "12:00",
       sport: "walking",

@@ -752,7 +752,7 @@
   "tracking_goal_add_button": "Engadir obxectivo",
   "tracking_goal_archive_button": "Arquivar",
   "tracking_goal_archive_label": "Arquivar obxectivo {description}",
-  "tracking_goal_coverage_complete": "Todas as actividades de {sport} importadas neste período inclúen {measure}.",
+  "tracking_goal_coverage_complete": "Todas as actividades de {sport} rexistradas neste período inclúen {measure}.",
   "tracking_goal_coverage_partial": [
     {
       "declarations": [
@@ -1120,7 +1120,7 @@
   "rd_pace": "{value} / km",
   "rd_median": "Ritmo mediano · {value} / km en {count} adestramentos anteriores",
   "rd_need_baseline": "A referencia necesita un adestramento cronometrado e tres anteriores similares.",
-  "rd_limits": "Só adestramentos importados sen duplicados pendentes. Compáranse até 10 sesións anteriores do mesmo deporte cunha diferenza máxima do 10% en distancia. O terreo, o tempo e o esforzo poden variar.",
+  "rd_limits": "O ritmo só se compara entre adestramentos importados sen duplicados pendentes. Compáranse até 10 sesións anteriores do mesmo deporte cunha diferenza máxima do 10% en distancia. O terreo, o tempo e o esforzo poden variar.",
   "rd_evidence": "Ver adestramentos comparados",
   "rd_lap_pace": "Ritmo por volta rexistrada · barras máis longas indican máis tempo por km",
   "rd_split": "Volta {n}",
@@ -1236,8 +1236,8 @@
   "v_model": "As túas últimas 13 semanas",
   "v_typical": "Últimos 7 días · {time} · semana habitual {median}",
   "v_load": "Carga percibida · {now} · habitual {median}",
-  "v_confidence": "{rated} de {total} sesións valoradas con tempo · {complete} de 12 semanas previas con esforzo completo",
-  "v_method": "Tempo semanal e minutos × esforzo percibido de sesións importadas. Cada mediana require polo menos tres semanas activas con datos completos desa medida. As valoracións ausentes deixan ocos. A carga por si soa non predí a fatiga.",
+  "v_confidence": "{rated} de {total} sesións valoradas con tempo · 12 semanas anteriores · {timed} con tempo, {complete} con tempo e esforzo",
+  "v_method": "Esforzo semanal en minutos × RPE de cada sesión. Úsase o cronómetro nas importacións e o tempo rexistrado nas entradas manuais, con pausas en Health Connect. Cada mediana require polo menos tres semanas activas con datos completos desa medida. As valoracións ausentes deixan ocos. A carga por si soa non predí a fatiga.",
   "v_terrain": "Mediana {pace} / km · {n} coincidencias cunha diferenza de ata 5 m de ascenso por km",
   "v_climb": "Ascenso similar",
   "v_change": "Última metade menos primeira por voltas · {seconds} s/km. Ponderado por distancia, sen a volta central se son impares. Negativo indica máis rapidez.",
@@ -1331,5 +1331,10 @@
   "v_cal_multiple": "Eventos de día completo e de varios días",
   "v_cal_events": "Amosar {n} eventos máis do {date}",
   "v_cal_event": "Amosar outro evento do {date}",
-  "v_cal_week": "Semana {week}"
+  "v_cal_week": "Semana {week}",
+  "training_no_hr": "Aínda non hai carga por pulso dispoñible. Revisa o teu perfil e o pulso rexistrado ou escolle o RPE da sesión se valoraches os teus adestramentos.",
+  "training_no_rpe": "Valora o teu esforzo despois de adestrar para ver esta tendencia. As sesións sen valorar quedan sen datos.",
+  "training_volume_scope": "Inclúe sesións manuais e importadas. Os ocos indican que faltan datos.",
+  "training_baseline_evidence": "{sport} · mediana do tempo por semana activa · {median}",
+  "training_goal_method": "Inclúe importacións e rexistros manuais ata a data de revisión. Exclúe rexistros eliminados, duplicados pendentes e medidas ausentes."
 }

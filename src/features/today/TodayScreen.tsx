@@ -48,7 +48,7 @@ export function TodayScreen() {
       importing={start.isPending}
       importFailed={start.isError}
       dashboard={dashboard.data}
-      latest={libraryList.data?.[0]}
+      latest={libraryList.data?.find((a) => a.duplicateStatus === "clear")}
       extrasUnavailable={
         upcoming.isError || dashboard.isError || libraryList.isError
       }

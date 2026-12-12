@@ -2583,38 +2583,20 @@ pub(crate) fn load_plan_by_id(
     ))
 }
 
-fn load_calendar_actuals(
+pub(crate) fn load_calendar_actuals(
     connection: &rusqlite::Connection,
     range_start: &str,
     range_end: &str,
 ) -> Result<Vec<CalendarActualActivity>, StorageError> {
-    let mut statement = connection.prepare(
-        "SELECT activity_id, origin, local_date, local_time, sport, distance_m,
-                duration_seconds, session_rpe, note, linked_plan_id
-         FROM (
-             SELECT a.id AS activity_id, 'fit' AS origin, s.local_date, NULL AS local_time,
-                    s.sport, s.distance_m, s.timer_seconds AS duration_seconds,
-                    a.session_rpe, a.note, link.plan_id AS linked_plan_id
-             FROM activities a
-             JOIN source_sessions s ON s.id = a.selected_source_session_id
-             LEFT JOIN plan_actual_links link ON link.activity_id = a.id
-             WHERE a.library_status = 'active'
-               AND s.local_date BETWEEN ?1 AND ?2
-               AND NOT EXISTS(
-                   SELECT 1 FROM activity_removals removal WHERE removal.activity_id = a.id
-               )
-             UNION ALL
-             SELECT manual.id AS activity_id, 'manual' AS origin, manual.local_date,
-                    manual.local_time, manual.sport, manual.distance_m,
-                    manual.duration_seconds, manual.session_rpe, manual.note,
-                    link.plan_id AS linked_plan_id
-             FROM manual_activities manual
-             LEFT JOIN plan_actual_links link ON link.activity_id = manual.id
-             WHERE manual.removed = 0 AND manual.replaced = 0
-               AND manual.local_date BETWEEN ?1 AND ?2
-         )
-         ORDER BY local_date, local_time IS NULL, local_time, activity_id",
-    )?;
+    let mut statement = connection.prepare(&format!(
+        "WITH journal AS ({})
+         SELECT j.activity_id, j.origin, j.local_date, j.local_time, j.sport, j.distance_m,
+                j.duration_seconds, j.session_rpe, j.note, link.plan_id
+         FROM journal j LEFT JOIN plan_actual_links link ON link.activity_id = j.activity_id
+         WHERE j.local_date BETWEEN ?1 AND ?2
+         ORDER BY j.local_date, j.local_time IS NULL, j.local_time, j.activity_id",
+        crate::storage::activities::TRAINING_SESSIONS
+    ))?;
     statement
         .query_map(params![range_start, range_end], |row| {
             Ok(CalendarActualActivity {
