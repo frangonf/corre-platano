@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { CoachApi } from "@/lib/coach";
+import { exportLibrary } from "@/lib/tauri-library";
 import type { MapsApi } from "@/lib/maps";
 import { m } from "@/paraglide/messages.js";
 
@@ -28,20 +29,28 @@ export function SettingsPage({
   const [workspaceStatus, setWorkspaceStatus] = useState<string>();
   const [workspaceError, setWorkspaceError] = useState<string>();
 
-  async function handleSnapshot(action: "create" | "restore") {
+  const [busy, setBusy] = useState(false);
+  async function handleSnapshot(action: "create" | "restore" | "export") {
+    setBusy(true);
+    setWorkspaceError(undefined);
+    setWorkspaceStatus(m.settings_workspace_busy());
     try {
-      const changed = await (action === "create"
-        ? createSnapshot()
-        : restoreSnapshot());
+      const changed = await (action === "export"
+        ? exportLibrary()
+        : action === "create"
+          ? createSnapshot()
+          : restoreSnapshot());
       if (!changed) {
         setWorkspaceStatus(m.settings_workspace_cancelled());
         setWorkspaceError(undefined);
         return;
       }
       setWorkspaceStatus(
-        action === "create"
-          ? m.settings_workspace_backup_created()
-          : m.settings_workspace_restored(),
+        action === "export"
+          ? m.settings_workspace_export_done()
+          : action === "create"
+            ? m.settings_workspace_backup_created()
+            : m.settings_workspace_restored(),
       );
       setWorkspaceError(undefined);
       if (action === "restore") {
@@ -50,6 +59,8 @@ export function SettingsPage({
     } catch (error) {
       setWorkspaceStatus(m.common_error_generic());
       setWorkspaceError(String(error));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -100,17 +111,30 @@ export function SettingsPage({
           <div className="mt-4 flex flex-wrap gap-3">
             <Button
               variant="outline"
+              disabled={busy}
               onClick={() => void handleSnapshot("create")}
             >
               {m.settings_workspace_backup_button()}
             </Button>
             <Button
               variant="outline"
+              disabled={busy}
               onClick={() => void handleSnapshot("restore")}
             >
               {m.settings_workspace_restore_button()}
             </Button>
           </div>
+          <p className="mt-4 text-sm text-stone-300">
+            {m.settings_workspace_export_hint()}
+          </p>
+          <Button
+            className="mt-2"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void handleSnapshot("export")}
+          >
+            {m.settings_workspace_export_button()}
+          </Button>
           {workspaceStatus ? (
             <p className="text-sm break-words text-stone-500" role="status">
               {workspaceStatus}

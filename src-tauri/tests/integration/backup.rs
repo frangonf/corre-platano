@@ -209,3 +209,59 @@ fn snapshot_restore_preserves_coach_history() {
     assert_eq!(proposals.len(), 1);
     assert_eq!(proposals[0].changes.len(), 1);
 }
+
+#[test]
+fn readable_export_is_portable_and_separate_from_restore() {
+    use corre_platano_lib::backup::create_readable_export;
+    use sha2::{Digest, Sha256};
+    let checksum = |bytes: &[u8]| {
+        Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    use std::io::Read;
+    let root = tempfile::tempdir().unwrap();
+    let storage = LibraryStorage::open(root.path(), "Europe/Madrid").unwrap();
+    let imported = FitImportService::new(storage.clone())
+        .import_bytes("baseline.fit", BASELINE_FIT)
+        .unwrap();
+    let id = &imported.activity_ids[0];
+    storage
+        .update_activity_annotations(id, 1, Some("=10,\"quoted\"\nsecond"), Some(7))
+        .unwrap();
+    storage.create_coach_conversation(Some("Training")).unwrap();
+    let file = root.path().join("export.zip");
+    create_readable_export(&storage, &file).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&file).unwrap()).unwrap();
+    assert!(
+        !zip.file_names()
+            .map(Result::unwrap)
+            .any(|name| name.contains("sqlite") || name.contains("config"))
+    );
+    let mut read = |name: &str| {
+        let mut bytes = Vec::new();
+        zip.by_name(name).unwrap().read_to_end(&mut bytes).unwrap();
+        bytes
+    };
+    let manifest: serde_json::Value = serde_json::from_slice(&read("manifest.json")).unwrap();
+    for entry in manifest["entries"].as_array().unwrap() {
+        let bytes = read(entry["path"].as_str().unwrap());
+        assert_eq!(checksum(&bytes), entry["sha256"]);
+    }
+    assert_eq!(
+        read(&format!("originals/{}.fit", checksum(BASELINE_FIT))),
+        BASELINE_FIT
+    );
+    assert!(
+        String::from_utf8(read("activities.csv"))
+            .unwrap()
+            .contains("'=10,\"\"quoted\"\"")
+    );
+    let metrics: serde_json::Value = serde_json::from_slice(&read("metrics.json")).unwrap();
+    assert_eq!(metrics[0]["activityId"], *id);
+    assert_eq!(metrics[0]["averagePace"]["value"], 400.0);
+    assert!(!read("conversations/0001.md").is_empty());
+    assert!(restore_snapshot(&storage, &file).is_err());
+    assert_eq!(storage.list_activities().unwrap()[0].session_rpe, Some(7));
+}
