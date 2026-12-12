@@ -1,3 +1,4 @@
+import type { Plan, NewPlan, PlannerCalendar } from "@/lib/planner";
 import { Temporal } from "temporal-polyfill";
 import { localDateOffset } from "@/lib/date";
 
@@ -26,4 +27,38 @@ export function rememberedCalendarDate(): Temporal.PlainDate {
 export function reportedEffort(data: FormData) {
   const value = data.get("rpe");
   return value == null || value === "" ? {} : { sessionRpe: Number(value) };
+}
+
+export function planToInput(plan: Plan, localDate = plan.localDate): NewPlan {
+  const input: NewPlan = {
+    localDate,
+    sport: plan.sport,
+    blocks: plan.blocks.map((block) => ({
+      ...(block.repeatCount === undefined
+        ? {}
+        : { repeatCount: block.repeatCount }),
+      steps: block.steps.map(({ id: _id, ...step }) => step),
+    })),
+  };
+  if (plan.localTime) input.localTime = plan.localTime;
+  if (plan.title) input.title = plan.title;
+  if (plan.notes) input.notes = plan.notes;
+  if (plan.targetRpe !== undefined) input.targetRpe = plan.targetRpe;
+  return input;
+}
+
+export function occupiedDate(calendar: PlannerCalendar, date: string) {
+  return (
+    calendar.plans.some(
+      (p) =>
+        p.localDate === date &&
+        p.status !== "cancelled" &&
+        p.status !== "skipped",
+    ) || calendar.actualActivities.some((a) => a.localDate === date)
+  );
+}
+
+export function formString(data: FormData, name: string): string {
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
 }
