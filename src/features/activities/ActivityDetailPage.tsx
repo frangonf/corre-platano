@@ -2,6 +2,7 @@ import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
+import { Insights } from "@/features/tracking/Insights";
 import { WeekReview } from "@/features/today/WeekReview";
 import { Button } from "@/components/ui/button";
 import { formatLocalDateWithYear } from "@/lib/date";
@@ -209,6 +210,10 @@ export function ActivityDetailPage({
         </summary>
         <WeekReview day={selected.activity.localDate} />
       </details>
+      <Insights
+        day={selected.activity.localDate}
+        activity={selected.activity}
+      />
       <div id="detail-notes" tabIndex={-1} className="scroll-mt-20">
         <AnnotationEditor key={activityId} api={api} detail={selected} />
       </div>
