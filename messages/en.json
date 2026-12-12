@@ -1083,5 +1083,16 @@
   "ux_add_plan": "Plan {date}",
   "ux_warmup": "Warm up · {value} min",
   "ux_intervals": "{count} × ({work} m + {recovery} m recovery)",
-  "ux_cooldown": "Cool down · {value} min"
+  "ux_cooldown": "Cool down · {value} min",
+  "ux_activity_prompt": "Review my activity on {date} starting at {time} UTC. Use the recorded evidence to explain what changed during the session and flag any missing data.",
+  "ux_plan_prompt": "Review my schedule for the week containing {date}. Which sessions would you keep or move, and why? Preview any changes for my approval.",
+  "ux_goal_prompt": "How am I progressing toward my current goals? Cite the recorded totals and tell me where data is missing.",
+  "ux_preview": "Review your question",
+  "ux_preview_hint": "You can edit this question before sending it to OpenCode Go.",
+  "ux_use_question": "Use this question",
+  "ux_enable_facts": "Review activity sharing in Settings",
+  "ux_enable_goals": "Review goals and schedule sharing in Settings",
+  "ux_ask_activity": "Ask about this activity",
+  "ux_ask_week": "Ask Coach about the week of {date}",
+  "ux_ask_goals": "Ask Coach about progress"
 }
