@@ -2,6 +2,7 @@ import { SessionEffort } from "@/features/activities/SessionEffort";
 import { AgendaActions } from "./AgendaActions";
 import {
   formString,
+  occupiedDate,
   planToInput,
   rememberedCalendarDate,
   reportedEffort,
@@ -15,7 +16,7 @@ import {
   targetSummary,
 } from "./calendar-labels";
 import { ChevronRight } from "lucide-react";
-import { adjustmentCandidates, reschedule } from "./reschedule";
+import { adjustmentCandidates, reschedule, reservedDay } from "./reschedule";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { GuidedWorkout } from "./GuidedWorkout";
 import type { Scenario } from "./training-block";
@@ -475,6 +476,7 @@ export function PlannerPage({
       ? reschedule(calendar, today, chosen, planningContext)
       : undefined;
   const upcomingConflict = proposal && proposal.plan.localDate >= today;
+  const schedule = schedulePending ? undefined : (planningContext ?? undefined);
   const contextReady = planningContext !== undefined;
   const [contextRetry, retryContext] = useState(0);
   useEffect(() => {
@@ -966,6 +968,11 @@ export function PlannerPage({
                   className="min-h-11 rounded-xl border border-white/15 bg-stone-950 px-3"
                 />
               </label>
+              <ScheduleWarning
+                day={selectedDate}
+                schedule={schedule}
+                calendar={calendar}
+              />
               <label className="grid gap-2 text-sm">
                 {m.planner_form_optional_time()}
                 <input
@@ -1023,7 +1030,7 @@ export function PlannerPage({
               <StructuredFields enabled={structured} onChange={setStructured} />
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !schedule}
                 className="min-h-11 rounded-xl bg-yellow-300 px-4 font-semibold text-stone-950"
               >
                 {saving ? m.ux_saving() : m.planner_create_submit()}
@@ -1032,6 +1039,7 @@ export function PlannerPage({
           </details>
 
           <JournalAndTemplates
+            schedule={schedule}
             selectedDate={selectedDate}
             api={api}
             calendar={calendar}
@@ -1043,6 +1051,8 @@ export function PlannerPage({
           />
 
           <PlanCards
+            calendar={calendar}
+            schedule={schedule}
             plans={calendar.plans.filter((p) => p.localDate === selectedDate)}
             activities={activities}
             api={api}
@@ -1298,7 +1308,54 @@ function NumberField({
   );
 }
 
+type CalendarRules = {
+  calendar: PlannerCalendar;
+  schedule: PlanningContext | undefined;
+};
+function ScheduleWarning({
+  day,
+  schedule,
+  calendar,
+}: CalendarRules & { day: string }) {
+  const reserved = reservedDay(day, schedule);
+  if (!schedule || !day || (!reserved && !occupiedDate(calendar, day)))
+    return null;
+  return (
+    <label
+      key={[day, schedule.rowRevision, calendar.calendarRevision].join("/")}
+      className="flex min-h-11 w-full items-center gap-2 text-sm text-yellow-200"
+    >
+      <input type="checkbox" required />
+      {reserved ? m.schedule_override() : m.agenda_occupied()}
+    </label>
+  );
+}
+
+function ScheduleDate({
+  initial = "",
+  name,
+  label,
+  ...rules
+}: CalendarRules & { initial?: string; name: string; label: string }) {
+  const [day, setDay] = useState(initial);
+  return (
+    <>
+      <input
+        name={name}
+        type="date"
+        required
+        aria-label={label}
+        value={day}
+        onChange={(e) => setDay(e.currentTarget.value)}
+        className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
+      />
+      <ScheduleWarning {...rules} day={day} />
+    </>
+  );
+}
+
 function JournalAndTemplates({
+  schedule,
   selectedDate,
   api,
   calendar,
@@ -1310,6 +1367,7 @@ function JournalAndTemplates({
 }: {
   selectedDate: string;
   api: PlannerApi;
+  schedule: PlanningContext | undefined;
   calendar: PlannerCalendar;
   shoes: { id: string; name: string }[];
   onChanged: () => void | Promise<void>;
@@ -1585,16 +1643,18 @@ function JournalAndTemplates({
             >
               <p className="font-semibold">{template.name}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <input
+                <ScheduleDate
                   name="date"
-                  type="date"
-                  required
-                  aria-label={m.planner_form_plan_date()}
+                  label={m.planner_form_plan_date()}
                   key={selectedDate}
-                  defaultValue={selectedDate}
-                  className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
+                  initial={selectedDate}
+                  calendar={calendar}
+                  schedule={schedule}
                 />
-                <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
+                <button
+                  disabled={!schedule}
+                  className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere"
+                >
                   {m.planner_template_use()}
                 </button>
               </div>
@@ -1717,6 +1777,8 @@ function EditStructure({ plan }: { plan: Plan }) {
 }
 
 function PlanCards({
+  calendar,
+  schedule,
   plans,
   activities,
   api,
@@ -1725,7 +1787,7 @@ function PlanCards({
   setStatus,
   setError,
   setUndoKey,
-}: {
+}: CalendarRules & {
   plans: Plan[];
   activities: ActivityListItem[];
   api: PlannerApi;
@@ -2092,17 +2154,18 @@ function PlanCards({
                   .catch((reason: unknown) => setError(String(reason)));
               }}
             >
-              <input
+              <ScheduleDate
                 name="moveDate"
-                type="date"
-                required
-                defaultValue={plan.localDate}
-                aria-label={m.planner_move_date_label({
-                  title: planTitle(plan),
-                })}
-                className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
+                label={m.planner_move_date_label({ title: planTitle(plan) })}
+                key={plan.localDate}
+                initial={plan.localDate}
+                calendar={calendar}
+                schedule={schedule}
               />
-              <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
+              <button
+                disabled={!schedule}
+                className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere"
+              >
                 {m.planner_move_button()}
               </button>
             </form>
@@ -2131,16 +2194,16 @@ function PlanCards({
                   .catch((reason: unknown) => setError(String(reason)));
               }}
             >
-              <input
+              <ScheduleDate
                 name="copyDate"
-                type="date"
-                required
-                aria-label={m.planner_copy_date_label({
-                  title: planTitle(plan),
-                })}
-                className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-xl bg-stone-950 px-3"
+                label={m.planner_copy_date_label({ title: planTitle(plan) })}
+                calendar={calendar}
+                schedule={schedule}
               />
-              <button className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere">
+              <button
+                disabled={!schedule}
+                className="min-h-11 rounded-xl border border-white/15 px-3 font-semibold wrap-anywhere"
+              >
                 {m.planner_copy_button()}
               </button>
             </form>

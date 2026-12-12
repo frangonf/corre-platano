@@ -9,7 +9,9 @@ import { activitiesListOptions } from "@/features/activities/queries";
 import { CoachPage } from "./CoachPage";
 
 export function CoachScreen() {
-  const { coachApi, coachRuns, library } = useRouteContext({ from: "/coach" });
+  const { coachApi, coachRuns, library, planner } = useRouteContext({
+    from: "/coach",
+  });
   const search = useSearch({ from: "/coach" });
   const navigate = useNavigate();
   const activities = useQuery({
@@ -31,6 +33,7 @@ export function CoachScreen() {
   return (
     <CoachPage
       api={coachApi}
+      planner={planner}
       context={search.conversation ? undefined : context}
       runController={coachRuns}
       conversationId={search.conversation}
