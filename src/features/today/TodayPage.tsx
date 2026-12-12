@@ -18,7 +18,8 @@ import {
   formatDuration,
   formatSport,
 } from "@/features/activities/format";
-import type { Plan } from "@/lib/planner";
+import { DailyFocus } from "./DailyFocus";
+import type { Plan, PlannerCalendar } from "@/lib/planner";
 import { WeekReview } from "./WeekReview";
 import { localDateOffset, formatLocalDate } from "@/lib/date";
 import {
@@ -41,6 +42,7 @@ type TodayPageProps = {
   importFailed?: boolean;
   api: MetricsApi;
   method?: LoadMethod;
+  calendar?: PlannerCalendar | undefined;
   upcomingPlans?: Plan[];
   onMethodChange?: (method: LoadMethod) => void;
 };
@@ -55,6 +57,7 @@ export function TodayPage({
   importing,
   importFailed,
   method = "hr-reserve-trimp",
+  calendar,
   upcomingPlans = [],
   onMethodChange,
 }: TodayPageProps) {
@@ -275,6 +278,7 @@ export function TodayPage({
           )}
         </Link>
       )}
+      {calendar && <DailyFocus calendar={calendar} key={localDateOffset(0)} />}
       {latest && (
         <>
           <h2 className="mt-6 text-lg font-bold">{m.ux_latest()}</h2>

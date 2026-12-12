@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 }));
 
 import {
+  checkPortableSnapshot,
   createPortableSnapshot,
   exportLibrary,
   listActivities,
@@ -135,6 +136,15 @@ describe("typed Tauri library boundary", () => {
       ["create_encrypted_snapshot", { destination: "private", passphrase }],
       ["restore_encrypted_snapshot", { source: "private", passphrase }],
     ]);
+  });
+  it("checks an archive without asking to replace or restoring", async () => {
+    tauri.openDialog.mockResolvedValueOnce("archive");
+    tauri.invoke.mockResolvedValueOnce(7);
+    expect(await checkPortableSnapshot()).toBe(7);
+    expect(tauri.invoke.mock.calls).toEqual([
+      ["check_library_snapshot", { source: "archive", passphrase: null }],
+    ]);
+    expect(tauri.confirmDialog).not.toHaveBeenCalled();
   });
   it("only exports after a destination is chosen", async () => {
     tauri.saveDialog

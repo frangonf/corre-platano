@@ -164,9 +164,7 @@ export async function createPortableSnapshot(
   return true;
 }
 
-export async function restorePortableSnapshot(
-  passphrase?: string,
-): Promise<boolean> {
+async function pickSnapshot() {
   const source = await openDialog({
     directory: false,
     multiple: false,
@@ -181,9 +179,23 @@ export async function restorePortableSnapshot(
       },
     ],
   });
-  if (source === null || Array.isArray(source)) {
-    return false;
-  }
+  return Array.isArray(source) ? null : source;
+}
+
+export async function checkPortableSnapshot(passphrase?: string) {
+  const source = await pickSnapshot();
+  if (!source) return null;
+  return invoke<number>("check_library_snapshot", {
+    source,
+    passphrase: passphrase ?? null,
+  });
+}
+
+export async function restorePortableSnapshot(
+  passphrase?: string,
+): Promise<boolean> {
+  const source = await pickSnapshot();
+  if (!source) return false;
   const replace = await confirmDialog(m.settings_workspace_confirm_restore(), {
     title: m.settings_workspace_restore_button(),
     kind: "warning",

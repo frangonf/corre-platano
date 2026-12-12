@@ -8,6 +8,10 @@ Choose **Encrypted backup**, enter and repeat a long unique passphrase of at lea
 
 The encrypted file uses the [age format](https://age-encryption.org/v1) with a passphrase and scrypt work factor 16. The same validated library archive is inside. Private app storage temporarily holds plaintext during export and restore. The working database, readable exports and existing backups remain unchanged. Encryption protects the exported file only. Test recovery independently before relying on it.
 
+## Test a backup before replacing anything
+
+Choose **Check plain backup** or enter the passphrase once and choose **Check encrypted backup**. Pick a trusted file. CorrePlatano opens a disposable copy, checks the database, schema and original file checksums and displays the file count. This uses temporary storage and leaves your library unchanged. Still rehearse recovery on a separate installation before retiring an old backup.
+
 ## Sync original workouts nearby
 
 On two trusted devices on the same private network, open **Nearby workout sync**. On the first device select **Host**, enter its private IPv4 address from Wi-Fi settings and create an invitation. On the second device select **Join**, enter the entire invitation and start sync. Protect the invitation like a password. It permits a single connection within two minutes. Stop or leave the page to end the offer.
