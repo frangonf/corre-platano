@@ -240,6 +240,27 @@ pub fn restore_snapshot(storage: &LibraryStorage, source: &Path) -> Result<(), B
     };
     let work = storage.root().join(".restore-staging");
     reset_directory(&work)?;
+    let staged = read_snapshot(&work, source)?;
+    // Restore coach history, not the source workspace's permission to share it.
+    let updated = staged.connection()?.execute(
+        "UPDATE coach_config SET consent_revision = ?1, enabled_categories_json = ?2,
+             updated_at_utc = ?3 WHERE singleton = 1",
+        rusqlite::params![consent_revision, enabled_categories, consent_updated_at],
+    )?;
+    if updated == 0 {
+        return Err(BackupError::new(
+            "snapshot database is missing coach configuration",
+        ));
+    }
+    staged.interrupt_active_coach_runs()?;
+    drop(staged);
+
+    replace_workspace(storage, &work)?;
+    let _ = fs::remove_dir_all(work);
+    Ok(())
+}
+
+fn read_snapshot(work: &Path, source: &Path) -> Result<LibraryStorage, BackupError> {
     fs::create_dir_all(work.join("originals"))?;
 
     let input = fs::File::open(source)?;
@@ -299,7 +320,7 @@ pub fn restore_snapshot(storage: &LibraryStorage, source: &Path) -> Result<(), B
     }
     drop(original);
 
-    let staged = LibraryStorage::open(&work, "Europe/Madrid")?;
+    let staged = LibraryStorage::open(work, "Europe/Madrid")?;
     if staged.schema_version()? != CURRENT_SCHEMA_VERSION
         || staged.dataset_revision()? != manifest.dataset_revision
     {
@@ -315,23 +336,23 @@ pub fn restore_snapshot(storage: &LibraryStorage, source: &Path) -> Result<(), B
     if foreign_key_error.is_some() {
         return Err(BackupError::new("snapshot database has invalid references"));
     }
-    // Restore coach history, not the source workspace's permission to share it.
-    let updated = staged.connection()?.execute(
-        "UPDATE coach_config SET consent_revision = ?1, enabled_categories_json = ?2,
-             updated_at_utc = ?3 WHERE singleton = 1",
-        rusqlite::params![consent_revision, enabled_categories, consent_updated_at],
-    )?;
-    if updated == 0 {
-        return Err(BackupError::new(
-            "snapshot database is missing coach configuration",
-        ));
-    }
-    staged.interrupt_active_coach_runs()?;
-    drop(staged);
 
-    replace_workspace(storage, &work)?;
-    let _ = fs::remove_dir_all(work);
-    Ok(())
+    let integrity: String = staged
+        .connection()?
+        .query_row("PRAGMA quick_check", [], |row| row.get(0))?;
+    if integrity != "ok" {
+        return Err(BackupError::new("Backup database integrity check failed"));
+    }
+    Ok(staged)
+}
+
+pub(crate) fn check_snapshot(root: &Path, source: &Path) -> Result<i64, BackupError> {
+    let folder = crate::commands::backup::stage_database(root)?;
+    let staged = read_snapshot(folder.path(), source)?;
+    let count = staged
+        .connection()?
+        .query_row("SELECT COUNT(*) FROM original_files", [], |r| r.get(0))?;
+    Ok(count)
 }
 
 fn has_active_imports(connection: &Connection) -> Result<bool, BackupError> {
@@ -573,10 +594,12 @@ fn temporary_archive_path(destination: &Path) -> PathBuf {
     PathBuf::from(format!("{}.tmp", destination.to_string_lossy()))
 }
 
-fn is_original_name(name: &str) -> bool {
+pub(crate) fn is_original_name(name: &str) -> bool {
     name.len() == 68
         && name.ends_with(".fit")
-        && name[..64].bytes().all(|byte| byte.is_ascii_hexdigit())
+        && name.as_bytes()[..64]
+            .iter()
+            .all(|byte| byte.is_ascii_hexdigit())
         && !name.contains('/')
         && !name.contains('\\')
 }
@@ -899,6 +922,25 @@ mod tests {
             fs::read(root.path().join("originals.restore-old/old.fit")).unwrap(),
             b"old original"
         );
+    }
+
+    #[test]
+    fn backup_check_does_not_replace_or_lock_the_live_library() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = LibraryStorage::open(root.path(), "UTC").unwrap();
+        let path = root.path().join("check.zip");
+        create_snapshot(&storage, &path).unwrap();
+        let reader = storage.connection().unwrap();
+        reader
+            .execute(
+                "UPDATE workspace_state SET dataset_revision=99 WHERE singleton=1",
+                [],
+            )
+            .unwrap();
+        assert_eq!(check_snapshot(root.path(), &path).unwrap(), 0);
+        fs::write(&path, b"torn snapshot").unwrap();
+        assert!(check_snapshot(root.path(), &path).is_err());
+        assert_eq!(storage.dataset_revision().unwrap(), 99);
     }
 
     #[test]

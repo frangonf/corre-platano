@@ -35,6 +35,40 @@ vi.mock("@tanstack/react-router", async () => {
   };
 });
 
+import { DailyFocus } from "./DailyFocus";
+import { localDateOffset, formatLocalDate } from "@/lib/date";
+
+it("keeps the selected day separate from the upcoming session", () => {
+  const day = localDateOffset(-1);
+  render(
+    <DailyFocus
+      calendar={{
+        calendarRevision: 1,
+        templates: [],
+        plans: [],
+        manualActivities: [],
+        actualActivities: [
+          {
+            activityId: "run",
+            sport: "running",
+            localDate: day,
+            origin: "fit",
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.queryByText(m.v_effort())).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: m.v_day({ day: formatLocalDate(day), done: 1, due: 0 }),
+    }),
+  );
+  expect(
+    screen.getByText(m.v_effort()).closest("a")?.getAttribute("href"),
+  ).toBe("/activities/$activityId");
+});
+
 import { TodayPage } from "./TodayPage";
 
 function api(

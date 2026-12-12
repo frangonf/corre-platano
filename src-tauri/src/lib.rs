@@ -106,6 +106,7 @@ pub fn run() {
             commands::activities::resolve_duplicate,
             commands::activities::select_activity_source,
             commands::activities::update_activity_annotations,
+            commands::backup::check_library_snapshot,
             commands::backup::create_encrypted_snapshot,
             commands::backup::restore_encrypted_snapshot,
             commands::backup::create_library_snapshot,

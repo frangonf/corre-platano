@@ -1217,5 +1217,14 @@
   "rd_clear_answer": "Clear reply",
   "rd_key_error": "Cannot access secure key storage.",
   "rd_remote_error": "No reply. Check your OpenRouter key, model availability and connection.",
-  "rd_local_error": "No local reply. Check the server and installed model. No online fallback was used."
+  "rd_local_error": "No local reply. Check the server and installed model. No online fallback was used.",
+  "v_check_plain": "Check plain backup",
+  "v_check_private": "Check encrypted backup",
+  "v_check_ok": "Backup checked · {count} originals. Your library is unchanged.",
+  "v_week": "Your week",
+  "v_day": "{day} · {done} recorded · {due} planned",
+  "v_link": "Review possible match",
+  "v_effort": "Add perceived effort",
+  "v_open": "{day} · No sessions on the calendar",
+  "v_review": "Review unlinked plan from {day}"
 }
