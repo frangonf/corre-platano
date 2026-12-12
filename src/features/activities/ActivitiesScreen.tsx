@@ -10,7 +10,7 @@ import {
 } from "@/features/activities/ActivitiesPage";
 
 export function ActivitiesScreen() {
-  const { library } = useRouteContext({ from: "/activities/" });
+  const { library, tracking } = useRouteContext({ from: "/activities/" });
   const navigate = useNavigate();
   const { importJob, sport } = useSearch({ from: "/activities/" });
 
@@ -18,6 +18,7 @@ export function ActivitiesScreen() {
     <section className="workspace-page">
       <ActivitiesPage
         api={library}
+        tracking={tracking}
         sportFilter={sport}
         importJobId={importJob}
         onSportFilterChange={(next: SportFilter) => {

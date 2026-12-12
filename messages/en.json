@@ -1062,5 +1062,14 @@
   "ux_first_privacy": "Your library stays on this device. You can start without an account, a coach key or a heart-rate profile.",
   "ux_optional_profile": "Set up heart rate later",
   "ux_first_failed": "Couldn’t start the import. Reopen the file picker or try Activities.",
-  "ux_missing_load": "Your workouts are saved. Add a heart-rate profile to see eligible training load."
+  "ux_missing_load": "Your workouts are saved. Add a heart-rate profile to see eligible training load.",
+  "ux_search": "Date, sport, distance or notes",
+  "ux_compare": "Compare",
+  "ux_close_compare": "Close comparison",
+  "ux_select": "Select",
+  "ux_selected": "Selected · {index}",
+  "ux_remove_selection": "Deselect",
+  "ux_no_results": "No activities match this search.",
+  "ux_clear_search": "Clear search",
+  "ux_rpe": "Effort {value}/10"
 }
