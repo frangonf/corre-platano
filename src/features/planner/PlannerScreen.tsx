@@ -66,6 +66,9 @@ export function PlannerScreen() {
       initialTab={tab}
       initialPlanId={planId}
       api={planner}
+      onAskCoach={(topic, day) =>
+        void navigate({ to: "/coach", search: { topic, day } })
+      }
       calendar={calendar.data}
       activities={activities.data}
       shoes={dashboard.data.shoes.map(({ shoe }) => ({
