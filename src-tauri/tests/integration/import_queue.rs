@@ -30,7 +30,14 @@ fn persists_and_runs_a_batch_with_per_file_progress() {
     assert_eq!(completed.items[0].status, "imported");
     assert_eq!(completed.items[1].status, "exactDuplicate");
     assert_eq!(completed.completed_files, 2);
-    assert_eq!(storage.list_activities().expect("list activities").len(), 1);
+    let saved = storage.list_activities().expect("list activities");
+    assert_eq!(saved.len(), 1);
+    assert_eq!(completed.items[0].activity_ids, [saved[0].id.clone()]);
+    assert_eq!(
+        completed.items[1].activity_ids,
+        completed.items[0].activity_ids
+    );
+    assert!(job.items[0].activity_ids.is_empty());
     assert!(events.iter().any(|event| event.stage == "decoding"));
     assert!(events.iter().any(|event| event.stage == "completed"));
 }

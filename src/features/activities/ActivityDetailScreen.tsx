@@ -21,7 +21,7 @@ import { WorkspaceBackLink } from "@/features/layout/WorkspaceLayout";
 import { m } from "@/paraglide/messages.js";
 
 export function ActivityDetailScreen() {
-  const { library, maps, metrics } = useRouteContext({
+  const { library, maps, metrics, planner } = useRouteContext({
     from: "/activities/$activityId",
   });
   const { activityId } = useParams({ from: "/activities/$activityId" });
@@ -111,6 +111,7 @@ export function ActivityDetailScreen() {
       <div className="mt-6">
         <ActivityDetailPage
           api={library}
+          planner={planner}
           activityId={activityId}
           metricsApi={metrics}
           mapsApi={maps}

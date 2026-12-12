@@ -8,7 +8,7 @@ use rusqlite::{OptionalExtension as _, params};
 
 use crate::storage::{LibraryStorage, StorageError, now_utc};
 
-use super::service::{FitImportService, ImportFileStatus};
+use super::service::{FitImportService, ImportFileResult, ImportFileStatus};
 
 const MAX_FIT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_BATCH_BYTES: usize = 256 * 1024 * 1024;
@@ -48,6 +48,8 @@ pub struct ImportJobItem {
     pub source_name: String,
     pub status: String,
     pub error_message: Option<String>,
+    #[serde(default)]
+    pub activity_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -489,7 +491,7 @@ impl ImportQueue {
             return Ok(None);
         };
         let mut statement = connection.prepare(
-            "SELECT ordinal, source_name, status, error_message
+            "SELECT ordinal, source_name, status, error_message, result_json
              FROM import_job_items WHERE job_id = ?1 ORDER BY ordinal",
         )?;
         let items = statement
@@ -499,6 +501,12 @@ impl ImportQueue {
                     source_name: row.get(1)?,
                     status: row.get(2)?,
                     error_message: row.get(3)?,
+                    // Older jobs may lack a readable result. Never guess which workout to open.
+                    activity_ids: row
+                        .get::<_, Option<String>>(4)?
+                        .and_then(|json| serde_json::from_str::<ImportFileResult>(&json).ok())
+                        .map(|result| result.activity_ids)
+                        .unwrap_or_default(),
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;

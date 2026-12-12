@@ -121,9 +121,15 @@ export function ActivitiesPage({
       status === "cancelled"
     ) {
       void queryClient.invalidateQueries({ queryKey: activityKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["planner-calendar"] });
+      void queryClient.invalidateQueries({ queryKey: ["daily-series"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recent-activity-summary"],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["tracking-dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["semantic-duplicates"] });
     }
-  }, [importJob.data?.status, queryClient]);
+  }, [importJob.data?.id, importJob.data?.status, queryClient]);
 
   if (activities.isPending) {
     return <p role="status">{m.activities_list_loading()}</p>;
@@ -252,6 +258,8 @@ export function ActivitiesPage({
       />
       <ImportJobStatus
         job={importJob.data}
+        activities={activities.data}
+        onView={onSelectActivity}
         cancelling={cancelMutation.isPending}
         onCancel={(jobId) => cancelMutation.mutate(jobId)}
       />
@@ -497,10 +505,14 @@ function DuplicateReview({
 
 function ImportJobStatus({
   job,
+  activities,
+  onView,
   cancelling,
   onCancel,
 }: {
   job: ImportJob | null | undefined;
+  activities: ActivityListItem[];
+  onView: (id: string) => void;
   cancelling: boolean;
   onCancel: (jobId: number) => void;
 }) {
@@ -511,6 +523,33 @@ function ImportJobStatus({
     ["succeeded", "imported", "exactDuplicate"].includes(item.status),
   ).length;
   const active = job.status === "queued" || job.status === "running";
+  const imported = new Set(
+    job.items.flatMap((item) =>
+      item.status === "imported" ? (item.activityIds ?? []) : [],
+    ),
+  );
+  const review = active
+    ? []
+    : activities.filter(
+        (a) => a.duplicateStatus === "clear" && imported.has(a.id),
+      );
+  const open = (a: ActivityListItem) => (
+    <button
+      type="button"
+      className="action-row text-brand text-sm"
+      key={a.id}
+      onClick={() => onView(a.id)}
+    >
+      <span>
+        <strong>{m.focus_review()}</strong>
+        <span className="block text-stone-300">
+          {formatLocalDateWithYear(a.localDate)} · {formatSport(a.sport)} ·{" "}
+          {formatDuration(a.timerSeconds)}
+        </span>
+      </span>
+      <ChevronRight className="ml-auto shrink-0" aria-hidden="true" />
+    </button>
+  );
   return (
     <aside
       className="mt-4 rounded-2xl border border-white/10 p-4"
@@ -527,6 +566,15 @@ function ImportJobStatus({
               total: job.totalFiles,
             })}
       </p>
+      {review[0] && open(review[0])}
+      {review.length > 1 && (
+        <details>
+          <summary className="text-sm">
+            {m.finish_more({ count: review.length - 1 })}
+          </summary>
+          {review.slice(1).map(open)}
+        </details>
+      )}
       {active ? (
         <Button
           className="mt-3"
