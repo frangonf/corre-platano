@@ -38,6 +38,11 @@ it("finishes exactly on target and ignores a late tick while paused", () => {
   const paused = advance([work], started, 5000, "pause");
   expect(advance([work], paused, 6000, "tick")).toEqual(paused);
   expect(advance([work], started, 10000, "tick").laps).toEqual([10]);
+  expect(advance([work], started, 10000, "lap")).toEqual({
+    elapsed: 0,
+    last: null,
+    laps: [10],
+  });
 });
 
 it("does not apply the same tap to a newly reached distance step", () => {
