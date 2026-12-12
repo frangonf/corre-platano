@@ -312,7 +312,7 @@ export function TodayPage({
           </Link>
         </>
       )}
-      <WeekReview day={localDateOffset(0)} />
+      <WeekReview day={localDateOffset(0)} calendar={calendar} />
       {best && (
         <Link
           to="/activities/$activityId"

@@ -31,7 +31,13 @@ const test = base.extend({
   },
 });
 
-async function open(page: Page, path: string, language = "en", empty = false) {
+async function open(
+  page: Page,
+  path: string,
+  language = "en",
+  empty = false,
+  review = false,
+) {
   await page.addInitScript(
     ({ data, language, font }) => {
       localStorage.setItem("PARAGLIDE_LOCALE", language);
@@ -73,7 +79,7 @@ async function open(page: Page, path: string, language = "en", empty = false) {
         },
       });
     },
-    { data: responses(empty), language, font },
+    { data: responses(empty, review), language, font },
   );
   await page.goto("/#" + path);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
@@ -176,4 +182,27 @@ test("find backup and restore actions", async ({ page }) => {
     .getByRole("heading", { name: es.ux_recovery_copy })
     .locator("..");
   await expect(backup).toHaveScreenshot("backup.png");
+});
+
+test("open a specific unrecorded plan from the week and review its options", async ({
+  page,
+}) => {
+  await open(page, "/", "en", false, true);
+  const week = page.getByRole("region", { name: en.rd_week });
+  await expect(week.getByText(en.week_review_plan)).toHaveCount(1);
+  await expect(week.getByText(en.week_planned_today)).toHaveCount(2);
+  await expect(week.getByText(en.rd_link_plan)).toHaveCount(1);
+  await expect(week).toHaveScreenshot("week.png");
+  await week.getByText(en.week_review_plan).click();
+  const panel = page
+    .locator("details")
+    .filter({ has: page.getByText(en.week_skip, { exact: true }) });
+  await expect(panel.locator("summary")).toBeFocused();
+  await expect(
+    panel.getByRole("button", { name: "Move to 20 Mar" }),
+  ).toBeEnabled();
+  await expect(panel.getByRole("button", { name: en.week_skip })).toBeEnabled();
+  await expect(panel).toHaveScreenshot("options.png");
+  await panel.getByText(en.v_original).click();
+  await expect(page.locator("#plan-early")).toBeFocused();
 });

@@ -477,3 +477,138 @@ describe("PlannerPage", () => {
     expect(api.createPlan).not.toHaveBeenCalled();
   });
 });
+
+it.each(["move", "skip"] as const)(
+  "reviews a specific plan and can undo the %s",
+  async (action) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 18, 12));
+    try {
+      const api = plannerApi();
+      const update = vi.mocked(api.updatePlan);
+      const plan: PlannerCalendar["plans"][number] = {
+        id: "early",
+        rowRevision: 2,
+        localDate: "2026-03-16",
+        localTime: "12:00",
+        title: "Park intervals",
+        sport: "walking",
+        status: "planned",
+        targetRpe: 0,
+        notes: "Test",
+        actuals: [],
+        blocks: [
+          {
+            id: "b",
+            repeatCount: 2,
+            steps: [
+              {
+                id: "s",
+                role: "work",
+                targetKind: "duration",
+                targetValue: 600,
+              },
+            ],
+          },
+        ],
+        comparisonMethodVersion: "1",
+        comparisonDefinition: "",
+        missingDurationCount: 0,
+        missingDistanceCount: 0,
+      };
+      const destination = action === "move" ? "2026-03-19" : plan.localDate;
+      const status = action === "move" ? "planned" : "skipped";
+      const updated: typeof plan = {
+        ...plan,
+        localDate: destination,
+        status,
+        rowRevision: 3,
+      };
+      update
+        .mockRejectedValueOnce(new Error("conflict"))
+        .mockResolvedValueOnce({ calendarRevision: 4, plan: updated });
+      const onChanged = vi.fn();
+      const view = (item: typeof plan, revision: number) => (
+        <PlannerPage
+          initialPlanId={plan.id}
+          calendar={{
+            ...calendar,
+            calendarRevision: revision,
+            plans: [
+              item,
+              {
+                ...plan,
+                id: "latest",
+                localDate: "2026-03-17",
+                title: "Newer",
+              },
+            ],
+          }}
+          api={api}
+          activities={[]}
+          onChanged={onChanged}
+          onSelectActivity={vi.fn()}
+          progress={null}
+        />
+      );
+      const { rerender } = render(view(plan, 3));
+      const choice = screen.getByRole("button", {
+        name:
+          action === "skip"
+            ? m.week_skip()
+            : m.v_move({ date: formatLocalDate(destination) }),
+      });
+      expect(update).not.toHaveBeenCalled();
+      fireEvent.click(choice);
+      expect(await screen.findByText(m.week_preview_failed())).toBeVisible();
+      expect(onChanged).not.toHaveBeenCalled();
+      expect(screen.queryByText(m.planner_undo_button())).toBeNull();
+      fireEvent.click(choice);
+      fireEvent.click(choice);
+      await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+      expect(update).toHaveBeenCalledTimes(2);
+      const [id, input, row, rev, key] = update.mock.calls[1]!;
+      expect([id, row, rev]).toEqual(["early", 2, 3]);
+      expect(input).toEqual({
+        status,
+        plan: {
+          title: "Park intervals",
+          sport: "walking",
+          localDate: destination,
+          localTime: "12:00",
+          notes: "Test",
+          targetRpe: 0,
+          blocks: [
+            {
+              repeatCount: 2,
+              steps: [
+                { role: "work", targetKind: "duration", targetValue: 600 },
+              ],
+            },
+          ],
+        },
+      });
+      rerender(view(updated, 4));
+      expect(screen.queryByText(m.week_skip())).toBeNull();
+      expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
+        destination,
+      );
+      vi.mocked(api.undo).mockResolvedValue({
+        calendarRevision: 5,
+        undoneIdempotencyKey: key,
+      });
+      fireEvent.click(screen.getByText(m.planner_undo_button()));
+      await screen.findByText(m.planner_undone_status());
+      expect(api.undo).toHaveBeenCalledWith(
+        key,
+        4,
+        expect.stringMatching(/^undo-/),
+      );
+      expect(screen.getByLabelText(m.planner_form_plan_date())).toHaveValue(
+        plan.localDate,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

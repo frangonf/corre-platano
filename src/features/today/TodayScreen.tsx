@@ -32,9 +32,11 @@ export function TodayScreen() {
     queryFn: () => tracking.dashboard(date),
   });
   const libraryList = useQuery(activitiesListOptions(library));
+  const startDay = localDateOffset(-7);
+  const endDay = localDateOffset(7);
   const upcoming = useQuery({
-    queryKey: ["planner-calendar", localDateOffset(-3), localDateOffset(7)],
-    queryFn: () => planner.calendar(localDateOffset(-3), localDateOffset(7)),
+    queryKey: ["planner-calendar", startDay, endDay],
+    queryFn: () => planner.calendar(startDay, endDay),
     networkMode: "always",
   });
 
