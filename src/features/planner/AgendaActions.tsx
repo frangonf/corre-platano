@@ -2,7 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Temporal } from "temporal-polyfill";
 import { Button } from "@/components/ui/button";
 import { formatLocalDateWithYear } from "@/lib/date";
-import type { Plan, PlannerApi, PlannerCalendar } from "@/lib/planner";
+import { reservedDay } from "./reschedule";
+import type {
+  Plan,
+  PlannerApi,
+  PlannerCalendar,
+  PlanningContext,
+} from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
 import { planTitle } from "./calendar-labels";
 import {
@@ -20,6 +26,7 @@ const field =
 export function AgendaActions({
   plan,
   calendar,
+  context,
   api,
   busy,
   onBusy,
@@ -27,6 +34,7 @@ export function AgendaActions({
 }: {
   plan: Plan;
   calendar: PlannerCalendar;
+  context: PlanningContext;
   api: Pick<PlannerApi, "updatePlan" | "copyPlan" | "applyBatch">;
   busy: boolean;
   onBusy: (value: boolean) => void;
@@ -56,8 +64,10 @@ export function AgendaActions({
     draft &&
     (draft.revision !== calendar.calendarRevision ||
       !options.includes(draft.mode));
+  const restricted = reservedDay(date, context);
   const collision =
-    (mode === "move" || mode === "copy") && occupiedDate(calendar, date);
+    (mode === "move" || mode === "copy") &&
+    (occupiedDate(calendar, date) || restricted);
   function choose(next?: Mode) {
     setFailed(false);
     if (!next || next === mode) {
@@ -70,7 +80,11 @@ export function AgendaActions({
       key: crypto.randomUUID(),
     });
     setDate(dates[0] ?? "");
-    setSelected(dates.slice(0, 4).filter((d) => !occupiedDate(calendar, d)));
+    setSelected(
+      dates
+        .slice(0, 4)
+        .filter((d) => !occupiedDate(calendar, d) && !reservedDay(d, context)),
+    );
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -224,9 +238,12 @@ export function AgendaActions({
                     />
                     <span>
                       {formatLocalDateWithYear(day)}
-                      {occupiedDate(calendar, day) && (
+                      {(occupiedDate(calendar, day) ||
+                        reservedDay(day, context)) && (
                         <strong className="block text-amber-300">
-                          {m.rd_collision()}
+                          {reservedDay(day, context)
+                            ? m.schedule_blocked()
+                            : m.rd_collision()}
                         </strong>
                       )}
                     </span>
@@ -250,7 +267,7 @@ export function AgendaActions({
                 {collision && (
                   <label key={date} className="action-row text-amber-300">
                     <input type="checkbox" required />
-                    {m.agenda_occupied()}
+                    {restricted ? m.schedule_override() : m.agenda_occupied()}
                   </label>
                 )}
               </>

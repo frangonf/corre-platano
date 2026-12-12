@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Plan, PlannerCalendar } from "@/lib/planner";
-import { reschedule } from "./reschedule";
+import { adjustmentCandidates, reservedDay, reschedule } from "./reschedule";
 it("preserves adjacent days across a year boundary and checks for possible matches", () => {
   const p = {
     localDate: "2026-12-30",
@@ -125,4 +125,129 @@ it("never substitutes a more recent plan for a specific review link", () => {
     localDate: earlier.localDate,
   });
   expect(reschedule(calendar, "2026-04-04", earlier.id)).toBeUndefined();
+});
+it("protects the day before and after a dated event and skips days off without interpreting prose", () => {
+  const c: PlannerCalendar = {
+    calendarRevision: 1,
+    plans: [plan("2026-03-17")],
+    templates: [],
+    actualActivities: [],
+    manualActivities: [],
+  };
+  const context = {
+    rowRevision: 1,
+    availability: ["Friday evening"],
+    constraints: "No Sunday",
+    keyDates: ["2026-03-20 Race", "Note 2026-03-22"],
+    unavailableWeekdays: [7],
+  };
+  expect(reschedule(c, "2026-03-18", undefined, context)?.day).toBe(
+    "2026-03-23",
+  );
+  expect(
+    reschedule(c, "2026-03-18", undefined, {
+      ...context,
+      unavailableWeekdays: [],
+    })?.day,
+  ).toBe("2026-03-22");
+  expect(reservedDay("2026-03-20", context)).toBe(true);
+  expect(reservedDay("2026-03-21", context)).toBe(false);
+  expect(
+    reservedDay("2026-03-19", { ...context, keyDates: ["2026-03-190"] }),
+  ).toBe(false);
+  expect(reservedDay("", context)).toBe(false);
+  expect(reservedDay("2026-03", context)).toBe(false);
+  expect(
+    reschedule(c, "2026-03-18", undefined, {
+      ...context,
+      unavailableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+    })?.day,
+  ).toBeUndefined();
+  expect(
+    reschedule(c, "2026-03-18", undefined, {
+      ...context,
+      keyDates: ["2026-03-17"],
+    }),
+  ).toBeUndefined();
+});
+it("recognizes a whole date in older notes even without saved weekday rules", () => {
+  const legacy = {
+    rowRevision: 3,
+    availability: [],
+    keyDates: ["  2026-03-19\t  Travel  "],
+  };
+  expect(reservedDay("2026-03-19", legacy)).toBe(true);
+  expect(reservedDay("2026-03-20", legacy)).toBe(false);
+  expect(reservedDay("2026-03-19")).toBe(false);
+});
+
+it("leaves earlier free days alone even when the only plan is a Sunday conflict", () => {
+  const run = plan("2026-03-22");
+  const calendar: PlannerCalendar = {
+    calendarRevision: 2,
+    templates: [],
+    manualActivities: [],
+    actualActivities: [],
+    plans: [run],
+  };
+  const context = {
+    rowRevision: 1,
+    availability: [],
+    keyDates: [],
+    unavailableWeekdays: [7],
+  };
+  expect(reschedule(calendar, "2026-03-18", run.id, context)?.day).toBe(
+    "2026-03-24",
+  );
+  expect(reschedule(calendar, "2026-03-15", run.id, context)).toEqual({
+    plan: run,
+    day: undefined,
+  });
+});
+it("reviews nearby schedule conflicts without pulling a session earlier or altering recorded and protected days", () => {
+  const days = ["17", "18", "19", "20", "21", "22", "23", "24", "25", "26"];
+  const c: PlannerCalendar = {
+    calendarRevision: 2,
+    templates: [],
+    manualActivities: [],
+    plans: days.map((d) => plan("2026-03-" + d)),
+    actualActivities: [
+      {
+        activityId: "same",
+        origin: "manual",
+        localDate: "2026-03-21",
+        sport: "running",
+      },
+    ],
+  };
+  c.plans[2]!.status = "skipped";
+  c.plans[3]!.status = "completed";
+  c.plans[6]!.actuals = [
+    { activityId: "linked", localDate: "2026-03-24", sport: "walking" },
+  ];
+  c.plans[7]!.status = "cancelled";
+  const context = {
+    rowRevision: 2,
+    availability: [],
+    keyDates: ["2026-03-22 Event"],
+    unavailableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+  };
+  expect(
+    adjustmentCandidates(c, "2026-03-18", context).map((p) => p.localDate),
+  ).toEqual(["2026-03-17", "2026-03-18", "2026-03-25"]);
+  c.plans = [plan("2026-03-22"), plan("2026-03-20")];
+  c.actualActivities = [];
+  const restricted = { ...context, unavailableWeekdays: [7, 5], keyDates: [] };
+  expect(
+    adjustmentCandidates(c, "2026-03-18", restricted).map((p) => p.id),
+  ).toEqual(["2026-03-20", "2026-03-22"]);
+  expect(reschedule(c, "2026-03-18", "2026-03-22", restricted)?.day).toBe(
+    "2026-03-24",
+  );
+  expect(
+    reschedule(c, "2026-03-18", "2026-03-22", {
+      ...restricted,
+      unavailableWeekdays: [],
+    }),
+  ).toBeUndefined();
 });
