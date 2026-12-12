@@ -58,6 +58,8 @@
 !/scripts/android-distribute.ts
 !/scripts/android-distribute.test.ts
 !/scripts/android-install.ts
+!/scripts/android-release.ts
+!/scripts/android-release.test.ts
 !/scripts/android-manifest.test.ts
 !/scripts/android-manifest.ts
 !/scripts/prepare-galicia-map.ts
