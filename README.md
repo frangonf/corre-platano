@@ -6,6 +6,10 @@ CorrePlatano is a personal, local-first training app for running and walking wor
 
 The application runs on **Tauri v2 + Rust, React + TypeScript + Vite, Tailwind CSS + shadcn/ui, SQLite (`rusqlite`), and `rig-core`**. Development is in **S8 (integrated personal release)**: S0–S7 are closed, public tests run against synthetic FIT fixtures in [`src-tauri/tests/fixtures/`](./src-tauri/tests/fixtures/), and real workout history stays outside the public Git snapshot.
 
+## Roadmap preview through S15
+
+The draft stack adds weekly reviews, timed GPX and TCX imports, optional folder discovery, training patterns, a route atlas, training blocks, annual recaps and private workout cards. Choose English, Spanish or Galician in Settings. See [encrypted backup and nearby workout sync](./docs/how-to/export-and-restore.md), [optional local models and OpenRouter](./docs/how-to/configure-opencode-go-coach.md#ask-a-different-model) and [remaining acceptance work](./specs/TODO.md).
+
 ## Quickstart
 
 Install [mise](https://mise.jdx.dev/) and Python 3.9 or later (`python3`) first. Mise installs the pinned toolchain (supported on Debian/Ubuntu Linux and Apple Silicon macOS), and Python runs synthetic FIT generation and its tests.
