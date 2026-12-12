@@ -12,6 +12,7 @@ mod insights;
 pub mod library;
 pub mod maps;
 pub mod metrics;
+mod nearby;
 pub mod planner;
 mod platform_credentials;
 pub mod review;
@@ -88,6 +89,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
+            nearby::stop_nearby,
+            nearby::sync_nearby,
             year::training_year,
             year::save_training_card,
             review::training_review,

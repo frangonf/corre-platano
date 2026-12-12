@@ -1178,5 +1178,19 @@
   "rd_encrypt_now": "Guardar copia cifrada",
   "rd_decrypt": "Restaurar copia cifrada",
   "rd_restore_help": "Para restaurar, introduce la contraseña una vez. La restauración sustituirá esta biblioteca.",
-  "rd_secret_failure": "No se pudo completar. Comprueba la contraseña, el archivo, el espacio disponible y las importaciones activas."
+  "rd_secret_failure": "No se pudo completar. Comprueba la contraseña, el archivo, el espacio disponible y las importaciones activas.",
+  "rd_near": "Sincronización cercana de actividades",
+  "rd_near_scope": "Vincula solo dispositivos propios de confianza. Ambos enviarán los archivos originales que falten, incluidos datos GPS, de salud e identificadores del dispositivo. Las notas de la app, los planes, las claves y los borrados se quedan en cada dispositivo.",
+  "rd_host": "Crear sesión",
+  "rd_join": "Unirse",
+  "rd_local_ip": "Dirección IPv4 privada de la red wifi de este dispositivo",
+  "rd_invitation": "Invitación completa de tu otro dispositivo",
+  "rd_pair_help": "Usa la misma red privada. Mantén en secreto la invitación e introdúcela en el otro dispositivo antes de dos minutos.",
+  "rd_offer": "Crear invitación de un solo uso",
+  "rd_accept": "Sincronizar en ambos sentidos",
+  "rd_stop": "Detener sincronización",
+  "rd_wait": "Esperando a que terminen ambos dispositivos…",
+  "rd_synced": "Archivos enviados · {sent} / Recibidos · {received}",
+  "rd_more": "Quedan actividades. Vuelve a vincular para continuar.",
+  "rd_near_failed": "Sincronización detenida o incompleta. Revisa Actividades y usa otra invitación para reintentar."
 }

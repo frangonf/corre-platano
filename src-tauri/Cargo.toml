@@ -19,6 +19,9 @@ bench = false
 tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
+getrandom = "=0.4.3"
+snow = { version = "=0.10.3", default-features = false, features = ["std", "use-chacha20poly1305", "use-blake2", "use-curve25519", "use-getrandom"] }
+zeroize = "=1.9.0"
 age = { version = "=0.13.0", default-features = false }
 chrono = "=0.4.45"
 chrono-tz = "=0.10.4"
