@@ -15,12 +15,8 @@ tags:
     visible: "6.00 km.*40:00"
     timeout: 20000
 - tapOn: Settings
-- scrollUntilVisible:
-    element: Export my data
-    direction: DOWN
-    timeout: 60000
-# The WebView exposes the last button while it is still behind the fixed navigation.
-- scroll
+- tapOn:
+    id: settings-data
 - tapOn: Export my data
 - extendedWaitUntil:
     visible: "(?i)save"
@@ -53,8 +49,10 @@ tags:
     visible: No activities yet
     timeout: 20000
 - tapOn: Settings
+- tapOn:
+    id: settings-data
 - scrollUntilVisible:
-    element: Export my data
+    element: Restore library
     direction: DOWN
     timeout: 60000
 - scroll
