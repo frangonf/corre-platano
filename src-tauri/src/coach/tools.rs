@@ -367,7 +367,8 @@ impl ToolRuntime {
         let mut items: Vec<ActivitySummary> = Vec::new();
         if origin != Some("manual") {
             for activity in self.storage.list_activities().map_err(internal_failure)? {
-                if activity.local_date.as_str() < start.as_str()
+                if activity.duplicate_status != "clear"
+                    || activity.local_date.as_str() < start.as_str()
                     || activity.local_date.as_str() > end.as_str()
                 {
                     continue;
@@ -609,7 +610,7 @@ impl ToolRuntime {
 
         let summary_a = self
             .storage
-            .recent_activity_summary(&args.start_date, &args.end_date)
+            .recent_activity_summary(&start_a, &end_a)
             .map_err(internal_failure)?;
         let summary_b = match &comparison {
             Some((start, end)) => Some(
@@ -635,12 +636,13 @@ impl ToolRuntime {
             .daily_series(&method, seed.as_ref(), false)
             .map_err(internal_failure)?;
         let point_limit = MAX_METRIC_POINTS / if comparison.is_some() { 2 } else { 1 };
-        let series_a = load_points(&series.rows, &args.start_date, &args.end_date, point_limit);
+        let (series_a, sampled_a) =
+            load_points_with_flag(&series.rows, &start_a, &end_a, point_limit);
         let series_b = comparison
             .as_ref()
-            .map(|(start, end)| load_points(&series.rows, start, end, point_limit));
+            .map(|(start, end)| load_points_with_flag(&series.rows, start, end, point_limit));
 
-        let evidence = summary_a
+        let mut evidence = summary_a
             .sports
             .iter()
             .map(|sport| {
@@ -658,10 +660,57 @@ impl ToolRuntime {
             })
             .collect::<Vec<_>>();
 
+        // Never expand a short query to include unrequested activity history.
+        let mut baselines = Vec::new();
+        let end: NaiveDate = end_a
+            .parse()
+            .map_err(|_| ToolFailure::invalid("Invalid date"))?;
+        if let Some(first) = end.checked_sub_days(chrono::Days::new(90))
+            && first.to_string() >= start_a
+        {
+            let journal = crate::insights::journal(&self.storage, end).map_err(internal_failure)?;
+            for sport in ["running", "walking"] {
+                if !journal.iter().any(|a| a.sport == sport) {
+                    continue;
+                }
+                let baseline =
+                    crate::insights::history(&journal, sport, end).map_err(ToolFailure::invalid)?;
+                let week = &baseline.weeks[12];
+                let mut value = json!({
+                    "sport": sport, "methodVersion": "journal-week/v1",
+                    "startDate": first.to_string(), "endDate": end_a, "lastSevenStartDate": week.start,
+                    "lastSevenSessions": week.sessions, "lastSevenSeconds": week.duration,
+                    "lastSevenRatedWithTime": week.rated,
+                    "priorActiveWeeksWithTime": baseline.time_weeks,
+                    "medianWeeklySeconds": baseline.typical_time,
+                });
+                if method == crate::metrics::daily::METHOD_SESSION_RPE {
+                    value["effort"] = json!({
+                        "unit": "journal minutes x session RPE",
+                        "lastSeven": week.load.filter(|_| week.sessions > 0),
+                        "medianWeekly": baseline.typical_load,
+                        "priorCompleteActiveWeeks": baseline.load_weeks,
+                    });
+                }
+                evidence.push(
+                    self.evidence(
+                        EvidenceKind::Metric,
+                        &format!("baseline:{sport}:{end}"),
+                        format!("{first} – {end}"),
+                        baseline
+                            .typical_time
+                            .map_or_else(|| "—".into(), format_duration),
+                        Some("journal-week/v1".into()),
+                    ),
+                );
+                baselines.push(value);
+            }
+        }
         let value = self.envelope(
             TOOL,
             json!({
-                "period": { "startDate": args.start_date, "endDate": args.end_date, "summary": summary_a },
+                "baselines": baselines,
+                "period": { "startDate": start_a, "endDate": end_a, "summary": summary_a },
                 "comparison": comparison.map(|(start, end)| json!({
                     "startDate": start,
                     "endDate": end,
@@ -672,7 +721,9 @@ impl ToolRuntime {
                     "methodVersion": series.method_version,
                     "seededFromZero": series.seeded_from_zero,
                     "points": series_a,
-                    "comparisonPoints": series_b,
+                    "downsampled": sampled_a,
+                    "comparisonDownsampled": series_b.as_ref().map(|(_, sampled)| sampled),
+                    "comparisonPoints": series_b.map(|(points, _)| points),
                 },
             }),
         );
@@ -1250,7 +1301,7 @@ fn tool_description(tool: CoachToolName) -> String {
             "Read one activity's recorded summary, laps, eligible metrics with provenance, and approved notes.".to_owned()
         }
         CoachToolName::GetTrainingSummary => {
-            "Read deterministic per-sport totals for one or two bounded periods plus one named daily load series.".to_owned()
+            "Read per-sport totals and one daily load series. A primary period of at least 91 days also compares the final seven days with the prior 12 weeks for running and walking. Medians need three complete active weeks per measure. Journal time uses import timers and manual durations including saved Health Connect elapsed time. Choose session-rpe for reported effort. Pending duplicates are excluded.".to_owned()
         }
         CoachToolName::GetMetricSeries => {
             "Read a bounded metric series: dailyLoad for a bounded daily range, or pace/heartRate/cadence/elevation/altitude for one activity.".to_owned()
@@ -1596,10 +1647,6 @@ fn notable_metrics(report: &crate::metrics::report::ActivityMetricsReport) -> Ve
         &report.grade,
         &report.gap_pace,
     ]
-}
-
-fn load_points(rows: &[DailyLoadRow], start: &str, end: &str, limit: usize) -> Vec<Value> {
-    load_points_with_flag(rows, start, end, limit).0
 }
 
 fn load_points_with_flag(

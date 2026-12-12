@@ -2,6 +2,7 @@ import { formatDecimal, formattingLocale } from "@/lib/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 
+import { SessionEffort } from "./SessionEffort";
 import { ShareCard } from "./ShareCard";
 import { Insights } from "@/features/tracking/Insights";
 import { WeekReview } from "@/features/today/WeekReview";
@@ -861,10 +862,7 @@ function SourceSelector({
     networkMode: "always",
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: activityKeys.list }),
-        queryClient.invalidateQueries({
-          queryKey: activityKeys.detail(detail.activity.id),
-        }),
+        queryClient.invalidateQueries({ queryKey: activityKeys.all }),
         queryClient.invalidateQueries({
           queryKey: ["activity-metrics", detail.activity.id],
         }),
@@ -875,6 +873,7 @@ function SourceSelector({
           queryKey: ["activity-route", detail.activity.id],
         }),
         queryClient.invalidateQueries({ queryKey: ["daily-series"] }),
+        queryClient.invalidateQueries({ queryKey: ["planner-calendar"] }),
       ]);
     },
   });
@@ -935,10 +934,7 @@ function AnnotationEditor({
     networkMode: "always",
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: activityKeys.list }),
-        queryClient.invalidateQueries({
-          queryKey: activityKeys.detail(detail.activity.id),
-        }),
+        queryClient.invalidateQueries({ queryKey: activityKeys.all }),
         queryClient.invalidateQueries({
           queryKey: ["activity-metrics", detail.activity.id],
         }),
@@ -946,6 +942,7 @@ function AnnotationEditor({
           queryKey: ["activity-chart", detail.activity.id],
         }),
         queryClient.invalidateQueries({ queryKey: ["daily-series"] }),
+        queryClient.invalidateQueries({ queryKey: ["planner-calendar"] }),
       ]);
     },
   });
@@ -963,22 +960,11 @@ function AnnotationEditor({
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      <label className="mt-4 block text-sm font-medium" htmlFor="session-rpe">
-        {m.activities_rpe_label()}
-      </label>
-      <select
+      <SessionEffort
         id="session-rpe"
-        className="mt-2 h-11 rounded-xl border border-white/15 bg-stone-950 px-3"
         value={sessionRpe}
         onChange={(event) => setSessionRpe(event.target.value)}
-      >
-        <option value="">{m.activities_rpe_not_recorded()}</option>
-        {Array.from({ length: 11 }, (_, value) => (
-          <option key={value} value={value}>
-            {value}
-          </option>
-        ))}
-      </select>
+      />
       <div className="mt-4 flex items-center gap-3">
         <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
           {mutation.isPending

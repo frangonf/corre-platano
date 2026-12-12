@@ -171,6 +171,9 @@ export function TodayPage({
   const data = series.data;
   const current = data.rows.at(-1);
   const week = data.rows.slice(-7);
+  const hasLoad =
+    !data.seededFromZero ||
+    data.rows.some((row) => row.dayKind === "full" || row.load > 0);
   const hasPartialHistory = data.rows.some(
     (row) => row.dayKind === "known_partial",
   );
@@ -382,54 +385,63 @@ export function TodayPage({
             ))}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <TrendCard
-              label={m.today_trend_ctl()}
-              value={current?.ctl}
-              unit={m.today_unit_au()}
-            />
-            <TrendCard
-              label={m.today_trend_atl()}
-              value={current?.atl}
-              unit={m.today_unit_au()}
-            />
-            <TrendCard
-              label={m.today_trend_tsb()}
-              value={current?.tsb}
-              unit={m.today_unit_au()}
-            />
-          </div>
+          {!hasLoad ? (
+            <p className="panel mt-4 text-sm">
+              {method === "hr-reserve-trimp"
+                ? m.training_no_hr()
+                : m.training_no_rpe()}
+            </p>
+          ) : (
+            <>
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                <TrendCard
+                  label={m.today_trend_ctl()}
+                  value={current?.ctl}
+                  unit={m.today_unit_au()}
+                />
+                <TrendCard
+                  label={m.today_trend_atl()}
+                  value={current?.atl}
+                  unit={m.today_unit_au()}
+                />
+                <TrendCard
+                  label={m.today_trend_tsb()}
+                  value={current?.tsb}
+                  unit={m.today_unit_au()}
+                />
+              </div>
 
-          <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-            <h2 className="text-sm font-semibold text-stone-300">
-              {m.today_training_load_title()}
-            </h2>
-            <Sparkline series={week} />
-            <ul className="mt-3 flex flex-wrap gap-2 text-xs text-stone-400">
-              <li>{m.today_days_tracked({ count: data.rows.length })}</li>
-              {current ? (
-                <>
-                  <li>·</li>
-                  <li>
-                    {m.today_day_kind_current({
-                      kind: DAY_KIND_LABELS[current.dayKind],
-                    })}
-                  </li>
-                </>
-              ) : null}
-              {hasPartialHistory ? (
-                <>
-                  <li>·</li>
-                  <li>{m.today_partial_history()}</li>
-                </>
-              ) : null}
-            </ul>
-            <details className="mt-4 text-xs text-stone-400">
-              <summary>{m.common_technical_details()}</summary>
-              <p className="mt-2">{m.today_load_definition()}</p>
-            </details>
-          </div>
-
+              <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
+                <h2 className="text-sm font-semibold text-stone-300">
+                  {m.today_training_load_title()}
+                </h2>
+                <Sparkline series={week} />
+                <ul className="mt-3 flex flex-wrap gap-2 text-xs text-stone-400">
+                  <li>{m.today_days_tracked({ count: data.rows.length })}</li>
+                  {current ? (
+                    <>
+                      <li>·</li>
+                      <li>
+                        {m.today_day_kind_current({
+                          kind: DAY_KIND_LABELS[current.dayKind],
+                        })}
+                      </li>
+                    </>
+                  ) : null}
+                  {hasPartialHistory ? (
+                    <>
+                      <li>·</li>
+                      <li>{m.today_partial_history()}</li>
+                    </>
+                  ) : null}
+                </ul>
+                <details className="mt-4 text-xs text-stone-400">
+                  <summary>{m.common_technical_details()}</summary>
+                  <p className="mt-2">{m.today_load_definition()}</p>
+                </details>
+              </div>
+            </>
+          )}
           {method === "hr-reserve-trimp" ? (
             <Link
               to="/settings/profile"

@@ -244,7 +244,11 @@ function GoalCard({ progress }: { progress: GoalProgress }) {
             })}
       </p>
       <TechnicalDetails
-        definition={progress.definition}
+        definition={
+          progress.methodVersion === "calendar-goal/v2"
+            ? m.training_goal_method()
+            : progress.definition
+        }
         version={progress.methodVersion}
       />
       <details className="mt-4 border-t border-white/10 pt-3">

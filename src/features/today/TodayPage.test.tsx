@@ -211,6 +211,30 @@ describe("today page", () => {
     );
   });
 
+  it("offers effort instead of showing an unsupported zero trend", async () => {
+    const change = renderPage(
+      api({
+        ...emptySeries,
+        rows: [
+          {
+            localDate: "2026-01-01",
+            load: 0,
+            ctl: 0,
+            atl: 0,
+            tsb: 0,
+            dayKind: "known_partial",
+          },
+        ],
+      }),
+    );
+    expect(await screen.findByText(m.training_no_hr())).toBeVisible();
+    expect(screen.queryByText(m.today_trend_ctl())).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: m.today_load_method_session_rpe() }),
+    );
+    expect(change).toHaveBeenCalledWith("session-rpe");
+  });
+
   it("renders the selected method, seven-day trend and completeness label", async () => {
     const onMethodChange = vi.fn();
     const rows: DailySeries["rows"] = Array.from({ length: 7 }, (_, index) => ({

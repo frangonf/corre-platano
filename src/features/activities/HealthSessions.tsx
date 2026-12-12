@@ -1,3 +1,4 @@
+import { SessionEffort, reportedEffort } from "./SessionEffort";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
@@ -43,13 +44,19 @@ export function HealthSessions({ planner }: { planner: PlannerApi }) {
       working(false);
     }
   }
-  async function add(row: Session) {
+  async function add(row: Session, data: FormData) {
     if (!page?.calendar) return;
     working(true);
     try {
       const { localTime, localDate, sport, durationSeconds } = row;
       const result = await planner.createManualActivity(
-        { localTime, localDate, sport, durationSeconds },
+        {
+          localTime,
+          localDate,
+          sport,
+          durationSeconds,
+          ...reportedEffort(data),
+        },
         page.calendar.calendarRevision,
         row.key,
       );
@@ -118,13 +125,17 @@ export function HealthSessions({ planner }: { planner: PlannerApi }) {
               </p>
             )}
             {!duplicate && (
-              <Button
-                disabled={busy}
-                variant="outline"
-                onClick={() => void add(row)}
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void add(row, new FormData(event.currentTarget));
+                }}
               >
-                {matches.length ? m.v_hc_other() : m.v_hc_add()}
-              </Button>
+                <SessionEffort disabled={busy} />
+                <Button type="submit" disabled={busy} variant="outline">
+                  {matches.length ? m.v_hc_other() : m.v_hc_add()}
+                </Button>
+              </form>
             )}
           </article>
         );

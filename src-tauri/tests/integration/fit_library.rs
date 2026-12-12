@@ -226,6 +226,39 @@ fn flags_a_semantic_duplicate_without_merging_it() {
     assert_eq!(candidates[0].existing_activity_id, first.activity_ids[0]);
     assert_eq!(candidates[0].candidate_activity_id, second.activity_ids[0]);
     assert_eq!(candidates[0].status, "pending");
+    let date = &activities[0].local_date;
+    let count = || {
+        storage
+            .recent_activity_summary(date, date)
+            .unwrap()
+            .activity_count
+    };
+    assert_eq!(count(), 1);
+    assert_eq!(
+        storage
+            .planner_calendar(date, date)
+            .unwrap()
+            .actual_activities
+            .len(),
+        1
+    );
+    assert_eq!(storage.session_metric_data_all().unwrap().len(), 1);
+    storage
+        .resolve_semantic_duplicate(
+            candidates[0].id,
+            corre_platano_lib::storage::DuplicateResolution::KeepSeparate,
+        )
+        .unwrap();
+    assert_eq!(count(), 2);
+    assert_eq!(
+        storage
+            .planner_calendar(date, date)
+            .unwrap()
+            .actual_activities
+            .len(),
+        2
+    );
+    assert_eq!(storage.session_metric_data_all().unwrap().len(), 2);
 }
 
 #[test]
