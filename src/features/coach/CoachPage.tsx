@@ -615,7 +615,11 @@ export function CoachPage({
           className="mt-4 rounded-2xl border border-yellow-300/30 bg-yellow-300/5 p-4 text-sm text-yellow-100"
         >
           {m.coach_key_banner_prefix()}{" "}
-          <Link to="/settings" className="underline">
+          <Link
+            to="/settings"
+            search={{ section: "coach" }}
+            className="underline"
+          >
             {m.settings_page_title()}
           </Link>{" "}
           {m.coach_key_banner_suffix()}
@@ -702,6 +706,7 @@ export function CoachPage({
                       ) : (
                         <Link
                           to="/settings"
+                          search={{ section: "coach" }}
                           className="action-row text-yellow-300"
                         >
                           {context.kind === "activity"
@@ -758,6 +763,7 @@ export function CoachPage({
                     visibleRun.error.code === "invalidCredential" ? (
                       <Link
                         to="/settings"
+                        search={{ section: "coach" }}
                         className="inline-flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold"
                       >
                         {m.coach_error_update_key()}

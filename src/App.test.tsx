@@ -447,8 +447,10 @@ describe("application shell", () => {
         name: new RegExp(m.settings_athlete_profile_link()),
       }),
     ).toBeVisible();
+    expect(screen.queryByText(m.settings_workspace_backup_button())).toBeNull();
+    fireEvent.click(screen.getByText(m.ux_data()));
     expect(
-      screen.getByRole("button", {
+      await screen.findByRole("button", {
         name: m.settings_workspace_backup_button(),
       }),
     ).toBeEnabled();
@@ -468,8 +470,11 @@ describe("application shell", () => {
         name: m.settings_workspace_restore_button(),
       }),
     ).toBeEnabled();
+    fireEvent.click(
+      screen.getByText(m.settings_profile_back_link(), { exact: false }),
+    );
     expect(
-      screen.getByRole("link", { name: m.settings_probe_chart_link() }),
+      await screen.findByRole("link", { name: m.settings_probe_chart_link() }),
     ).toBeVisible();
     expect(
       screen.getByRole("link", { name: m.settings_probe_map_link() }),
@@ -606,6 +611,7 @@ describe("application shell", () => {
     fireEvent.click(
       await screen.findByRole("link", { name: m.layout_nav_settings() }),
     );
+    fireEvent.click(await screen.findByText(m.ux_data()));
     fireEvent.click(
       await screen.findByRole("button", {
         name: m.settings_workspace_backup_button(),

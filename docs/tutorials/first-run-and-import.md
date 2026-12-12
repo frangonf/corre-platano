@@ -4,8 +4,8 @@ This walkthrough shows how to go from a fresh CorrePlatano install to an analyze
 
 ## 1. Import your first FIT file
 
-1. Open **Activities** in the bottom navigation bar.
-2. Select **Import FIT** and choose one or more `.fit` files exported from your watch or training app.
+1. On a fresh install, select **Import FIT files** on **Today**. You can also use **Activities** → **Import FIT** at any time.
+2. Choose one or more `.fit` files exported from your watch or training app.
    - _On Android, you can also share a `.fit` file directly to CorrePlatano from another app (such as Zepp) via the system share sheet._
 3. Wait for the import progress panel to finish. Each file is committed individually; exact duplicate files are skipped cleanly without duplicating workouts.
 
@@ -14,7 +14,7 @@ This walkthrough shows how to go from a fresh CorrePlatano install to an analyze
 Select **View activity** on the imported entry. On the detail screen you can:
 
 - Check recorded distance, elapsed time, timer time, and start time.
-- Scrub and zoom the interactive **uPlot** pace, heart-rate, elevation, and cadence charts.
+- Jump to **Charts** and choose **Show individual charts and distributions** to explore the recorded series. Use the section shortcuts to return to the overview, laps or notes.
 - Pan and zoom the route on the local offline map, highlight laps, and follow the chart-linked position marker.
 - Read the **Metrics** card to see calculated values alongside their method, version, time coverage, and quality flags.
 

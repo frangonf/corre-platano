@@ -1,4 +1,11 @@
-import { Link, useRouteContext } from "@tanstack/react-router";
+import {
+  ChevronRight,
+  DatabaseBackup,
+  MapPinned,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
+import { Link, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +33,7 @@ export function SettingsPage({
   coachApi,
 }: SettingsPageProps) {
   const { queryClient } = useRouteContext({ from: "/settings/" });
+  const { section } = useSearch({ from: "/settings/" });
   const [workspaceStatus, setWorkspaceStatus] = useState<string>();
   const [workspaceError, setWorkspaceError] = useState<string>();
 
@@ -64,91 +72,145 @@ export function SettingsPage({
     }
   }
 
+  if (section) {
+    return (
+      <section className="workspace-page max-w-2xl gap-5">
+        <Link
+          to="/settings"
+          search={{}}
+          className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-yellow-300"
+        >
+          ← {m.settings_profile_back_link()}
+        </Link>
+        <h1 className="page-title">
+          {section === "data"
+            ? m.ux_data()
+            : section === "coach"
+              ? m.ux_privacy()
+              : m.settings_maps_heading()}
+        </h1>
+        {section === "coach" && coachApi && <CoachSettings api={coachApi} />}
+        {section === "maps" && (
+          <MapPackManager api={mapsApi} pickPack={pickMapPack} />
+        )}
+        {section === "data" && (
+          <>
+            <p className="text-sm leading-6 text-amber-100">
+              {m.settings_workspace_privacy_note()}
+            </p>
+            {workspaceStatus && (
+              <div className="border-divider bg-surface sticky top-2 z-10 rounded-2xl border p-3 shadow-lg">
+                <p role={workspaceError ? "alert" : "status"}>
+                  {workspaceStatus}
+                </p>
+                {workspaceError && (
+                  <details className="text-sm text-red-200">
+                    <summary>{m.common_technical_details()}</summary>
+                    <pre>{workspaceError}</pre>
+                  </details>
+                )}
+              </div>
+            )}
+            <div className="panel space-y-3">
+              <h2 className="font-bold">{m.ux_recovery_copy()}</h2>
+              <p className="text-sm text-stone-300">{m.ux_recovery_hint()}</p>
+              <Button
+                className="w-full"
+                disabled={busy}
+                onClick={() => void handleSnapshot("create")}
+              >
+                {m.settings_workspace_backup_button()}
+              </Button>
+            </div>
+            <div className="panel space-y-3">
+              <h2 className="font-bold">{m.ux_readable()}</h2>
+              <p className="text-sm text-stone-300">
+                {m.settings_workspace_export_hint()}
+              </p>
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={busy}
+                onClick={() => void handleSnapshot("export")}
+              >
+                {m.settings_workspace_export_button()}
+              </Button>
+            </div>
+            <div className="panel space-y-3 border-amber-300/30">
+              <h2 className="font-bold">{m.ux_replacement()}</h2>
+              <p className="text-sm text-stone-300">
+                {m.settings_workspace_description()}
+              </p>
+              <Button
+                variant="outline"
+                className="w-full text-amber-200"
+                disabled={busy}
+                onClick={() => void handleSnapshot("restore")}
+              >
+                {m.settings_workspace_restore_button()}
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section className="workspace-page">
-      <h1 className="text-3xl font-black">{m.settings_page_title()}</h1>
-
-      <div className="mt-8 space-y-3">
-        <h2 className="text-sm font-semibold text-stone-400">
-          {m.settings_athlete_heading()}
-        </h2>
+      <h1 className="page-title">{m.settings_page_title()}</h1>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <Link
           to="/settings/profile"
-          className="block rounded-3xl border border-white/10 bg-white/[0.035] p-5 transition-colors hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:outline-none"
+          className="panel hover:border-brand flex items-center gap-3"
         >
-          <h3 className="font-semibold">{m.settings_athlete_profile_link()}</h3>
-          <p className="mt-1 text-sm leading-6 text-stone-400">
-            {m.settings_athlete_profile_description()}
-          </p>
+          <UserRound aria-hidden="true" className="text-brand shrink-0" />
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            <strong>{m.settings_athlete_profile_link()}</strong>
+            <span className="mt-1 block text-sm text-stone-300">
+              {m.settings_athlete_profile_description()}
+            </span>
+          </span>
+          <ChevronRight className="shrink-0" aria-hidden="true" />
         </Link>
-      </div>
-
-      <div className="mt-8 space-y-3">
-        <h2 className="text-sm font-semibold text-stone-400">
-          {m.settings_coach_heading()}
-        </h2>
-        {coachApi ? <CoachSettings api={coachApi} /> : null}
-      </div>
-
-      <div className="mt-8 space-y-3">
-        <h2 className="text-sm font-semibold text-stone-400">
-          {m.settings_maps_heading()}
-        </h2>
-        <MapPackManager api={mapsApi} pickPack={pickMapPack} />
-      </div>
-
-      <div className="mt-8 space-y-3">
-        <h2 className="text-sm font-semibold text-stone-400">
-          {m.settings_workspace_heading()}
-        </h2>
-        <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
-          <p className="text-sm leading-6 text-stone-400">
-            {m.settings_workspace_description()}
-          </p>
-          <p className="mt-2 text-sm leading-6 text-stone-300">
-            {m.settings_workspace_privacy_note()}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => void handleSnapshot("create")}
-            >
-              {m.settings_workspace_backup_button()}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => void handleSnapshot("restore")}
-            >
-              {m.settings_workspace_restore_button()}
-            </Button>
-          </div>
-          <p className="mt-4 text-sm text-stone-300">
-            {m.settings_workspace_export_hint()}
-          </p>
-          <Button
-            className="mt-2"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void handleSnapshot("export")}
+        {(
+          [
+            {
+              id: "data",
+              title: m.ux_data(),
+              hint: m.ux_data_hint(),
+              Icon: DatabaseBackup,
+            },
+            {
+              id: "coach",
+              title: m.ux_privacy(),
+              hint: m.ux_privacy_hint(),
+              Icon: ShieldCheck,
+            },
+            {
+              id: "maps",
+              title: m.settings_maps_heading(),
+              hint: m.ux_maps_hint(),
+              Icon: MapPinned,
+            },
+          ] as const
+        ).map(({ id, title, hint, Icon }) => (
+          <Link
+            key={id}
+            id={"settings-" + id}
+            to="/settings"
+            search={{ section: id }}
+            className="panel hover:border-brand flex items-center gap-3"
           >
-            {m.settings_workspace_export_button()}
-          </Button>
-          {workspaceStatus ? (
-            <p className="text-sm break-words text-stone-400" role="status">
-              {workspaceStatus}
-            </p>
-          ) : null}
-          {workspaceError ? (
-            <details className="mt-2 text-sm text-stone-400">
-              <summary>{m.common_technical_details()}</summary>
-              <pre className="whitespace-pre-wrap">{workspaceError}</pre>
-            </details>
-          ) : null}
-        </div>
+            <Icon aria-hidden="true" className="text-brand shrink-0" />
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              <strong>{title}</strong>
+              <span className="mt-1 block text-sm text-stone-300">{hint}</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="shrink-0" />
+          </Link>
+        ))}
       </div>
-
       {import.meta.env.DEV || import.meta.env.VITE_ENABLE_PROBES === "1" ? (
         <div className="mt-8 space-y-3">
           <h2 className="text-sm font-semibold text-stone-400">
