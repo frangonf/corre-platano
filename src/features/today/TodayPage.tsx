@@ -34,6 +34,10 @@ type TodayPageProps = {
   dashboard?: TrackingDashboard | undefined;
   latest?: ActivityListItem | undefined;
   extrasUnavailable?: boolean;
+  firstVisit?: boolean;
+  onImport?: () => void;
+  importing?: boolean;
+  importFailed?: boolean;
   api: MetricsApi;
   method?: LoadMethod;
   upcomingPlans?: Plan[];
@@ -45,6 +49,10 @@ export function TodayPage({
   dashboard,
   latest,
   extrasUnavailable,
+  firstVisit,
+  onImport,
+  importing,
+  importFailed,
   method = "hr-reserve-trimp",
   upcomingPlans = [],
   onMethodChange,
@@ -84,6 +92,57 @@ export function TodayPage({
         >
           {m.common_retry()}
         </Button>
+      </section>
+    );
+  }
+
+  if (
+    firstVisit &&
+    onImport &&
+    series.data.rows.length === 0 &&
+    recentActivities.data?.activityCount === 0
+  ) {
+    return (
+      <section className="workspace-page max-w-xl">
+        <h1 className="page-title">{m.today_page_title()}</h1>
+        <div className="session-hero bg-brand mt-4 rounded-3xl p-6 text-stone-950">
+          <img
+            src="/brand/correplatano-mascot.webp"
+            alt=""
+            className="mb-3 size-28 object-contain"
+          />
+          <h2 className="max-w-sm text-3xl font-black tracking-tight">
+            {m.ux_welcome()}
+          </h2>
+          <p className="mt-2 text-sm leading-6">{m.ux_first_description()}</p>
+          <Button
+            className="mt-5 w-full bg-stone-950 text-white hover:bg-stone-800"
+            disabled={importing}
+            onClick={onImport}
+          >
+            {importing ? m.activities_import_progress() : m.ux_first_import()}
+          </Button>
+        </div>
+        {importFailed && (
+          <p role="alert" className="mt-3 text-red-200">
+            {m.ux_first_failed()}
+          </p>
+        )}
+        <p className="mt-5 text-sm text-stone-300">{m.ux_first_privacy()}</p>
+        <Link to="/plan" className="action-row mt-2">
+          <CalendarDays aria-hidden="true" />
+          {m.ux_plan_next()}
+          <ChevronRight className="ml-auto" aria-hidden="true" />
+        </Link>
+        <Link to="/settings/profile" className="action-row">
+          <Settings aria-hidden="true" />
+          {m.ux_optional_profile()}
+          <ChevronRight className="ml-auto" aria-hidden="true" />
+        </Link>
+        <Link to="/settings" className="action-row">
+          {m.settings_workspace_restore_button()}
+          <ChevronRight className="ml-auto" aria-hidden="true" />
+        </Link>
       </section>
     );
   }
@@ -274,14 +333,9 @@ export function TodayPage({
 
       {data.rows.length === 0 ? (
         <div className="mt-8 max-w-xl rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-          <img
-            src="/brand/correplatano-mascot.webp"
-            alt=""
-            className="mb-4 size-28 object-contain"
-          />
           <h2 className="text-lg font-bold">{m.today_empty_title()}</h2>
           <p className="mt-2 text-sm leading-6 text-stone-400">
-            {m.today_empty_hint()}
+            {latest ? m.ux_missing_load() : m.today_empty_hint()}
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button asChild>

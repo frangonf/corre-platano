@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   useNavigate,
   useRouteContext,
@@ -16,6 +16,16 @@ export function TodayScreen() {
   });
   const navigate = useNavigate();
   const { method } = useSearch({ from: "/" });
+  const start = useMutation({
+    mutationFn: () => library.startImport(),
+    onSuccess: async (job) => {
+      if (!job) return;
+      await navigate({
+        to: "/activities",
+        search: { importJob: job.id, sport: "all" },
+      });
+    },
+  });
   const date = localDateOffset(0);
   const dashboard = useQuery({
     queryKey: ["tracking-dashboard", date],
@@ -31,6 +41,12 @@ export function TodayScreen() {
   return (
     <TodayPage
       api={metrics}
+      firstVisit={
+        libraryList.data?.length === 0 && upcoming.data?.plans.length === 0
+      }
+      onImport={() => start.mutate()}
+      importing={start.isPending}
+      importFailed={start.isError}
       dashboard={dashboard.data}
       latest={libraryList.data?.[0]}
       extrasUnavailable={

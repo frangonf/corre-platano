@@ -269,6 +269,33 @@ describe("application shell", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("lets a new athlete cancel and then import directly from Today", async () => {
+    const api = emptyLibraryApi();
+    renderApp(api);
+    const start = await screen.findByRole("button", {
+      name: m.ux_first_import(),
+    });
+    fireEvent.click(start);
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(api.startImport).toHaveBeenCalledOnce();
+    const job: ImportJob = {
+      id: 71,
+      status: "completed",
+      totalFiles: 1,
+      completedFiles: 1,
+      items: [{ ordinal: 0, sourceName: "run.fit", status: "imported" }],
+    };
+    vi.mocked(api.startImport).mockResolvedValue(job);
+    vi.mocked(api.getImportJob).mockResolvedValue(job);
+    fireEvent.click(start);
+    await waitFor(() => expect(api.getImportJob).toHaveBeenCalledWith(71));
+    expect(
+      await screen.findByText(
+        m.activities_imported_count({ done: 1, total: 1 }),
+      ),
+    ).toBeVisible();
+  });
+
   it("opens the activity library through the bottom navigation", async () => {
     renderApp();
 
