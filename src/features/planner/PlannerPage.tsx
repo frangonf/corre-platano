@@ -1,4 +1,5 @@
 import { reschedule } from "./reschedule";
+import { GuidedWorkout } from "./GuidedWorkout";
 import { TrainingBlock } from "./TrainingBlock";
 import { Button } from "@/components/ui/button";
 import { formatDecimal, formattingLocale } from "@/lib/locale";
@@ -1763,6 +1764,9 @@ function PlanCards({
                 })
               : ""}
           </p>
+          {plan.status === "planned" && plan.blocks.length > 0 && (
+            <GuidedWorkout key={plan.rowRevision} plan={plan} />
+          )}
           {plan.actuals.length === 0 && (
             <div className="mt-4 space-y-2">
               <button
