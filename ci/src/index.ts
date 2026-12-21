@@ -1,4 +1,5 @@
-import { dag, Directory, func, object } from "@dagger.io/dagger";
+import { dag, Directory } from "@dagger.io/core";
+import { func, object } from "@dagger.io/module";
 
 type CheckStep = {
   name: string;
@@ -136,7 +137,8 @@ export class Ci {
           ".git",
           ".mise",
           "ci/node_modules",
-          "ci/sdk",
+          "ci/clients",
+          "ci/entrypoint",
           "dist",
           "node_modules",
           "specs/media",
@@ -183,7 +185,8 @@ export class Ci {
           ".git",
           ".mise",
           "ci/node_modules",
-          "ci/sdk",
+          "ci/clients",
+          "ci/entrypoint",
           "dist",
           "node_modules",
           "specs/media",
