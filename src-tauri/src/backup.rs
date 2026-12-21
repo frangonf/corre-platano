@@ -89,9 +89,11 @@ pub fn create_snapshot(storage: &LibraryStorage, destination: &Path) -> Result<(
     let work = storage.root().join(".snapshot-staging");
     reset_directory(&work)?;
     let database_snapshot = work.join("library.sqlite3");
-    storage
-        .connection()?
-        .backup(rusqlite::MAIN_DB, &database_snapshot, None)?;
+    storage.connection()?.backup(
+        rusqlite::MAIN_DB,
+        &database_snapshot,
+        None::<fn(rusqlite::backup::Progress)>,
+    )?;
 
     let database_bytes = fs::read(&database_snapshot)?;
     let snapshot_connection = Connection::open(&database_snapshot)?;
@@ -797,7 +799,7 @@ mod tests {
             .backup(
                 rusqlite::MAIN_DB,
                 root.path().join("old-copy.sqlite3"),
-                None,
+                None::<fn(rusqlite::backup::Progress)>,
             )
             .unwrap();
         storage
