@@ -2,7 +2,8 @@ node_modules
 dist
 src/routeTree.gen.ts
 target
-ci/sdk
+ci/clients
+ci/entrypoint
 src-tauri/gen
 specs/media
 pnpm-lock.yaml

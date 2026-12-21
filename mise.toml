@@ -22,7 +22,7 @@ rust = { version = "1.98.1", components = ["rustfmt", "clippy", "rust-analyzer"]
 mr-boxington = "1.11.0"
 java = "temurin-17.0.18+8"
 android-sdk = "19.0"
-dagger = "0.21.9"
+dagger = "1.0.0"
 hk = "1.58.1"
 fnox = "1.34.1"
 "http:maestro" = { version = "2.6.0", url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-{{ version }}/maestro.zip" }
@@ -462,7 +462,7 @@ mise run build
 
 [tasks."ci:dagger"]
 description = "Run the same containerized checks used by GitHub Actions"
-run = "mise exec -- dagger call -m ci check --source=."
+run = "mise exec -- dagger api call check --source=."
 
 [tasks."hooks:install"]
 description = "Install git hooks with mise-managed tools"
