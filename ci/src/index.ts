@@ -87,13 +87,13 @@ export class Ci {
     const pnpmStore = dag.cacheVolume("corre-platano-pnpm-store");
     const miseData = dag.cacheVolume("corre-platano-mise-data");
     const miseInstaller = dag.http(
-      "https://github.com/jdx/mise/releases/download/v2026.9.5/install.sh",
+      "https://github.com/jdx/mise/releases/download/v2026.12.15/install.sh",
     );
 
     return dag
       .container()
       .from(
-        "node:26.8.2-bookworm-slim@sha256:cd9f682fa2885cd1056e830424764158570061c59736a1da836bc3d73df095ae",
+        "node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214",
       )
       .withEnvVariable("DEBIAN_FRONTEND", "noninteractive")
       .withExec(["apt-get", "update", "-qq"])
@@ -107,7 +107,7 @@ export class Ci {
         "curl",
         "python3",
       ])
-      .withEnvVariable("MISE_VERSION", "2026.9.5")
+      .withEnvVariable("MISE_VERSION", "2026.12.15")
       .withEnvVariable("MISE_INSTALL_FROM_GITHUB", "1")
       .withEnvVariable("MISE_INSTALL_HELP", "0")
       .withEnvVariable("MISE_INSTALL_MUSL", "1")
@@ -156,7 +156,7 @@ export class Ci {
     return dag
       .container()
       .from(
-        "rust:1.98.1-bookworm@sha256:93ce27a88655056a51dbdd8f5f2d7ddc071c7b0070fb288a37b5a285fc83971e",
+        "rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d",
       )
       .withEnvVariable("DEBIAN_FRONTEND", "noninteractive")
       .withEnvVariable("CARGO_INCREMENTAL", "0")
