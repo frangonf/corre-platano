@@ -625,6 +625,48 @@ describe("application shell", () => {
     ).toBeVisible();
   });
 
+  it("keeps the backup passphrase until an encrypted backup succeeds", async () => {
+    const createSnapshot = vi
+      .fn<(passphrase?: string) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error("disk full"))
+      .mockResolvedValueOnce(true);
+    render(
+      <App
+        libraryApi={emptyLibraryApi()}
+        metricsApi={emptyMetricsApi()}
+        watchOpenedFits={noOpenedFits}
+        createSnapshot={createSnapshot}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("link", { name: m.layout_nav_settings() }),
+    );
+    fireEvent.click(await screen.findByText(m.ux_data()));
+    fireEvent.click(await screen.findByText(m.rd_encrypt()));
+    const secret = screen.getByLabelText(m.rd_secret());
+    const repeated = screen.getByLabelText(m.rd_repeat());
+    const passphrase = "a long enough passphrase";
+    fireEvent.change(secret, { target: { value: passphrase } });
+    fireEvent.change(repeated, { target: { value: passphrase } });
+
+    for (const [status, value] of [
+      [m.settings_workspace_cancelled(), passphrase],
+      [m.rd_secret_failure(), passphrase],
+      [m.settings_workspace_backup_created(), ""],
+    ] as const) {
+      fireEvent.click(screen.getByText(m.rd_encrypt_now()));
+      expect(await screen.findByText(status)).toBeVisible();
+      await waitFor(() => expect(secret).toHaveValue(value));
+      expect(repeated).toHaveValue(value);
+    }
+    expect(createSnapshot.mock.calls).toEqual([
+      [passphrase],
+      [passphrase],
+      [passphrase],
+    ]);
+  });
+
   it("opens a probe as its own screen and maps back navigation to closing it", async () => {
     renderApp();
 

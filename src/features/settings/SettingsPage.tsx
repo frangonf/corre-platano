@@ -42,7 +42,7 @@ export function SettingsPage({
   const [busy, setBusy] = useState(false);
   const secret = useRef<HTMLInputElement>(null);
   const repeated = useRef<HTMLInputElement>(null);
-  function encrypted(action: "create" | "restore" | "check") {
+  async function encrypted(action: "create" | "restore" | "check") {
     const pass = secret.current?.value ?? "";
     if (
       Array.from(pass.trim()).length < 12 ||
@@ -52,9 +52,10 @@ export function SettingsPage({
       setWorkspaceError(undefined);
       return;
     }
+    // Keep the entries after a cancelled or failed attempt so it can be retried.
+    if (!(await handleSnapshot(action, pass))) return;
     if (secret.current) secret.current.value = "";
     if (repeated.current) repeated.current.value = "";
-    void handleSnapshot(action, pass);
   }
   async function handleSnapshot(
     action: "create" | "restore" | "export" | "check",
@@ -71,7 +72,7 @@ export function SettingsPage({
             ? m.settings_workspace_cancelled()
             : m.v_check_ok({ count }),
         );
-        return;
+        return count !== null;
       }
       const changed = await (action === "export"
         ? exportLibrary()
@@ -81,7 +82,7 @@ export function SettingsPage({
       if (!changed) {
         setWorkspaceStatus(m.settings_workspace_cancelled());
         setWorkspaceError(undefined);
-        return;
+        return false;
       }
       setWorkspaceStatus(
         action === "export"
@@ -94,11 +95,13 @@ export function SettingsPage({
       if (action === "restore") {
         await queryClient.invalidateQueries();
       }
+      return true;
     } catch (error) {
       setWorkspaceStatus(m.common_error_generic());
       setWorkspaceError(passphrase === undefined ? String(error) : undefined);
       if (passphrase !== undefined || action === "check")
         setWorkspaceStatus(m.rd_secret_failure());
+      return false;
     } finally {
       setBusy(false);
     }
@@ -169,14 +172,20 @@ export function SettingsPage({
                     className="block w-full rounded-xl bg-stone-950 px-3"
                   />
                 </label>
-                <Button onClick={() => encrypted("create")}>
+                <Button onClick={() => void encrypted("create")}>
                   {m.rd_encrypt_now()}
                 </Button>
-                <Button variant="outline" onClick={() => encrypted("check")}>
+                <Button
+                  variant="outline"
+                  onClick={() => void encrypted("check")}
+                >
                   {m.v_check_private()}
                 </Button>
                 <p className="text-sm text-amber-100">{m.rd_restore_help()}</p>
-                <Button variant="outline" onClick={() => encrypted("restore")}>
+                <Button
+                  variant="outline"
+                  onClick={() => void encrypted("restore")}
+                >
                   {m.rd_decrypt()}
                 </Button>
               </fieldset>
