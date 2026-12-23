@@ -1,13 +1,13 @@
 import { m } from "@/paraglide/messages.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it, expect } from "vitest";
 import { advance, initial } from "./guidance";
 import { draftBlock } from "./training-block";
 
 const options = { seed: 20260918, numRuns: 100 };
 
-it("keeps local dates, sport and duration across month and year boundaries", () => {
-  fc.assert(
+it("keeps local dates, sport and duration across month and year boundaries", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 365 * 10 }),
       fc.constantFrom("running", "walking"),
@@ -44,8 +44,8 @@ it("keeps local dates, sport and duration across month and year boundaries", () 
   );
 });
 
-it("advances timed intervals identically for delayed and frequent ticks", () => {
-  fc.assert(
+it("advances timed intervals identically for delayed and frequent ticks", async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.integer({ min: 1, max: 90 }), {
         minLength: 1,
