@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.12.1",
   "dependencies": {
     "@dagger.io/connect": "1.0.0-beta.5",
     "@dagger.io/core": ">=1.0.0 <1.0.1",
