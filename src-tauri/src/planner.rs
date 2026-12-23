@@ -1010,7 +1010,7 @@ impl LibraryStorage {
                         s.sport, s.distance_m, s.timer_seconds AS duration_seconds
                  FROM activities a
                  JOIN source_sessions s ON s.id = a.selected_source_session_id
-                 WHERE a.library_status = 'active'
+                 WHERE a.library_status = 'active' AND a.duplicate_status = 'clear'
                    AND lower(s.sport) = lower(?1)
                    AND abs(julianday(s.local_date) - julianday(?2)) <= 1
                    AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
@@ -1132,6 +1132,7 @@ impl LibraryStorage {
                     FROM activities a
                     JOIN source_sessions s ON s.id = a.selected_source_session_id
                     WHERE a.id = ?1 AND a.library_status = 'active'
+                      AND a.duplicate_status = 'clear'
                       AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
                     UNION ALL
                     SELECT m.sport FROM manual_activities m
