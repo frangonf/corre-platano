@@ -359,7 +359,7 @@ fn owner_for(timestamp: Option<i64>, bounds: &[(i64, i64)]) -> Result<usize, Fit
     }
 }
 
-fn local_date(
+pub(super) fn local_date(
     start_time_utc: i64,
     source_offset_minutes: Option<i32>,
     timezone: chrono_tz::Tz,
