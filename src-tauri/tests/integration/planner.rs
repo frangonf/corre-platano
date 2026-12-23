@@ -153,21 +153,16 @@ fn stores_local_planning_context_with_revision_checks() {
     let reopened = LibraryStorage::open(directory.path(), "Europe/Madrid").unwrap();
     assert_eq!(reopened.planning_context().unwrap(), saved);
     for days in [vec![0], vec![8], vec![2, 2]] {
-        assert!(
-            storage
-                .update_planning_context(
-                    &PlanningContextInput {
-                        phases: None,
-                        unavailable_weekdays: Some(days),
-                        availability: vec![],
-                        key_dates: vec![],
-                        preferences: None,
-                        constraints: None
-                    },
-                    1
-                )
-                .is_err()
-        );
+        let input = PlanningContextInput {
+            phases: None,
+            unavailable_weekdays: Some(days),
+            availability: vec![],
+            key_dates: vec![],
+            preferences: None,
+            constraints: None,
+        };
+        let error = storage.update_planning_context(&input, 1).unwrap_err();
+        assert_eq!(error.to_string(), "invalid or repeated weekday");
         assert_eq!(storage.planning_context().unwrap(), saved);
         assert_eq!(storage.calendar_revision().unwrap(), 1);
     }

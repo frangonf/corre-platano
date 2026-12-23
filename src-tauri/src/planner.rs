@@ -589,8 +589,9 @@ impl LibraryStorage {
             ));
         }
         if let Some(days) = &input.unavailable_weekdays {
-            if days.len() > 7 || days.iter().any(|d| !(1..=7).contains(d)) {
-                return Err(StorageError::new("invalid weekday"));
+            let unique = days.iter().collect::<std::collections::HashSet<_>>();
+            if unique.len() != days.len() || days.iter().any(|d| !(1..=7).contains(d)) {
+                return Err(StorageError::new("invalid or repeated weekday"));
             }
             transaction.execute("DELETE FROM planning_days_off", [])?;
             for day in days {
