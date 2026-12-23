@@ -1041,8 +1041,8 @@ fn failed_provider_turns_survive_restart_without_changing_training_data() {
         CoachErrorCode, provider::normalize_stream_error, records::RunStatus,
     };
     use reqwest::StatusCode;
-    use rig_agent::agent::StreamingError;
-    use rig_core::{completion::CompletionError, http_client::Error as HttpError};
+    use rig_agent::completion::PromptError;
+    use rig_core::error::ProviderError;
 
     let fixture = fixture(true);
     let storage = &fixture.storage;
@@ -1084,10 +1084,9 @@ fn failed_provider_turns_survive_restart_without_changing_training_data() {
             begin_run(storage, &fixture.conversation_id, &id);
             id
         };
-        let error =
-            normalize_stream_error(&StreamingError::Completion(CompletionError::HttpError(
-                HttpError::InvalidStatusCodeWithMessage(status, secret.into()),
-            )));
+        let error = normalize_stream_error(&PromptError::Provider(
+            ProviderError::from_http_response(status, secret),
+        ));
         assert_eq!(error.code, code);
         assert_eq!(error.retryable, retryable);
         assert!(!error.message.contains(secret));

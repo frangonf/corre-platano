@@ -12,6 +12,7 @@ use std::sync::{
 
 use chrono::NaiveDate;
 use rig_agent::tool::{DynamicTool, ToolExecutionError, ToolOutput};
+use rig_core::message::ToolName;
 use rusqlite::OptionalExtension as _;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -1256,10 +1257,10 @@ pub fn production_tools(runtime: Arc<ToolRuntime>) -> Vec<DynamicTool> {
     .map(|tool| {
         let runtime = runtime.clone();
         DynamicTool::new(
-            tool.wire_name(),
+            ToolName::new(tool.wire_name()).expect("Coach tool names are valid"),
             tool_description(tool),
             tool_schema(tool),
-            move |_context, args| {
+            move |args| {
                 let runtime = runtime.clone();
                 Box::pin(async move { runtime.execute(tool, args).await })
             },

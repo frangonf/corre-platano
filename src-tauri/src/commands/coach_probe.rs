@@ -2,7 +2,7 @@ use crate::{
     coach::{
         COACH_MAX_MODEL_ROUNDS, COACH_MAX_OUTPUT_TOKENS, COACH_REQUEST_TIMEOUT_SECONDS,
         CoachProbeRuns, CoachProvider, CoachProviderApi, coach_provider_config,
-        coach_routing_params, coach_session_header, validate_prompt,
+        coach_routing_params, coach_session_header, provider::OPENCODE_GO_DIALECT, validate_prompt,
     },
     credentials::load_provider_key,
     platform_credentials::PlatformCredentialVault,
@@ -10,13 +10,13 @@ use crate::{
 use futures_util::StreamExt as _;
 use rig_agent::{
     agent::{Agent, AgentBuilder, MultiTurnStreamItem},
-    prelude::{AgentClientExt as _, StreamingPrompt},
     tool::{Tool, ToolContext},
 };
 use rig_core::{
-    providers::{openai, openrouter},
-    streaming::StreamedAssistantContent,
+    providers::openai::{OpenAIConfig, wire::OPENROUTER},
+    streaming::{Item, StreamEvent},
 };
+use rig_reqwest::ReqwestClient;
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use tauri::{State, ipc::Channel};
@@ -138,10 +138,7 @@ async fn stream_probe(
     events: &Channel<CoachProbeEvent>,
     cancellation: CancellationToken,
 ) -> Result<(), String> {
-    let mut stream = agent
-        .stream_prompt(prompt)
-        .max_turns(COACH_MAX_MODEL_ROUNDS)
-        .await;
+    let mut stream = agent.prompt(prompt).stream();
     let mut rounds = 0;
 
     loop {
@@ -156,8 +153,11 @@ async fn stream_probe(
 
         let Some(item) = item else { break };
         match item.map_err(|error| format!("Rig stream failed: {error}"))? {
-            MultiTurnStreamItem::StreamAssistantItem(StreamedAssistantContent::Text(text)) => {
-                send(events, CoachProbeEvent::TextDelta { text: text.text })?;
+            MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Text {
+                text,
+                ..
+            })) => {
+                send(events, CoachProbeEvent::TextDelta { text })?;
             }
             MultiTurnStreamItem::ToolExecutionCommitted { tool_call, .. }
                 if tool_call.function.name == SUMMARY_TOOL_NAME =>
@@ -192,7 +192,14 @@ async fn execute_probe(
 ) -> Result<(), String> {
     let config = coach_provider_config(provider);
     let key = load_provider_key(&PlatformCredentialVault, provider)?;
+    let mut headers = reqwest::header::HeaderMap::new();
+    if let Some((name, value)) = coach_session_header(provider, run_id) {
+        let value = reqwest::header::HeaderValue::from_str(value)
+            .map_err(|error| format!("Coach session identifier is invalid: {error}"))?;
+        headers.insert(reqwest::header::HeaderName::from_static(name), value);
+    }
     let http_client = reqwest::Client::builder()
+        .default_headers(headers)
         .connect_timeout(std::time::Duration::from_secs(10))
         .timeout(std::time::Duration::from_secs(
             COACH_REQUEST_TIMEOUT_SECONDS,
@@ -200,36 +207,18 @@ async fn execute_probe(
         .build()
         .map_err(|error| format!("{} HTTP client setup failed: {error}", config.upstream))?;
 
-    let agent = match config.api {
-        CoachProviderApi::OpenRouter => {
-            let client = openrouter::Client::builder()
-                .api_key(key)
-                .http_client(http_client)
-                .build()
-                .map_err(|error| format!("{} client setup failed: {error}", config.upstream))?;
-            build_agent(client.agent(config.model), Some(coach_routing_params()))
-        }
-        CoachProviderApi::OpenAiChatCompletions => {
-            let base_url = config
-                .base_url
-                .ok_or_else(|| format!("{} base URL is missing", config.upstream))?;
-            let mut headers = reqwest::header::HeaderMap::new();
-            if let Some((name, value)) = coach_session_header(provider, run_id) {
-                let value = reqwest::header::HeaderValue::from_str(value)
-                    .map_err(|error| format!("Coach session identifier is invalid: {error}"))?;
-                headers.insert(reqwest::header::HeaderName::from_static(name), value);
-            }
-            let client = openai::Client::builder()
-                .api_key(key)
-                .base_url(base_url)
-                .http_headers(headers)
-                .http_client(http_client)
-                .build()
-                .map_err(|error| format!("{} client setup failed: {error}", config.upstream))?
-                .completions_api();
-            build_agent(client.agent(config.model), None)
-        }
+    let (dialect, params) = match config.api {
+        CoachProviderApi::OpenRouter => (&OPENROUTER, Some(coach_routing_params())),
+        CoachProviderApi::OpenAiChatCompletions => (&OPENCODE_GO_DIALECT, None),
     };
+    let mut client = OpenAIConfig::with_key(dialect, key);
+    if let Some(base_url) = config.base_url {
+        client = client.with_base_url(base_url);
+    }
+    let model = client
+        .connect(ReqwestClient::from(http_client))
+        .chat(config.model);
+    let agent = build_agent(AgentBuilder::new(model), params);
 
     send(
         events,
