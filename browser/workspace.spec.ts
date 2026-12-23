@@ -41,11 +41,15 @@ async function open(
   await page.addInitScript(
     ({ data, language, font }) => {
       localStorage.setItem("PARAGLIDE_LOCALE", language);
-      document.fonts.add(
-        new FontFace("Inter", "url(data:font/woff2;base64," + font + ")", {
-          weight: "100 900",
-        }),
+      const inter = new FontFace(
+        "Inter",
+        "url(data:font/woff2;base64," + font + ")",
+        { weight: "100 900" },
       );
+      document.fonts.add(inter);
+      // Load it before the first render. A select laid out with the fallback
+      // font keeps a slightly different text position after the swap.
+      void inter.load();
       let linkedKey: unknown;
       const fixtureCalls: string[] = [];
       Object.assign(window, {
