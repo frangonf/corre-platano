@@ -1,6 +1,6 @@
 //! Timed GPX tracks and TCX activities. Never promote GPS elapsed time to timer time.
 use super::fit::sha256;
-use super::fit::{DecodedFit, DecodedLap, DecodedSample, DecodedSession, LocalDateSource};
+use super::fit::{DecodedFit, DecodedLap, DecodedSample, DecodedSession, local_date};
 use chrono::{DateTime, FixedOffset};
 use quick_xml::{
     Reader,
@@ -57,7 +57,10 @@ struct Lap {
     distance: Option<f64>,
     start: i64,
 }
-pub fn decode(bytes: &[u8]) -> Result<DecodedFit> {
+pub fn decode(bytes: &[u8], library_timezone: &str) -> Result<DecodedFit> {
+    let timezone = library_timezone
+        .parse::<chrono_tz::Tz>()
+        .map_err(|_| "Unknown library timezone")?;
     let mut reader = Reader::from_reader(bytes);
     reader.config_mut().trim_text(true);
     let mut path = Vec::<String>::new();
@@ -230,15 +233,18 @@ pub fn decode(bytes: &[u8]) -> Result<DecodedFit> {
     if end_time_utc - start_time_utc > 604800 {
         return Err(INVALID);
     }
+    // GPX and TCX normally record UTC, which says nothing about the runner's local day.
+    let source_offset = Some(start.offset().local_minus_utc() / 60).filter(|minutes| *minutes != 0);
+    let (local_date, local_date_source) =
+        local_date(start_time_utc, source_offset, timezone, library_timezone)
+            .map_err(|_| INVALID)?;
     let session = DecodedSession {
         ordinal: 0,
         message_index: None,
         start_time_utc,
         end_time_utc,
-        local_date: start.date_naive().to_string(),
-        local_date_source: LocalDateSource::FitOffset {
-            offset_minutes: start.offset().local_minus_utc() / 60,
-        },
+        local_date,
+        local_date_source,
         sport: kind,
         sub_sport: None,
         distance_m: if tcx {
@@ -319,11 +325,36 @@ mod tests {
     #[test]
     fn tcx_laps_and_source_totals() {
         let text = r#"<TrainingCenterDatabase><Activities><Activity Sport="Running"><Lap StartTime="2026-04-04T00:00:00Z"><TotalTimeSeconds>57</TotalTimeSeconds><DistanceMeters>210</DistanceMeters><Track><Trackpoint><Time>2026-04-04T00:00:00Z</Time></Trackpoint><Trackpoint><Time>2026-04-04T00:01:00Z</Time><DistanceMeters>210</DistanceMeters></Trackpoint></Track></Lap></Activity></Activities></TrainingCenterDatabase>"#;
-        let s = &decode(text.as_bytes()).unwrap().sessions[0];
+        let s = &decode(text.as_bytes(), "UTC").unwrap().sessions[0];
         assert_eq!(s.timer_seconds, Some(57.));
         assert_eq!(s.distance_m, Some(210.));
         assert_eq!(s.laps.len(), 1);
         assert_eq!(s.elapsed_seconds, Some(60.));
+    }
+    #[test]
+    fn utc_timestamps_use_the_library_day_and_explicit_offsets_win() {
+        use crate::import::fit::LocalDateSource;
+        let utc = GPX
+            .replace("2026-03-10T00:00:00+02:00", "2026-03-09T23:30:00Z")
+            .replace("2026-03-10T00:02:00+02:00", "2026-03-09T23:32:00Z");
+        for text in [utc.clone(), utc.replace('Z', "+00:00")] {
+            let session = &decode(text.as_bytes(), "Europe/Madrid").unwrap().sessions[0];
+            assert_eq!(session.local_date, "2026-03-10");
+            assert_eq!(
+                session.local_date_source,
+                LocalDateSource::LibraryTimezone {
+                    timezone: "Europe/Madrid".into()
+                }
+            );
+        }
+        let explicit = &decode(GPX.as_bytes(), "America/New_York").unwrap().sessions[0];
+        assert_eq!(explicit.local_date, "2026-03-10");
+        assert_eq!(
+            explicit.local_date_source,
+            LocalDateSource::FitOffset {
+                offset_minutes: 120
+            }
+        );
     }
     #[test]
     fn incomplete_tracks_and_entities_are_rejected() {
@@ -334,7 +365,7 @@ mod tests {
             format!("<!DOCTYPE gpx>{GPX}"),
             GPX.replace("</trkseg>", "</trkseg><trkseg></trkseg>"),
         ] {
-            assert!(decode(bad.as_bytes()).is_err());
+            assert!(decode(bad.as_bytes(), "UTC").is_err());
         }
     }
 }
