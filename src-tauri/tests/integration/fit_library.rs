@@ -262,6 +262,81 @@ fn flags_a_semantic_duplicate_without_merging_it() {
 }
 
 #[test]
+fn pending_duplicates_cannot_be_suggested_or_linked_until_resolved() {
+    use corre_platano_lib::{
+        planner::{
+            NewPlan, PlanStatus, StepRole, StepTargetKind, WorkoutBlockInput, WorkoutStepInput,
+        },
+        storage::DuplicateResolution,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let storage = LibraryStorage::open(directory.path(), "Europe/Madrid").unwrap();
+    let importer = FitImportService::new(storage.clone());
+    importer.import_bytes("baseline.fit", BASELINE_FIT).unwrap();
+    let duplicate = importer
+        .import_bytes("alternative.fit", &same_workout_with_distinct_bytes())
+        .unwrap()
+        .activity_ids[0]
+        .clone();
+    let activity = storage.list_activities().unwrap().remove(0);
+    let created = storage
+        .create_plan(
+            &NewPlan {
+                local_date: activity.local_date,
+                local_time: None,
+                sport: activity.sport,
+                title: None,
+                notes: None,
+                target_rpe: None,
+                blocks: vec![WorkoutBlockInput {
+                    repeat_count: None,
+                    steps: vec![WorkoutStepInput {
+                        role: StepRole::Work,
+                        target_kind: StepTargetKind::Duration,
+                        target_value: 2_400.0,
+                        intensity_kind: None,
+                        intensity_low: None,
+                        intensity_high: None,
+                    }],
+                }],
+            },
+            0,
+            "plan",
+        )
+        .unwrap();
+    let suggested = || {
+        storage
+            .suggest_plan_actuals(&created.plan.id, 10)
+            .unwrap()
+            .iter()
+            .any(|suggestion| suggestion.activity_id == duplicate)
+    };
+    let link = |key: &str| {
+        storage.link_plan_actual(
+            &created.plan.id,
+            &duplicate,
+            created.plan.row_revision,
+            created.calendar_revision,
+            key,
+        )
+    };
+
+    assert!(!suggested());
+    assert_eq!(
+        link("pending").unwrap_err().to_string(),
+        "actual activity is unavailable"
+    );
+    let candidate = storage.list_semantic_duplicate_candidates().unwrap()[0].id;
+    storage
+        .resolve_semantic_duplicate(candidate, DuplicateResolution::KeepSeparate)
+        .unwrap();
+    assert!(suggested());
+    let linked = link("resolved").unwrap();
+    assert_eq!(linked.plan.status, PlanStatus::Completed);
+    assert_eq!(linked.plan.actuals.len(), 1);
+}
+
+#[test]
 fn reverse_import_order_preserves_source_identity_and_activity_count() {
     let forward_directory = tempfile::tempdir().expect("create forward directory");
     let forward_storage = LibraryStorage::open(forward_directory.path(), "Europe/Madrid")
