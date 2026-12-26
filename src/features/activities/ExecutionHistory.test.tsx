@@ -55,6 +55,7 @@ it("shows only reported work paces and links earlier sessions in recording order
       {
         ...current,
         activityId: "partial",
+        phoneGps: true,
         localDate: "2026-03-12",
         matchedWork: 2,
         paceSecondsPerKm: null,
@@ -90,6 +91,9 @@ it("shows only reported work paces and links earlier sessions in recording order
     within(earlier!).getAllByText(m.chart_point_pace_unavailable()),
   ).toHaveLength(2);
   expect(earlier).toHaveTextContent("4:16/km");
+  expect(earlier).toHaveTextContent(m.activities_phone_estimate());
+  expect(now).not.toHaveTextContent(m.activities_phone_estimate());
+  expect(screen.getByText(m.activities_phone_comparison())).toBeVisible();
   expect(earlier).not.toHaveTextContent("4:10/km");
 });
 

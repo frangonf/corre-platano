@@ -11,6 +11,7 @@ import { formatDuration } from "./format";
 type Summary = {
   activityId: string;
   localDate: string;
+  phoneGps?: boolean;
   matchedWork: number;
   totalWork: number;
   paceSecondsPerKm: number | null;
@@ -58,6 +59,9 @@ function WorkSummary({ row, current }: { row: Summary; current: boolean }) {
           })}
         </span>
       </div>
+      {row.phoneGps && (
+        <p className="text-amber-200">{m.activities_phone_estimate()}</p>
+      )}
       <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-2 tabular-nums">
         <div>
           <dt className="text-xs text-stone-400">
@@ -153,6 +157,15 @@ export function ExecutionHistory({
         ) : (
           <>
             <p className="text-stone-300">{m.execution_history_scope()}</p>
+            {[
+              history.data.current,
+              ...history.data.earlier,
+              ...(history.data.similar ?? []),
+            ].some((row) => row.phoneGps) && (
+              <p className="mt-2 text-amber-200">
+                {m.activities_phone_comparison()}
+              </p>
+            )}
             {history.data.spread && (
               <p className="mt-3 font-semibold">
                 {m.execution_spread({

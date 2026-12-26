@@ -150,6 +150,11 @@ export function ActivityDetailPage({
           {formatLocalDateWithYear(selected.activity.localDate)}
         </p>
         <h1 className="page-title">{formatSport(selected.activity.sport)}</h1>
+        {selected.source.parserVersion.startsWith("phone-recording/") && (
+          <p className="mt-2 text-sm text-amber-200">
+            {m.activities_phone_note()}
+          </p>
+        )}
         <dl className="panel mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <SummaryFact
             label={m.activities_summary_distance()}
@@ -289,8 +294,13 @@ function formatSourceStartTime(
   localDateSource: unknown,
 ): string {
   if (isRecord(localDateSource)) {
-    const offset = localDateSource.offsetMinutes;
-    if (localDateSource.kind === "fitOffset" && typeof offset === "number") {
+    const offset =
+      localDateSource.offsetMinutes ?? localDateSource.offset_minutes;
+    if (
+      (localDateSource.kind === "fitOffset" ||
+        localDateSource.kind === "phoneOffset") &&
+      typeof offset === "number"
+    ) {
       return new Date((timestampUtc + offset * 60) * 1_000)
         .toISOString()
         .slice(11, 16);
@@ -338,6 +348,9 @@ function FitSourceDetails({
   >;
 }) {
   const source = detail.source;
+  const title = source.parserVersion.startsWith("phone-recording/")
+    ? m.activities_phone_source()
+    : m.activities_source_title();
   const coverage = [
     [m.activities_channel_heart_rate(), detail.nonNullHeartRateCount],
     [m.activities_channel_speed(), detail.nonNullSpeedCount],
@@ -347,10 +360,10 @@ function FitSourceDetails({
   ] as const;
   return (
     <section
-      aria-label={m.activities_source_title()}
+      aria-label={title}
       className="rounded-3xl border border-white/10 bg-white/[0.035] p-5"
     >
-      <h2 className="font-semibold">{m.activities_source_title()}</h2>
+      <h2 className="font-semibold">{title}</h2>
       <p className="mt-2 text-lg font-bold">
         {source.productName ??
           source.manufacturer ??
@@ -427,11 +440,18 @@ function SourceProperty({
 
 function formatLocalDateSource(source: unknown): string {
   if (!isRecord(source)) return m.activities_value_unavailable();
-  if (source.kind === "fitOffset" && typeof source.offsetMinutes === "number") {
-    const minutes = source.offsetMinutes;
+  const minutes = source.offsetMinutes ?? source.offset_minutes;
+  if (
+    (source.kind === "fitOffset" || source.kind === "phoneOffset") &&
+    typeof minutes === "number"
+  ) {
     const sign = minutes >= 0 ? "+" : "−";
     const absolute = Math.abs(minutes);
-    return m.activities_local_time_fit_offset({
+    const format =
+      source.kind === "phoneOffset"
+        ? m.activities_phone_offset
+        : m.activities_local_time_fit_offset;
+    return format({
       value: `${sign}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`,
     });
   }

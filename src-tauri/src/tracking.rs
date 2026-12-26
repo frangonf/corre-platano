@@ -171,6 +171,8 @@ pub struct NewSavedComparison {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedComparison {
+    #[serde(default)]
+    pub phone_gps_ids: Vec<String>,
     pub id: String,
     pub name: String,
     pub activities: Vec<ActivityListItem>,
@@ -225,6 +227,8 @@ pub struct Achievement {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackingDashboard {
+    #[serde(default)]
+    pub has_phone_distance: bool,
     pub goal_progress: Vec<GoalProgress>,
     pub shoes: Vec<ShoeUsage>,
     pub removed_activities: Vec<ActivityListItem>,
@@ -251,9 +255,10 @@ impl LibraryStorage {
             &input.name,
             &input.activity_ids,
         )?;
-        let activities =
+        let (activities, phone_gps_ids) =
             self.collection_activities("saved_comparison_activities", "comparison_id", &id)?;
         Ok(SavedComparison {
+            phone_gps_ids,
             deltas: comparison_deltas(&activities),
             activities,
             id,
@@ -273,11 +278,9 @@ impl LibraryStorage {
             &input.activity_ids,
         )?;
         Ok(RouteGroup {
-            activities: self.collection_activities(
-                "route_group_activities",
-                "route_group_id",
-                &id,
-            )?,
+            activities: self
+                .collection_activities("route_group_activities", "route_group_id", &id)?
+                .0,
             id,
             name,
         })
@@ -354,12 +357,13 @@ impl LibraryStorage {
         drop(connection);
         rows.into_iter()
             .map(|(id, name)| {
-                let activities = self.collection_activities(
+                let (activities, phone_gps_ids) = self.collection_activities(
                     "saved_comparison_activities",
                     "comparison_id",
                     &id,
                 )?;
                 Ok(SavedComparison {
+                    phone_gps_ids,
                     deltas: comparison_deltas(&activities),
                     activities,
                     id,
@@ -383,11 +387,9 @@ impl LibraryStorage {
         rows.into_iter()
             .map(|(id, name)| {
                 Ok(RouteGroup {
-                    activities: self.collection_activities(
-                        "route_group_activities",
-                        "route_group_id",
-                        &id,
-                    )?,
+                    activities: self
+                        .collection_activities("route_group_activities", "route_group_id", &id)?
+                        .0,
                     id,
                     name,
                 })
@@ -428,6 +430,7 @@ impl LibraryStorage {
              JOIN laps l ON l.source_session_id = s.id
              WHERE a.library_status = 'active'
                AND a.duplicate_status = 'clear' AND s.sport IN ('running', 'walking')
+               AND s.parser_version NOT LIKE 'phone-recording/%'
                AND l.distance_m > 0 AND l.avg_speed_mps > 0
                AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
              ORDER BY a.id, l.ordinal",
@@ -488,13 +491,13 @@ impl LibraryStorage {
         member_table: &str,
         foreign_key: &str,
         collection_id: &str,
-    ) -> Result<Vec<ActivityListItem>, StorageError> {
+    ) -> Result<(Vec<ActivityListItem>, Vec<String>), StorageError> {
         let connection = self.connection()?;
         let sql = format!(
             "SELECT a.id, a.row_revision, s.start_time_utc, s.local_date, s.sport, s.sub_sport,
                     s.distance_m, s.timer_seconds, s.elapsed_seconds, s.moving_seconds,
                     (SELECT count(*) FROM laps l WHERE l.source_session_id = s.id),
-                    a.duplicate_status, a.note, a.session_rpe
+                    a.duplicate_status, a.note, a.session_rpe, s.parser_version LIKE 'phone-recording/%'
              FROM {member_table} m
              JOIN activities a ON a.id = m.activity_id
              JOIN source_sessions s ON s.id = a.selected_source_session_id
@@ -503,7 +506,11 @@ impl LibraryStorage {
              ORDER BY m.ordinal"
         );
         let mut statement = connection.prepare(&sql)?;
+        let mut phone_gps_ids = Vec::new();
         let rows = statement.query_map([collection_id], |row| {
+            if row.get::<_, bool>(14)? {
+                phone_gps_ids.push(row.get(0)?);
+            }
             Ok(ActivityListItem {
                 id: row.get(0)?,
                 row_revision: row.get(1)?,
@@ -521,8 +528,8 @@ impl LibraryStorage {
                 session_rpe: row.get(13)?,
             })
         })?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(StorageError::from)
+        let activities = rows.collect::<Result<Vec<_>, _>>()?;
+        Ok((activities, phone_gps_ids))
     }
 
     pub fn create_shoe(&self, input: &NewShoe) -> Result<Shoe, StorageError> {
@@ -1050,7 +1057,14 @@ impl LibraryStorage {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?
             .collect::<Result<std::collections::BTreeMap<_, _>, _>>()?;
+        let has_phone_distance = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM activities a JOIN source_sessions s ON s.id=a.selected_source_session_id
+             WHERE a.library_status='active' AND a.duplicate_status='clear' AND s.distance_m IS NOT NULL
+               AND s.parser_version LIKE 'phone-recording/%'
+               AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id=a.id))",
+            [],|r|r.get(0))?;
         Ok(TrackingDashboard {
+            has_phone_distance,
             goal_progress,
             shoes,
             removed_activities: self.list_removed_activities()?,
@@ -1150,6 +1164,11 @@ fn validate_date(value: &str) -> Result<NaiveDate, StorageError> {
 }
 
 fn effort_achievements(data: &SessionMetricData) -> Vec<Achievement> {
+    // The phone's session and lap estimates use the same GPS fixes as the
+    // reconstruction. Agreement cannot establish a personal best.
+    if data.phone_gps().is_some() {
+        return Vec::new();
+    }
     let report = activity_metrics(data);
     let mut achievements = Vec::new();
     for result in report.duration_efforts {
@@ -1431,6 +1450,13 @@ mod tests {
                 .iter()
                 .all(|item| !item.method_version.is_empty())
         );
+        let mut phone = data;
+        phone.source_metadata = crate::metrics::report::source_metadata_from_fields(
+            "{}",
+            &phone.session,
+            crate::import::phone::VERSION,
+        );
+        assert!(effort_achievements(&phone).is_empty());
     }
 
     fn distance_interval(

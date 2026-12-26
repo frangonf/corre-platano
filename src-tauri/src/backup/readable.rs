@@ -118,6 +118,7 @@ pub fn create_readable_export(
             // object store uses its legacy content-addressed .fit key.
             let parser:String=db.query_row("SELECT COALESCE((SELECT parser_version FROM source_sessions WHERE original_sha256=?1 LIMIT 1),'')",[&hash],|r|r.get(0))?;
             let ext = match parser.as_str() {
+                crate::import::phone::VERSION => "jsonl",
                 "gpx-1" => "gpx",
                 "tcx-1" => "tcx",
                 _ => "fit",

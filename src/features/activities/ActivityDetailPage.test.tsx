@@ -183,6 +183,29 @@ const fictionalChart: ActivityChartData = {
 };
 
 describe("activity detail", () => {
+  it("uses the recording offset and identifies estimated phone distance", async () => {
+    renderPage({
+      ...emptyApi(),
+      activityDetail: vi.fn().mockResolvedValue({
+        ...fictionalDetail,
+        source: {
+          ...fictionalDetail.source,
+          parserVersion: "phone-recording/v1",
+          localDateSource: { kind: "phoneOffset", offset_minutes: -210 },
+        },
+      }),
+    });
+    expect(await screen.findByText(m.activities_phone_note())).toBeVisible();
+    expect(screen.getByText("04:45")).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: m.activities_phone_source() }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText(m.common_technical_details()));
+    expect(
+      screen.getByText(m.activities_phone_offset({ value: "−03:30" })),
+    ).toBeVisible();
+  });
+
   it("shows a minimal source-backed activity detail", async () => {
     const api: ActivityLibraryApi = {
       ...emptyApi(),

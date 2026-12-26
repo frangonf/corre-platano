@@ -33,6 +33,7 @@ export type Execution = {
   version: string;
   revision: string;
   saved: boolean;
+  phoneGps?: boolean;
   watchConflict?: boolean;
   assessments?: (Assessment | null)[];
   snapshotAtLink: boolean;
