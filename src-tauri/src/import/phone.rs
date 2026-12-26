@@ -85,6 +85,7 @@ fn observations(
 ) -> (Vec<DecodedSample>, Track) {
     let mut samples = Vec::with_capacity(points.len());
     let mut previous: Option<(usize, i64, i64, i64)> = None;
+    let mut last_leg = None;
     let mut totals = Track::default();
     let mut splits: Vec<Track> = laps.iter().map(|_| Track::default()).collect();
     for (time, mut point) in points {
@@ -119,6 +120,25 @@ fn observations(
                 }
             }
         }
+        // A reboot can make the duration of a pause unknowable. Keep an
+        // explicit missing sample so route and HR consumers cannot bridge the
+        // two legs even if the whole-second timer boundary is coincident.
+        if last_leg.is_some_and(|leg| leg != point.leg) {
+            samples.push(DecodedSample {
+                ordinal: samples.len(),
+                timestamp_utc: time,
+                heart_rate_bpm: None,
+                speed_mps: None,
+                raw_cadence: None,
+                altitude_m: None,
+                position_lat_semicircles: None,
+                position_long_semicircles: None,
+                distance_m: None,
+                step_length_mm: None,
+                raw_fields_json: r#"{"timerBreak":true}"#.into(),
+            });
+        }
+        last_leg = Some(point.leg);
         previous = point.fix.map(|(lat, lon)| (point.leg, time, lat, lon));
         samples.push(DecodedSample {
             ordinal: samples.len(),
@@ -214,6 +234,13 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<DecodedFit, &'static str> {
             }
             Event::Resume if running.is_none() => {
                 leg += 1;
+                // Do not mix a pre-pause position with a fresh heart-rate
+                // observation when both round into the same second.
+                if let Some(point) = points.get_mut(&time) {
+                    point.hr = None;
+                    point.fix = None;
+                    point.speed = None;
+                }
                 running = Some(time);
                 timer(time, "start");
             }
@@ -249,7 +276,11 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<DecodedFit, &'static str> {
                 sample.leg = leg;
                 sample.hr = (1..=254).contains(&bpm).then_some(bpm);
             }
-            Event::HrGap => points.entry(time).or_default().hr = None,
+            Event::HrGap => {
+                let sample = points.entry(time).or_default();
+                sample.leg = leg;
+                sample.hr = None;
+            }
             _ => return Err(INVALID),
         }
         if matches!(event, Event::Lap | Event::Stop) {
@@ -354,6 +385,25 @@ mod tests {
         assert_eq!(record.parser_version, VERSION);
     }
 
+    #[test]
+    fn zero_elapsed_interruption_still_breaks_route_continuity() {
+        let bytes = stream(&format!(
+            r#"{}
+{{"event":"interrupted","t":5000}}
+{{"event":"resume","t":5000}}
+{}
+{{"event":"stop","t":7000}}"#,
+            fix(4000, 0.0),
+            fix(6000, 0.5)
+        ));
+        let record = decode(bytes.as_bytes()).unwrap();
+        let s = &record.sessions[0];
+        assert_eq!(s.timer_seconds, Some(7.0));
+        assert_eq!(s.samples.len(), 3);
+        assert!(s.samples[1].position_lat_semicircles.is_none());
+        assert!(s.samples[1].heart_rate_bpm.is_none());
+        assert!(s.distance_m.is_none());
+    }
     #[test]
     fn no_estimate_from_bad_fixes_or_missing_time() {
         for second in [

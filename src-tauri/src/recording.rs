@@ -31,6 +31,7 @@ pub fn android() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     Status,
+    Devices,
     Start,
     Pause,
     Resume,
@@ -46,6 +47,7 @@ pub struct Request {
     action: Action,
     id: Option<String>,
     sport: Option<String>,
+    sensor: Option<String>,
 }
 
 #[cfg(target_os = "android")]
