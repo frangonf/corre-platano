@@ -35,7 +35,7 @@ export type WorkoutBlock = {
 };
 
 export type PlanActualSuggestion = PlanActual & {
-  origin: "fit" | "manual";
+  origin: "fit" | "tcx" | "gpx" | "phone" | "manual";
   dateOffsetDays: number;
   sameSport: boolean;
   targetDistanceDeltaM?: number;
@@ -119,7 +119,7 @@ export type ManualActivity = {
 
 export type CalendarActualActivity = {
   activityId: string;
-  origin: "fit" | "manual";
+  origin: "fit" | "tcx" | "gpx" | "phone" | "manual";
   localDate: string;
   localTime?: string | null;
   sport: string;

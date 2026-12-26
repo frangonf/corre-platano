@@ -1005,27 +1005,14 @@ impl LibraryStorage {
         let plan_date = validate_date(&local_date)?;
         let (target_duration, target_distance) =
             workout_totals(&load_blocks(&connection, &definition_id)?);
-        let mut statement = connection.prepare(
-            "SELECT activity_id, origin, actual_date, sport, distance_m, duration_seconds
-             FROM (
-                 SELECT a.id AS activity_id, 'fit' AS origin, s.local_date AS actual_date,
-                        s.sport, s.distance_m, s.timer_seconds AS duration_seconds
-                 FROM activities a
-                 JOIN source_sessions s ON s.id = a.selected_source_session_id
-                 WHERE a.library_status = 'active' AND a.duplicate_status = 'clear'
-                   AND lower(s.sport) = lower(?1)
-                   AND abs(julianday(s.local_date) - julianday(?2)) <= 1
-                   AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
-                   AND NOT EXISTS(SELECT 1 FROM plan_actual_links l WHERE l.activity_id = a.id)
-                 UNION ALL
-                 SELECT m.id, 'manual', m.local_date, m.sport, m.distance_m, m.duration_seconds
-                 FROM manual_activities m
-                 WHERE m.removed = 0 AND m.replaced = 0
-                   AND lower(m.sport) = lower(?1)
-                   AND abs(julianday(m.local_date) - julianday(?2)) <= 1
-                   AND NOT EXISTS(SELECT 1 FROM plan_actual_links l WHERE l.activity_id = m.id)
-             )",
-        )?;
+        let mut statement = connection.prepare(&format!(
+            "WITH journal AS ({})
+             SELECT activity_id, origin, local_date, sport, distance_m, duration_seconds
+             FROM journal j WHERE lower(sport) = lower(?1)
+             AND abs(julianday(local_date) - julianday(?2)) <= 1
+             AND NOT EXISTS(SELECT 1 FROM plan_actual_links l WHERE l.activity_id = j.activity_id)",
+            crate::storage::activities::TRAINING_SESSIONS
+        ))?;
         let rows = statement
             .query_map(params![sport, local_date], |row| {
                 Ok((
@@ -2661,6 +2648,44 @@ pub(crate) fn load_plan_by_id(
     ))
 }
 
+// Resolve with the original offset or the zone at the time of the run.
+// Never reinterpret an old workout with the phone's current timezone.
+fn recording_clock(start: i64, data: &str) -> Option<String> {
+    let utc = chrono::DateTime::from_timestamp(start, 0)?;
+    let source: serde_json::Value = serde_json::from_str(data).ok()?;
+    if let Some(minutes) = source.get("offset_minutes").and_then(|n| n.as_i64()) {
+        let seconds = i32::try_from(minutes.checked_mul(60)?).ok()?;
+        return Some(
+            utc.with_timezone(&chrono::FixedOffset::east_opt(seconds)?)
+                .format("%H:%M")
+                .to_string(),
+        );
+    }
+    let zone = source
+        .get("timezone")?
+        .as_str()?
+        .parse::<chrono_tz::Tz>()
+        .ok()?;
+    Some(utc.with_timezone(&zone).format("%H:%M").to_string())
+}
+
+#[test]
+fn journal_uses_the_recorded_offset_or_historical_zone() {
+    assert_eq!(
+        recording_clock(0, r#"{"kind":"fitOffset","offset_minutes":-30}"#).as_deref(),
+        Some("23:30")
+    );
+    assert_eq!(
+        recording_clock(
+            0,
+            r#"{"kind":"libraryTimezone","timezone":"Europe/Madrid"}"#
+        )
+        .as_deref(),
+        Some("01:00")
+    );
+    assert!(recording_clock(0, "{}").is_none());
+}
+
 pub(crate) fn load_calendar_actuals(
     connection: &rusqlite::Connection,
     range_start: &str,
@@ -2669,7 +2694,7 @@ pub(crate) fn load_calendar_actuals(
     let mut statement = connection.prepare(&format!(
         "WITH journal AS ({})
          SELECT j.activity_id, j.origin, j.local_date, j.local_time, j.sport, j.distance_m,
-                j.duration_seconds, j.session_rpe, j.note, link.plan_id
+                j.duration_seconds, j.session_rpe, j.note, link.plan_id, j.start_time_utc, j.local_date_source_json
          FROM journal j LEFT JOIN plan_actual_links link ON link.activity_id = j.activity_id
          WHERE j.local_date BETWEEN ?1 AND ?2
          ORDER BY j.local_date, j.local_time IS NULL, j.local_time, j.activity_id",
@@ -2681,7 +2706,10 @@ pub(crate) fn load_calendar_actuals(
                 activity_id: row.get(0)?,
                 origin: row.get(1)?,
                 local_date: row.get(2)?,
-                local_time: row.get(3)?,
+                local_time: match row.get::<_, Option<i64>>(10)? {
+                    Some(start) => recording_clock(start, &row.get::<_, String>(11)?),
+                    None => row.get(3)?,
+                },
                 sport: row.get(4)?,
                 distance_m: row.get(5)?,
                 duration_seconds: row.get(6)?,
@@ -2702,7 +2730,7 @@ fn load_plan_actuals(
         "SELECT activity_id, local_date, sport, distance_m, duration_seconds
          FROM (
              SELECT link.activity_id, s.local_date, s.sport, s.distance_m,
-                    s.timer_seconds AS duration_seconds, link.linked_at_utc
+                    coalesce(s.timer_seconds,s.elapsed_seconds) AS duration_seconds, link.linked_at_utc
              FROM plan_actual_links link
              JOIN activities a ON a.id = link.activity_id
              JOIN source_sessions s ON s.id = a.selected_source_session_id

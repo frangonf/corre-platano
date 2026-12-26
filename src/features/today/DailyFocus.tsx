@@ -81,14 +81,14 @@ export function DailyFocus({
           const label = (
             <span>
               {formatSport(a.sport)} · {formatDuration(a.durationSeconds)}
-              {a.origin === "fit" && a.sessionRpe == null && (
+              {a.origin !== "manual" && a.sessionRpe == null && (
                 <strong className="block text-yellow-300">
                   {m.v_effort()}
                 </strong>
               )}
             </span>
           );
-          return a.origin === "fit" ? (
+          return a.origin !== "manual" ? (
             <Link
               className="action-row"
               key={a.activityId}
