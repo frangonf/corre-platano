@@ -48,6 +48,16 @@ After confirmation, the difference uses recorded duration or distance minus the 
 
 History uses earlier saved reviews with the same sport and expanded sequence of step roles, targets and intensity bounds. Names, dates and notes can differ. The mean work pace is total work timer time divided by total work distance, in minutes per kilometre. It requires time and distance for every work step. First and last refer to the prescribed work steps, even if a match is missing. Terrain and conditions may differ between sessions.
 
+### Comparing work intervals
+
+A pair needs positive active time and distance for the same work position in both recordings. A missing second repetition leaves the third paired with the third. The paired pace divides total active time by total distance for just those positions. Activity effort is the athlete’s whole-session rating. HR counts tell you how many paired intervals have a reported or calculated mean, without claiming complete sensor coverage.
+
+Active recovery compares assigned recovery intervals between consecutive paired work steps. All intervening intervals must be assigned in order with known timer time. The separate elapsed gap includes pauses and any unassigned time between those efforts. Neither measure bridges a missing work repetition. A positive duration difference means more time in this session. A negative pace difference means fewer seconds per kilometre.
+
+For example, five of six 800 m efforts might average 4:18/km against 4:23/km for the same five earlier efforts. With 30 seconds longer active recoveries and two missing HR values, you can compare the splits. The evidence cannot establish a fitness change.
+
+The app reports the median and range of complete work paces when available for at least three of the five earlier exact matches. These describe recorded results. Different weather, terrain, sensors or recovery can affect them. **Same work, different session** shows up to three additional matches from the 30 most recent earlier linked reviews of this sport with a different plan structure. Work steps must have identical duration or distance and intensity targets, in order. Other steps can differ. These sessions never enter the median.
+
 ## Coach follow-up
 
 The suggested question asks about 28 days. Within the requested range, the goals and schedule tool returns up to 12 recent eligible plans through today with directly accepted Coach changes. It includes the count of accepted changes and current status. Linked workout counts require activity sharing. A copied plan retains its sharing restrictions without inheriting a new decision. See [sharing controls](../explanation/local-first-and-ai-privacy.md).

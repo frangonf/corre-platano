@@ -46,6 +46,6 @@ A conflicting note, effort rating, shoe assignment or plan link can block the op
 3. Choose **Edit step** to pick a different interval or **No matching interval**. Use each interval once, in order. If two steps compete for the same interval, clear one first.
 4. For a missed or misplaced lap press, open **Adjust interval boundaries**. Choose the recorded interval and action. Set the elapsed second using the slider or number field. Use **Preview change** to check the new measurements. You can undo the last ten adjustments before saving. Splitting keeps the first part assigned. Merging clears the second assignment.
 5. Choose **Confirm and save matches**. You can reopen the review to correct it again. Reloading after a conflict discards your unsaved edits.
-6. Open **Compare past sessions** to see how many work intervals you matched and compare pace with up to five earlier reviews. Follow a date to inspect the recording.
+6. Open **Compare past sessions** to see how many work intervals you matched and compare pace with up to five earlier reviews. Choose **Inspect paired reps** to see which positions contribute. Check active recovery and elapsed gaps separately. Follow a date to inspect the recording.
 
 Reviews stay on the device and work offline. Changing a match leaves the recording and weekly totals alone. See [how interval review works](../reference/training-calendar.md#interval-review).
