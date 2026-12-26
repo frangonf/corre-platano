@@ -274,8 +274,7 @@ impl Peer {
         }
     }
 }
-// These release the database before any network wait, so a slow or absent peer
-// cannot block restoring the library.
+// Release the database before network waits so the journal stays usable.
 fn note_offers(storage: &LibraryStorage) -> ResultOf<Vec<Offer>> {
     let db = storage.connection()?;
     let mut stmt = db.prepare(
@@ -530,6 +529,15 @@ impl Drop for Running {
     }
 }
 
+// An invitation authorizes just the current library. Reject replacement during
+// an exchange (including the wait for a peer) without locking SQLite.
+pub(crate) fn begin_sync_or_restore() -> Result<impl Drop, String> {
+    if ACTIVE.swap(true, SeqCst) {
+        return Err("Finish the nearby exchange or restore first".into());
+    }
+    Ok(Running)
+}
+
 #[tauri::command]
 pub async fn sync_nearby(
     app: tauri::AppHandle,
@@ -539,14 +547,12 @@ pub async fn sync_nearby(
     invitation: tauri::ipc::Channel<String>,
     annotations: bool,
 ) -> Result<Summary, String> {
-    if ACTIVE.swap(true, SeqCst) {
-        return Err("Sync in progress".into());
-    }
+    let guard = begin_sync_or_restore()?;
     STOP.store(false, SeqCst);
     let storage = library.storage.clone();
     let queue = library.imports.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = Running;
+        let _guard = guard;
         let outcome = run(target, host, invitation, &storage, &queue, annotations)
             .map_err(|_| "Could not finish nearby exchange".to_string());
         if let Ok(dataset_revision) = storage.dataset_revision() {
@@ -607,7 +613,7 @@ mod tests {
         assert!(host.join().unwrap());
     }
     #[test]
-    fn waiting_for_a_peer_does_not_hold_the_database() {
+    fn waiting_for_a_peer_excludes_restore_without_holding_the_database() {
         let tmp = tempfile::tempdir().unwrap();
         let storage = LibraryStorage::open(tmp.path(), "UTC").unwrap();
         let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -615,6 +621,7 @@ mod tests {
         let host = std::thread::spawn({
             let storage = storage.clone();
             move || {
+                let _guard = begin_sync_or_restore().unwrap();
                 let peer = await_peer(server, &[7; 32]).unwrap();
                 sync(
                     peer,
@@ -632,8 +639,11 @@ mod tests {
         peer.send(&[b'a'; 64]).unwrap();
         assert_eq!(peer.read().unwrap(), b"want");
         drop(storage.checkpoint_for_replacement().unwrap());
+        assert!(begin_sync_or_restore().is_err());
         drop(peer);
         assert!(!host.join().unwrap());
+        let _restore = begin_sync_or_restore().unwrap();
+        assert!(begin_sync_or_restore().is_err());
     }
     #[test]
     fn paired_workouts_sync_both_ways_and_retries_are_idempotent() {

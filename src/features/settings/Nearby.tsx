@@ -22,6 +22,10 @@ type Summary = {
   reviews: Review[];
   annotations: boolean;
 };
+type WorkspaceLock = {
+  disabled: boolean;
+  setBusy: (busy: boolean) => void;
+};
 function Version({ title, value }: { title: string; value: Values }) {
   return (
     <section className="min-w-0 rounded-xl bg-stone-950 p-3 text-sm">
@@ -36,19 +40,18 @@ function Version({ title, value }: { title: string; value: Values }) {
 export function NoteReview({
   items,
   disabled,
+  setBusy,
   dismiss,
-}: {
+}: WorkspaceLock & {
   items: Review[];
-  disabled: boolean;
   dismiss: (id: string) => void;
 }) {
   const client = useQueryClient();
-  const [busy, lock] = useState(false);
   const [failed, fail] = useState(false);
   const row = items[0];
   if (!row) return null;
   async function apply(review: Review) {
-    lock(true);
+    setBusy(true);
     try {
       await updateActivityAnnotations({
         activityId: review.activityId,
@@ -61,7 +64,7 @@ export function NoteReview({
     } catch {
       fail(true);
     } finally {
-      lock(false);
+      setBusy(false);
     }
   }
   return (
@@ -76,7 +79,7 @@ export function NoteReview({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
-          disabled={busy || disabled}
+          disabled={disabled}
           onClick={() => {
             fail(false);
             dismiss(row.activityId);
@@ -86,7 +89,7 @@ export function NoteReview({
         </Button>
         <Button
           variant="outline"
-          disabled={busy || disabled || failed}
+          disabled={disabled || failed}
           onClick={() => void apply(row)}
         >
           {m.v_accept()}
@@ -96,11 +99,11 @@ export function NoteReview({
     </section>
   );
 }
-export function Nearby({ disabled }: { disabled: boolean }) {
+export function Nearby({ disabled, setBusy }: WorkspaceLock) {
   const [annotations, share] = useState(false);
   const [reviews, review] = useState<Review[]>([]);
   const [host, setHost] = useState(true);
-  const [busy, lock] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState("");
   const [invite, setInvite] = useState("");
   const active = useRef(false);
@@ -119,12 +122,13 @@ export function Nearby({ disabled }: { disabled: boolean }) {
   );
   if (!isTauri()) return null;
   async function start() {
-    if (active.current || !value.current) return;
+    if (disabled || active.current || !value.current) return;
     const target = value.current.value.trim();
     if (!target) return;
     active.current = true;
     value.current.value = "";
-    lock(true);
+    setBusy(true);
+    setSyncing(true);
     setInvite("");
     review([]);
     share(false);
@@ -151,7 +155,8 @@ export function Nearby({ disabled }: { disabled: boolean }) {
     } finally {
       active.current = false;
       setInvite("");
-      lock(false);
+      setSyncing(false);
+      setBusy(false);
     }
   }
   return (
@@ -173,7 +178,7 @@ export function Nearby({ disabled }: { disabled: boolean }) {
           void start();
         }}
       >
-        <fieldset className="grid min-w-0 gap-3" disabled={disabled || busy}>
+        <fieldset className="grid min-w-0 gap-3" disabled={disabled}>
           <div className="flex flex-wrap gap-2">
             {[true, false].map((flag) => (
               <Button
@@ -224,12 +229,13 @@ export function Nearby({ disabled }: { disabled: boolean }) {
       <p role="status">{message}</p>
       <NoteReview
         items={reviews}
-        disabled={disabled || busy}
+        disabled={disabled}
+        setBusy={setBusy}
         dismiss={(id) =>
           review((rows) => rows.filter((r) => r.activityId !== id))
         }
       />
-      {busy && (
+      {syncing && (
         <Button variant="outline" onClick={stop}>
           {m.rd_stop()}
         </Button>
