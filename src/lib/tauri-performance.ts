@@ -33,3 +33,36 @@ export type Performance = {
 export function runningPerformance() {
   return invoke<Performance>("running_performance");
 }
+
+export type CriticalSpeedSelection = {
+  protocol: string;
+  maximalAndComparable: boolean;
+  sources: string[];
+  holdout: string | null;
+};
+
+export type CriticalSpeedEstimate = {
+  method: string;
+  protocol: string;
+  csMps: number;
+  dPrimeM: number;
+  speedModelCsMps: number | null;
+  residualDf: number;
+  diagnostics: {
+    trial: Trial;
+    residualM: number;
+    withoutCsMps: number | null;
+    withoutDPrimeM: number | null;
+  }[];
+  validation: {
+    trial: Trial;
+    predictedM: number;
+    errorM: number;
+    lastSpeedPredictionM: number;
+    lastSpeedErrorM: number;
+  } | null;
+};
+
+export function criticalSpeed(day: string, input: CriticalSpeedSelection) {
+  return invoke<CriticalSpeedEstimate>("critical_speed", { day, input });
+}
