@@ -98,6 +98,7 @@
   "execution_unmatched": "No suggestion",
   "execution_confirmed": "Confirmed",
   "execution_no_match": "No matching interval",
+  "execution_highlight": "Highlight step {number}",
   "execution_change": "Edit step {number}",
   "execution_select": "Interval for step {number}",
   "execution_conflict": "Use each interval once, in recording order.",

@@ -96,6 +96,7 @@
   "execution_unmatched": "Sen suxestión",
   "execution_confirmed": "Confirmado",
   "execution_no_match": "Sen intervalo asignado",
+  "execution_highlight": "Resaltar paso {number}",
   "execution_change": "Editar paso {number}",
   "execution_select": "Intervalo do paso {number}",
   "execution_conflict": "Usa cada intervalo unha soa vez, na orde de gravación.",

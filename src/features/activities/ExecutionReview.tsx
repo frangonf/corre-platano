@@ -58,10 +58,15 @@ function recorded(interval: RecordedInterval) {
   ].join(" · ");
 }
 
+export type IntervalSelection = {
+  onSelectInterval?: ((interval: RecordedInterval) => void) | undefined;
+};
+
 export function ExecutionReview({
   activityId,
   planId,
-}: {
+  onSelectInterval,
+}: IntervalSelection & {
   activityId: string;
   planId: string;
 }) {
@@ -105,6 +110,7 @@ export function ExecutionReview({
             key={review.data.revision}
             activityId={activityId}
             execution={review.data}
+            onSelectInterval={onSelectInterval}
             reload={reload}
             onSaved={(saved) => {
               client.setQueryData(queryKey, saved);
@@ -123,7 +129,8 @@ function IntervalEditor({
   execution,
   reload,
   onSaved,
-}: {
+  onSelectInterval,
+}: IntervalSelection & {
   activityId: string;
   execution: Execution;
   reload: () => void;
@@ -192,10 +199,24 @@ function IntervalEditor({
                 {m.execution_target({ value: target(step) })}
               </p>
               {interval ? (
-                <div className="mt-2">
-                  <p className="text-xs text-stone-400">{source(interval)}</p>
-                  <p className="mt-1 font-semibold">{recorded(interval)}</p>
-                </div>
+                <button
+                  type="button"
+                  disabled={!onSelectInterval || stale}
+                  className="mt-2 block min-h-11 w-full rounded-xl bg-white/5 px-3 py-2 text-left enabled:hover:bg-white/10"
+                  onClick={() => onSelectInterval?.(interval)}
+                >
+                  <span className="block text-xs text-stone-300">
+                    {source(interval)}
+                  </span>
+                  <span className="mt-1 block font-semibold">
+                    {recorded(interval)}
+                  </span>
+                  {onSelectInterval && (
+                    <span className="text-brand mt-1 block text-xs font-semibold">
+                      {m.execution_highlight({ number })}
+                    </span>
+                  )}
+                </button>
               ) : (
                 <p className="mt-2 font-semibold">{m.execution_no_match()}</p>
               )}

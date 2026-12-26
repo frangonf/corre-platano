@@ -5,13 +5,14 @@ import { planTitle } from "@/features/planner/calendar-labels";
 import type { ActivityListItem } from "@/lib/activity-library";
 import type { Plan, PlannerApi } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
-import { ExecutionReview } from "./ExecutionReview";
+import { ExecutionReview, type IntervalSelection } from "./ExecutionReview";
 import { formatDistance, formatDuration } from "./format";
 
 export function WorkoutMatch({
   activity,
   planner,
-}: {
+  onSelectInterval,
+}: IntervalSelection & {
   activity: ActivityListItem;
   planner: Pick<
     PlannerApi,
@@ -248,6 +249,7 @@ export function WorkoutMatch({
           key={actual.linkedPlanId}
           activityId={activity.id}
           planId={actual.linkedPlanId}
+          onSelectInterval={onSelectInterval}
         />
       )}
       {change.isError && (
