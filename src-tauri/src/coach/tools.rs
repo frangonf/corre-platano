@@ -33,13 +33,17 @@ use crate::{
         daily::{DAILY_LOAD_METHODS, DailyLoadRow, METHOD_HR_RESERVE_TRIMP},
         report::activity_metrics,
     },
-    planner::{ManualActivity, PlanStatus, coach_plan_shareable_categories},
+    planner::{
+        ManualActivity, PlanStatus, StepIntensityKind, StepTargetKind,
+        coach_plan_shareable_categories,
+    },
     storage::{LibraryStorage, StorageError, now_utc},
 };
 
 use crate::metrics::MetricResult;
 
 const TOOL_SCHEMA_VERSION: u32 = 1;
+const MAX_INTERVAL_STEPS: usize = 60;
 
 pub struct ToolRuntime {
     storage: LibraryStorage,
@@ -178,7 +182,9 @@ impl ToolRuntime {
 
         let outcome = match tool {
             CoachToolName::QueryActivities => self.query_activities(args),
-            CoachToolName::GetActivityDetail => self.get_activity_detail(args),
+            CoachToolName::GetActivityDetail => {
+                self.get_activity_detail(args, &mut call_categories)
+            }
             CoachToolName::GetTrainingSummary => self.get_training_summary(args),
             CoachToolName::GetMetricSeries => self.get_metric_series(args),
             CoachToolName::GetGoalsAndSchedule => {
@@ -483,7 +489,11 @@ impl ToolRuntime {
     // get_activity_detail
     // ------------------------------------------------------------------
 
-    fn get_activity_detail(&self, args: Value) -> Result<ToolOutcome, ToolFailure> {
+    fn get_activity_detail(
+        &self,
+        args: Value,
+        categories: &mut Vec<ConsentCategory>,
+    ) -> Result<ToolOutcome, ToolFailure> {
         const TOOL: CoachToolName = CoachToolName::GetActivityDetail;
         self.check_revisions()?;
         let args: GetActivityDetailArgs = parse_args(TOOL, args)?;
@@ -531,7 +541,7 @@ impl ToolRuntime {
             }
             evidence.extend(metric_evidence);
 
-            let value = self.envelope(
+            let mut value = self.envelope(
                 TOOL,
                 json!({
                     "origin": "fit",
@@ -547,6 +557,14 @@ impl ToolRuntime {
                     "metrics": metrics,
                 }),
             );
+            if let Some(review) = self.saved_interval_evidence(
+                id,
+                &detail.activity.local_date,
+                categories,
+                &mut evidence,
+            )? {
+                value["data"]["intervalExecution"] = review;
+            }
             return Ok(ToolOutcome {
                 value: self.gated(&value),
                 evidence,
@@ -587,6 +605,105 @@ impl ToolRuntime {
         Err(ToolFailure::not_found(
             "No active activity exists for that ID. Use query_activities for valid IDs.",
         ))
+    }
+
+    // Activity and metric consent are required by get_activity_detail. A saved
+    // match also reveals the plan, including its inherited Coach dependencies.
+    fn saved_interval_evidence(
+        &self,
+        id: &str,
+        day: &str,
+        categories: &mut Vec<ConsentCategory>,
+        evidence: &mut Vec<EvidenceRef>,
+    ) -> Result<Option<Value>, ToolFailure> {
+        if !self.consent.is_enabled(ConsentCategory::GoalsAndSchedule) {
+            return Ok(None);
+        }
+        let db = self.storage.connection().map_err(internal_failure)?;
+        let Some(review) = crate::execution::saved_execution(&db, id).map_err(internal_failure)?
+        else {
+            return Ok(None);
+        };
+        // A stored target can predate the current plan. Both versions must
+        // have known, still-permitted origins, including owner copies.
+        let Some(snapshot_lineage) = review.snapshot_lineage.as_deref() else {
+            return Ok(None);
+        };
+        if !review.saved
+            || snapshot_lineage
+                .iter()
+                .any(|&category| !self.consent.is_enabled(category))
+        {
+            return Ok(None);
+        }
+        let Some(lineage) = coach_plan_shareable_categories(&db, &review.plan_id, &self.consent)
+            .map_err(internal_failure)?
+        else {
+            return Ok(None);
+        };
+        extend_categories(categories, &[ConsentCategory::GoalsAndSchedule]);
+        extend_categories(categories, snapshot_lineage);
+        extend_categories(categories, &lineage);
+
+        // Allowlist a small projection without titles, notes, GPS or HR.
+        let steps = review
+            .steps
+            .iter()
+            .zip(&review.assignments)
+            .take(MAX_INTERVAL_STEPS)
+            .enumerate()
+            .map(|(index, (step, assignment))| {
+                let mut target = match step.target_kind {
+                    StepTargetKind::Duration => json!({"durationSeconds": step.target_value}),
+                    StepTargetKind::Distance => json!({"distanceM": step.target_value}),
+                };
+                if step.intensity_kind == Some(StepIntensityKind::Pace) {
+                    target["paceRangeSecondsPerKm"] =
+                        json!([step.intensity_low, step.intensity_high]);
+                }
+                let actual = assignment.interval.and_then(|i| {
+                    let interval = review.intervals.get(i)?;
+                    Some(json!({
+                        "intervalNumber": i + 1,
+                        "source": interval.source,
+                        "timerSeconds": interval.timer_seconds,
+                        "distanceM": interval.distance_m,
+                        "paceSecondsPerKm": interval.pace_seconds_per_km,
+                    }))
+                });
+                json!({
+                    "stepNumber": index + 1,
+                    "role": step.role,
+                    "target": target,
+                    "actual": actual,
+                })
+            })
+            .collect::<Vec<_>>();
+        let matched = review
+            .assignments
+            .iter()
+            .filter(|a| a.interval.is_some())
+            .count();
+        let total = review.steps.len();
+        let citation = self.evidence(
+            EvidenceKind::Activity,
+            id,
+            format!("{day} · Interval review"),
+            format!("{matched} of {total} steps matched"),
+            Some(review.version.clone()),
+        );
+        let result = json!({
+            "reference": citation.reference,
+            "methodVersion": review.version,
+            "snapshotAtLink": review.snapshot_at_link,
+            "stepCount": total,
+            "recordedIntervalCount": review.intervals.len(),
+            "matchedStepCount": matched,
+            "truncated": total > steps.len(),
+            "steps": steps,
+        });
+        evidence.push(citation);
+        Ok(Some(result))
     }
 
     // ------------------------------------------------------------------
@@ -1334,7 +1451,7 @@ fn tool_description(tool: CoachToolName) -> String {
             "Query the owner's active FIT and manual activities by bounded date range, sport, and origin. Returns stable IDs for get_activity_detail.".to_owned()
         }
         CoachToolName::GetActivityDetail => {
-            "Read one activity's recorded summary, laps, eligible metrics with provenance, and approved notes.".to_owned()
+            format!("Read one activity's recorded summary, laps, eligible metrics with provenance, and approved notes. With schedule consent, intervalExecution provides up to {MAX_INTERVAL_STEPS} ordered steps from a saved interval review. A null actual means no interval was matched.")
         }
         CoachToolName::GetTrainingSummary => {
             "Read per-sport totals and one daily load series. A primary period of at least 91 days also compares the final seven days with the prior 12 weeks for running and walking. Medians need three complete active weeks per measure. Journal time uses import timers and manual durations including saved Health Connect elapsed time. Choose session-rpe for reported effort. Pending duplicates are excluded.".to_owned()
@@ -1861,9 +1978,329 @@ mod tests {
         }
     }
 
+    fn test_runtime(
+        storage: &LibraryStorage,
+        conversation_id: &str,
+        run_id: &str,
+        consent: ConsentSnapshot,
+    ) -> ToolRuntime {
+        use crate::coach::records::{NewCoachRun, RunLimits};
+        let dataset_revision = storage.dataset_revision().unwrap();
+        let calendar_revision = storage.calendar_revision().unwrap();
+        storage
+            .begin_coach_run(&NewCoachRun {
+                id: run_id.into(),
+                conversation_id: conversation_id.to_owned(),
+                provider: "opencode-go".into(),
+                model: "test".into(),
+                consent_revision: consent.revision,
+                dataset_revision,
+                calendar_revision,
+                limits: RunLimits {
+                    max_rounds: 5,
+                    max_tool_calls: 8,
+                    max_output_tokens: 1024,
+                },
+            })
+            .unwrap();
+        ToolRuntime::new(
+            storage.clone(),
+            consent,
+            run_id.into(),
+            conversation_id.to_owned(),
+            dataset_revision,
+            calendar_revision,
+            Arc::new(TestSink),
+        )
+    }
+
+    fn six_lap_run(storage: &LibraryStorage) -> String {
+        use crate::import::service::FitImportService;
+        FitImportService::new(storage.clone())
+            .import_bytes(
+                "run.fit",
+                include_bytes!("../../tests/fixtures/synthetic-activity.fit"),
+            )
+            .unwrap()
+            .activity_ids
+            .remove(0)
+    }
+
+    #[tokio::test]
+    async fn interval_evidence_requires_a_saved_review_and_all_plan_dependencies() {
+        use crate::coach::{
+            context::{NewMessage, is_replayable},
+            records::{MessageRole, MessageStatus, RunStatus},
+        };
+        use ConsentCategory::*;
+        let dir = tempfile::tempdir().unwrap();
+        let storage = LibraryStorage::open(dir.path(), "Europe/Madrid").unwrap();
+        let activity = six_lap_run(&storage);
+        let conversation = storage.create_coach_conversation(None).unwrap().id;
+        let run = |id: &str| {
+            test_runtime(
+                &storage,
+                &conversation,
+                id,
+                storage.coach_config().unwrap().consent,
+            )
+        };
+        let finish = |id: &str| {
+            storage
+                .finish_coach_run(id, RunStatus::Finished, Some(1), Default::default(), None)
+                .unwrap()
+        };
+
+        // The accepted plan depends on planning context even though the
+        // projected steps themselves contain no text from that category.
+        let proposer = run("propose").with_history_categories(vec![PlanningContext]);
+        let proposal = proposer
+            .execute(
+                CoachToolName::ProposePlanChanges,
+                json!({
+                    "baseCalendarRevision": proposer.calendar_revision,
+                    "rationale": "Repetitions",
+                    "changes": [{
+                        "operation": "create", "reason": "Add intervals",
+                        "plan": {
+                            "localDate": storage.today_local_date().unwrap(), "sport": "running",
+                            "title": "Private title", "notes": "Private instructions",
+                            "blocks": [{"repeatCount": 6, "steps": [{
+                                "role": "work", "targetKind": "distance", "targetValue": 1000,
+                                "intensityKind": "pace", "intensityLow": 390, "intensityHigh": 410
+                            }]}]
+                        }
+                    }]
+                }),
+            )
+            .await
+            .unwrap();
+        finish("propose");
+        let applied = storage
+            .apply_coach_proposal(
+                proposal.as_json().unwrap()["data"]["proposalId"]
+                    .as_str()
+                    .unwrap(),
+                proposer.calendar_revision,
+                "accept",
+            )
+            .unwrap();
+        let plan = &applied.plans[0];
+        storage
+            .link_plan_actual(
+                &plan.id,
+                &activity,
+                plan.row_revision,
+                applied.calendar_revision,
+                "link",
+            )
+            .unwrap();
+
+        let args = json!({"activityId": activity});
+        let tool = CoachToolName::GetActivityDetail;
+        let pending = run("pending");
+        let preview = pending.execute(tool, args.clone()).await.unwrap();
+        assert!(
+            preview.as_json().unwrap()["data"]
+                .get("intervalExecution")
+                .is_none()
+        );
+        assert_eq!(
+            pending.used_categories(),
+            [ActivityFacts, DeterministicMetrics]
+        );
+        finish("pending");
+
+        let review = crate::execution::review(&storage.connection().unwrap(), &activity)
+            .unwrap()
+            .unwrap();
+        let saved = crate::execution::save(
+            &storage,
+            &activity,
+            &review.revision,
+            vec![Some(0), None, Some(2), Some(3), Some(4), Some(5)],
+        )
+        .unwrap();
+        assert!(saved.snapshot_at_link);
+        // Simulate a current plan with narrower dependencies. The saved
+        // targets still require the original planning-context permission.
+        storage.connection().unwrap().execute(
+            r#"UPDATE coach_plan_lineage SET categories_json = '["goalsAndSchedule"]' WHERE plan_id = ?1"#,
+            [&plan.id],
+        ).unwrap();
+        let shared = run("saved");
+        let output = shared.execute(tool, args.clone()).await.unwrap();
+        let result = &output.as_json().unwrap()["data"]["intervalExecution"];
+        assert_eq!(result["stepCount"], 6);
+        assert_eq!(result["matchedStepCount"], 5);
+        assert_eq!(result["truncated"], false);
+        assert_eq!(
+            result["steps"][0],
+            json!({
+                "stepNumber": 1, "role": "work",
+                "target": {"distanceM": 1000.0, "paceRangeSecondsPerKm":[390.0,410.0]},
+                "actual": {"intervalNumber": 1, "source":"lap", "timerSeconds":400.0,
+                           "distanceM":1000.0, "paceSecondsPerKm":400.0}
+            })
+        );
+        assert_eq!(result["steps"][1]["actual"], Value::Null);
+        assert!(!result.to_string().contains("Private"));
+        assert!(!result.to_string().contains(&plan.id));
+        let sources = storage.list_coach_evidence("saved").unwrap();
+        assert!(sources.iter().any(|e| e.reference == result["reference"]
+            && e.entity_id == activity
+            && e.method_version.as_ref() == Some(&saved.version)));
+        assert_eq!(
+            storage.list_coach_tool_calls("saved").unwrap()[0].categories,
+            ConsentCategory::DEFAULTS_ON
+        );
+        let message = storage
+            .append_coach_message(&NewMessage {
+                run_id: Some(shared.run_id.clone()),
+                conversation_id: conversation.clone(),
+                role: MessageRole::Assistant,
+                status: MessageStatus::Complete,
+                content: "Matched five steps".into(),
+                consent_revision: shared.consent.revision,
+                categories: shared.used_categories(),
+                dataset_revision: shared.dataset_revision,
+                calendar_revision: shared.calendar_revision,
+            })
+            .unwrap();
+        assert!(is_replayable(&message, &shared.consent));
+        finish("saved");
+
+        for revoked in [
+            PlanningContext,
+            GoalsAndSchedule,
+            ActivityFacts,
+            DeterministicMetrics,
+        ] {
+            let mut enabled = ConsentCategory::DEFAULTS_ON.to_vec();
+            enabled.retain(|category| *category != revoked);
+            let current = storage.coach_config().unwrap().consent;
+            let consent = storage
+                .update_coach_consent(&enabled, current.revision)
+                .unwrap()
+                .consent;
+            assert!(!is_replayable(&message, &consent));
+            let reader = run(revoked.as_str());
+            let output = reader.execute(tool, args.clone()).await.unwrap();
+            let value = output.as_json().unwrap();
+            if matches!(revoked, ActivityFacts | DeterministicMetrics) {
+                assert_eq!(value["consentDisabled"], true);
+                assert!(reader.used_categories().is_empty());
+            } else {
+                assert!(value["data"]["activity"].is_object());
+                assert_eq!(
+                    reader.used_categories(),
+                    [ActivityFacts, DeterministicMetrics]
+                );
+            }
+            assert!(value["data"].get("intervalExecution").is_none());
+            assert!(
+                storage
+                    .list_coach_evidence(revoked.as_str())
+                    .unwrap()
+                    .iter()
+                    .all(|e| e.method_version.as_ref() != Some(&saved.version))
+            );
+            finish(revoked.as_str());
+        }
+
+        // The link snapshot cannot override unknown current provenance.
+        storage
+            .update_coach_consent(
+                &ConsentCategory::DEFAULTS_ON,
+                storage.coach_config().unwrap().consent.revision,
+            )
+            .unwrap();
+        storage
+            .connection()
+            .unwrap()
+            .execute(
+                "UPDATE coach_plan_lineage SET categories_json = NULL WHERE plan_id = ?1",
+                [&plan.id],
+            )
+            .unwrap();
+        let hidden = run("unknown").execute(tool, args).await.unwrap();
+        assert!(
+            hidden.as_json().unwrap()["data"]
+                .get("intervalExecution")
+                .is_none()
+        );
+        finish("unknown");
+    }
+
+    #[tokio::test]
+    async fn interval_evidence_bounds_expanded_steps_and_redacts_heart_rate_and_plan_text() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = LibraryStorage::open(dir.path(), "Europe/Madrid").unwrap();
+        let activity = six_lap_run(&storage);
+        let input = serde_json::from_value(json!({
+            "localDate": "2026-09-18", "sport": "running", "notes": "Private instructions",
+            "blocks": [{"repeatCount": 31, "steps": [
+                {"role":"work", "targetKind":"duration", "targetValue":400,
+                 "intensityKind":"heartRate", "intensityLow":140, "intensityHigh":160},
+                {"role":"recovery", "targetKind":"distance", "targetValue":1000}
+            ]}]
+        }))
+        .unwrap();
+        let plan = storage
+            .create_plan(&input, storage.calendar_revision().unwrap(), "plan")
+            .unwrap();
+        storage
+            .link_plan_actual(
+                &plan.plan.id,
+                &activity,
+                plan.plan.row_revision,
+                plan.calendar_revision,
+                "link",
+            )
+            .unwrap();
+        let review = crate::execution::review(&storage.connection().unwrap(), &activity)
+            .unwrap()
+            .unwrap();
+        let mut matches = vec![None; 62];
+        matches[0] = Some(0);
+        matches[61] = Some(5);
+        crate::execution::save(&storage, &activity, &review.revision, matches).unwrap();
+        let consent = storage
+            .update_coach_consent(&ConsentCategory::ALL, 1)
+            .unwrap()
+            .consent;
+        let conversation = storage.create_coach_conversation(None).unwrap().id;
+        let runtime = test_runtime(&storage, &conversation, "long", consent);
+        let output = runtime
+            .execute(
+                CoachToolName::GetActivityDetail,
+                json!({"activityId":activity}),
+            )
+            .await
+            .unwrap();
+        let result = &output.as_json().unwrap()["data"]["intervalExecution"];
+        assert_eq!(
+            result["steps"].as_array().unwrap().len(),
+            MAX_INTERVAL_STEPS
+        );
+        assert_eq!(result["truncated"], true);
+        assert_eq!(result["stepCount"], 62);
+        assert_eq!(result["matchedStepCount"], 2);
+        assert_eq!(
+            result["steps"][0]["target"],
+            json!({"durationSeconds":400.0})
+        );
+        assert!(!result.to_string().contains("heartRate"));
+        assert!(!result.to_string().contains("Private"));
+        assert!(
+            !runtime
+                .used_categories()
+                .contains(&ConsentCategory::PlanningContext)
+        );
+    }
+
     #[tokio::test]
     async fn schedule_only_consent_hides_activity_facts_and_tracks_emitted_categories() {
-        use crate::coach::records::{NewCoachRun, RunLimits};
         use crate::planner::{
             NewManualActivity, NewPlan, StepRole, StepTargetKind, WorkoutBlockInput,
             WorkoutStepInput,
@@ -1920,33 +2357,7 @@ mod tests {
             .update_coach_consent(&[ConsentCategory::GoalsAndSchedule], 1)
             .unwrap()
             .consent;
-        let dataset_revision = storage.dataset_revision().unwrap();
-        let calendar_revision = storage.calendar_revision().unwrap();
-        storage
-            .begin_coach_run(&NewCoachRun {
-                id: "run".into(),
-                conversation_id: conversation.id.clone(),
-                provider: "opencode-go".into(),
-                model: "test".into(),
-                consent_revision: consent.revision,
-                dataset_revision,
-                calendar_revision,
-                limits: RunLimits {
-                    max_rounds: 5,
-                    max_tool_calls: 8,
-                    max_output_tokens: 1024,
-                },
-            })
-            .unwrap();
-        let runtime = ToolRuntime::new(
-            storage.clone(),
-            consent,
-            "run".into(),
-            conversation.id.clone(),
-            dataset_revision,
-            calendar_revision,
-            Arc::new(TestSink),
-        );
+        let runtime = test_runtime(&storage, &conversation.id, "run", consent);
         let output = runtime
             .execute(
                 CoachToolName::GetGoalsAndSchedule,
@@ -2000,31 +2411,7 @@ mod tests {
             )
             .unwrap()
             .consent;
-        storage
-            .begin_coach_run(&NewCoachRun {
-                id: "run-activity".into(),
-                conversation_id: conversation.id.clone(),
-                provider: "opencode-go".into(),
-                model: "test".into(),
-                consent_revision: consent.revision,
-                dataset_revision,
-                calendar_revision,
-                limits: RunLimits {
-                    max_rounds: 5,
-                    max_tool_calls: 8,
-                    max_output_tokens: 1024,
-                },
-            })
-            .unwrap();
-        let runtime = ToolRuntime::new(
-            storage.clone(),
-            consent,
-            "run-activity".into(),
-            conversation.id,
-            dataset_revision,
-            calendar_revision,
-            Arc::new(TestSink),
-        );
+        let runtime = test_runtime(&storage, &conversation.id, "run-activity", consent);
         let output = runtime
             .execute(
                 CoachToolName::GetGoalsAndSchedule,
