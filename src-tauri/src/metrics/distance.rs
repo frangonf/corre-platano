@@ -37,6 +37,7 @@ pub struct DistanceInterval {
 pub struct DistanceResult {
     pub total_m: f64,
     pub covered_seconds: f64,
+    /// Missing active time, including unobserved edges and long sample gaps.
     pub gap_seconds: f64,
     /// Signed `(reconstructed - recorded) / recorded` residual.
     pub session_residual: Option<f64>,
@@ -94,7 +95,7 @@ pub fn reconstruct_distance(
                     .map(|(a, b)| ((a + b) / 2.0 * duration, "speed")),
             },
         };
-        let (distance_m, source) = match distance {
+        let (distance_m, source) = match distance.filter(|(m, _)| m.is_finite() && *m >= 0.0) {
             Some((meters, source)) => (meters, source),
             None => {
                 intervals.push(DistanceInterval {
@@ -118,8 +119,8 @@ pub fn reconstruct_distance(
         });
     }
 
-    // Intersect with running time: paused windows are excluded and their
-    // time counted as gap so coverage is honest. Distance and altitude are
+    // Intersect with running time. Pauses break the trace but do not enter
+    // the active coverage denominator. Distance and altitude are
     // interpolated at the boundaries; a paused half of a sample interval must
     // not receive the distance measured over the whole interval.
     let mut clipped = Vec::new();
@@ -170,11 +171,9 @@ pub fn reconstruct_distance(
         .filter(|interval| interval.source != "gap")
         .map(|interval| (interval.end_timestamp - interval.start_timestamp) as f64)
         .sum();
-    let gap_seconds: f64 = clipped
-        .iter()
-        .filter(|interval| interval.source == "gap")
-        .map(|interval| (interval.end_timestamp - interval.start_timestamp) as f64)
-        .sum();
+    // The sample list cannot tell us how much of the session is missing.
+    // Count against the timer union, even if the first or last samples are absent.
+    let gap_seconds = (timeline.active_seconds - covered_seconds).max(0.0);
 
     let session_residual = session
         .distance_m
@@ -292,9 +291,15 @@ pub fn distance_result_metric(
             ],
         ),
     );
+    if reconstruction.covered_seconds <= 0.0 {
+        return builder.unavailable(MetricIssue::NoReconstruction);
+    }
     let mut flags = vec![MetricQualityFlag::ReconstructedInputs];
     if reconstruction.eligible_for_records {
         flags.clear();
+    }
+    if reconstruction.gap_seconds > 0.0 {
+        flags.push(MetricQualityFlag::InsufficientCoverage);
     }
     builder
         .value(
@@ -551,7 +556,7 @@ mod tests {
     }
 
     #[test]
-    fn paused_half_of_interval_is_scaled_and_counted_as_a_gap() {
+    fn paused_half_breaks_the_trace_without_counting_as_missing_active_time() {
         let mut first = gps_sample(0, 0, 0, None);
         let mut middle = gps_sample(5, 0, 0, None);
         let mut second = gps_sample(10, 0, 0, None);
@@ -583,7 +588,8 @@ mod tests {
         );
         assert!((result.total_m - 50.0).abs() < 1e-9);
         assert!((result.covered_seconds - 5.0).abs() < 1e-9);
-        assert!((result.gap_seconds - 5.0).abs() < 1e-9);
+        assert_eq!(result.gap_seconds, 0.0);
+        assert_eq!(result.intervals.last().unwrap().source, "gap");
     }
 
     #[test]
@@ -614,6 +620,37 @@ mod tests {
         assert!(result.gap_seconds >= 4.0);
         assert!(result.covered_seconds <= 6.0);
         assert!(!result.eligible_for_records);
+    }
+
+    #[test]
+    fn coverage_counts_unobserved_active_time_and_rejects_counter_resets() {
+        let session = session_with_distance(None);
+        let timeline = build_timeline(&[], &[], 0, 100, Some(100.), Some(100.));
+        let samples: Vec<_> = [0, 5, 10, 90, 95, 100]
+            .into_iter()
+            .map(|t| {
+                let mut s = gps_sample(t, 0, 0, None);
+                s.distance_m = Some(t as f64 * 3.);
+                s
+            })
+            .collect();
+        let result = reconstruct_distance(&session, &timeline, &samples, &[]);
+        assert_eq!(result.total_m, 60.);
+        assert_eq!(result.gap_seconds, 80.);
+        let measure = distance_result_metric(&session, &result);
+        assert_eq!(measure.coverage.unwrap().ratio(), 0.2);
+        assert!(
+            measure
+                .quality_flags
+                .contains(&MetricQualityFlag::InsufficientCoverage)
+        );
+        let edges = reconstruct_distance(&session, &timeline, &samples[1..5], &[]);
+        assert_eq!(edges.gap_seconds, 90.);
+        let mut reset = samples[0..2].to_vec();
+        reset[0].distance_m = Some(100.);
+        let missing = reconstruct_distance(&session, &timeline, &reset, &[]);
+        assert_eq!(missing.covered_seconds, 0.);
+        assert_eq!(distance_result_metric(&session, &missing).value, None);
     }
 
     #[test]
