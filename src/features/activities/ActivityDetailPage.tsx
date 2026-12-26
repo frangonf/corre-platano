@@ -76,6 +76,12 @@ type ActivityDetailPageProps = {
   onFlyoverOpenChange?: ((open: boolean) => void) | undefined;
 };
 
+function focusDetail(section: string) {
+  const target = document.getElementById("detail-" + section);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView?.({ block: "start" });
+}
+
 export function ActivityDetailPage({
   api,
   planner,
@@ -94,9 +100,26 @@ export function ActivityDetailPage({
     ...activityDetailOptions(api, activityId),
     networkMode: "always",
   });
-  const [localSelectedLapOrdinal, setLocalSelectedLapOrdinal] =
-    useState<number>();
-  const selectedLapOrdinal = view ? view.lapOrdinal : localSelectedLapOrdinal;
+  const [localView, setLocalView] = useState<
+    Partial<ActivityDetailViewState> & { activityId: string }
+  >();
+  const currentView =
+    view ?? (localView?.activityId === activityId ? localView : undefined);
+  const selectedLapOrdinal = currentView?.lapOrdinal;
+  const updateView = useCallback(
+    (change: Partial<ActivityDetailViewState>) => {
+      if (onViewChange) {
+        onViewChange(change);
+      } else {
+        setLocalView((previous) => ({
+          ...(previous?.activityId === activityId ? previous : undefined),
+          activityId,
+          ...change,
+        }));
+      }
+    },
+    [activityId, onViewChange],
+  );
 
   if (detail.isPending) {
     return <p role="status">{m.activities_detail_loading()}</p>;
@@ -175,11 +198,7 @@ export function ActivityDetailPage({
             type="button"
             className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-stone-200 hover:bg-white/10 focus-visible:outline-offset-[-2px]"
             key={section}
-            onClick={() => {
-              const target = document.getElementById("detail-" + section);
-              target?.focus({ preventScroll: true });
-              target?.scrollIntoView?.({ block: "start" });
-            }}
+            onClick={() => focusDetail(section!)}
           >
             {label}
           </button>
@@ -192,7 +211,24 @@ export function ActivityDetailPage({
         key={activityId}
       >
         {planner && selected.activity.duplicateStatus === "clear" && (
-          <WorkoutMatch planner={planner} activity={selected.activity} />
+          <WorkoutMatch
+            planner={planner}
+            activity={selected.activity}
+            onSelectInterval={
+              metricsApi
+                ? (interval) => {
+                    updateView({
+                      lapOrdinal: undefined,
+                      selectedRange: {
+                        startElapsedSeconds: interval.startSeconds,
+                        endElapsedSeconds: interval.endSeconds,
+                      },
+                    });
+                    focusDetail("charts");
+                  }
+                : undefined
+            }
+          />
         )}
         <AnnotationEditor api={api} detail={selected} />
       </div>
@@ -207,9 +243,9 @@ export function ActivityDetailPage({
           mapsApi={mapsApi}
           routeMapFactory={routeMapFactory}
           selectedLapOrdinal={selectedLapOrdinal}
-          selectedRange={view?.selectedRange}
-          selectedChannels={view?.channels}
-          onViewChange={onViewChange}
+          selectedRange={currentView?.selectedRange}
+          selectedChannels={currentView?.channels}
+          onViewChange={updateView}
           flyoverOpen={flyoverOpen}
           onFlyoverOpenChange={onFlyoverOpenChange}
         />
@@ -220,11 +256,7 @@ export function ActivityDetailPage({
           selectedLapOrdinal={selectedLapOrdinal}
           onSelectLap={(ordinal) => {
             const next = selectedLapOrdinal === ordinal ? undefined : ordinal;
-            if (view) {
-              onViewChange?.({ lapOrdinal: next });
-            } else {
-              setLocalSelectedLapOrdinal(next);
-            }
+            updateView({ lapOrdinal: next, selectedRange: undefined });
           }}
         />
       </div>
@@ -570,8 +602,7 @@ function ActivityAnalysis({
   selectedLapOrdinal: number | undefined;
   selectedRange: ChartTimeRange | undefined;
   selectedChannels: ChartChannel[] | undefined;
-  onViewChange:
-    ((change: Partial<ActivityDetailViewState>) => void) | undefined;
+  onViewChange: (change: Partial<ActivityDetailViewState>) => void;
   flyoverOpen: boolean | undefined;
   onFlyoverOpenChange: ((open: boolean) => void) | undefined;
 }) {
@@ -624,14 +655,12 @@ function ActivityAnalysis({
   });
   const [scrubElapsedSeconds, setScrubElapsedSeconds] = useState<number>();
   const [replayElapsedSeconds, setReplayElapsedSeconds] = useState<number>();
-  const [localSegmentRange, setLocalSegmentRange] = useState<ChartTimeRange>();
-  const segmentRange = onViewChange ? selectedRange : localSegmentRange;
   const [analyzedSegment, setAnalyzedSegment] = useState<{
     activityId: string;
     range: ChartTimeRange;
   }>();
-  const selectedRangeStart = segmentRange?.startElapsedSeconds;
-  const selectedRangeEnd = segmentRange?.endElapsedSeconds;
+  const selectedRangeStart = selectedRange?.startElapsedSeconds;
+  const selectedRangeEnd = selectedRange?.endElapsedSeconds;
   const analyzedSegmentRange =
     analyzedSegment?.activityId === activityId &&
     analyzedSegment.range.startElapsedSeconds === selectedRangeStart &&
@@ -641,11 +670,7 @@ function ActivityAnalysis({
   const updateSegmentRange = useCallback(
     (range: ChartTimeRange | undefined) => {
       setAnalyzedSegment(undefined);
-      if (onViewChange) {
-        onViewChange({ selectedRange: range });
-      } else {
-        setLocalSegmentRange(range);
-      }
+      onViewChange({ selectedRange: range, lapOrdinal: undefined });
     },
     [onViewChange],
   );
@@ -724,7 +749,7 @@ function ActivityAnalysis({
               terrainPack={pack.data?.terrainPack ?? null}
               terrainProfile={terrainProfile.data ?? null}
               selectedLapOrdinal={selectedLapOrdinal}
-              selectedRange={segmentRange}
+              selectedRange={selectedRange}
               scrubElapsedSeconds={scrubElapsedSeconds}
               mapFactory={routeMapFactory}
               onReplayElapsedChange={setReplayElapsedSeconds}
@@ -752,10 +777,10 @@ function ActivityAnalysis({
             data={chart.data}
             chartFactory={chartFactory}
             highlightedRange={highlightedRange}
-            selectedRange={segmentRange}
-            selectionControlled={onViewChange !== undefined}
+            selectedRange={selectedRange}
+            selectionControlled
             selectedChannels={selectedChannels}
-            onChannelsChange={(channels) => onViewChange?.({ channels })}
+            onChannelsChange={(channels) => onViewChange({ channels })}
             onScrubChange={setScrubElapsedSeconds}
             cursorElapsedSeconds={replayElapsedSeconds}
             onSelectionChange={updateSegmentRange}
