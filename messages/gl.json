@@ -319,7 +319,7 @@
   "activities_reason_profile_range": "corrixe a FC fóra do perfil vixente antes de interpretar a carga",
   "activities_reason_records_ineligible": "a distancia reconstruída non é válida para marcas",
   "activities_reason_residual": "erro residual de sesión {session}%, peor volta {lap}%",
-  "activities_reason_running_only": "as mellores voltas rexistradas só calcúlanse para carreiras",
+  "activities_reason_running_only": "Esta medida só está dispoñible para carreiras.",
   "activities_reason_short_segment": "o tramo dura menos de 20 minutos ({seconds} s)",
   "activities_reason_unknown": "Non hai máis información.",
   "activities_recorded_laps_count": "{count} voltas rexistradas",

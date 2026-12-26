@@ -24,7 +24,7 @@ pub const DISTANCE_RECONSTRUCTION_VERSION: &str = "2";
 pub const GRADE_METHOD: &str = "grade";
 pub const GRADE_VERSION: &str = "1";
 pub const GAP_METHOD: &str = "gap-minetti";
-pub const GAP_VERSION: &str = "1";
+pub const GAP_VERSION: &str = "2";
 pub const EFFICIENCY_METHOD: &str = "efficiency";
 pub const EFFICIENCY_VERSION: &str = "2";
 pub const CADENCE_METHOD: &str = "cadence-normalization";
@@ -166,7 +166,7 @@ impl MetricIssue {
             Self::HalfCoverage => "a segment half is below the 95% common speed/HR coverage gate",
             Self::HalfHeartRate => "non-positive mean heart rate in a segment half",
             Self::FirstEfficiency => "non-positive first-half efficiency",
-            Self::RunningOnly => "recorded lap bests are running-scoped",
+            Self::RunningOnly => "this measure is only available for running",
             Self::NoLap => "no recorded lap with average speed and duration",
             Self::RecordsIneligible => "distance reconstruction is not eligible for records",
             Self::NoWindow { seconds } => return format!("no continuous reconstructed window of {seconds:.0} s"),

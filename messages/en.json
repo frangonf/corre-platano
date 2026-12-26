@@ -322,7 +322,7 @@
   "activities_reason_profile_range": "heart-rate values outside the effective profile need correction before load interpretation",
   "activities_reason_records_ineligible": "distance reconstruction is not eligible for records",
   "activities_reason_residual": "residual session {session}%, worst lap {lap}%",
-  "activities_reason_running_only": "recorded lap bests are running-scoped",
+  "activities_reason_running_only": "This measure is only available for running.",
   "activities_reason_short_segment": "segment shorter than the 20 minute minimum ({seconds} s)",
   "activities_reason_unknown": "No further explanation is available.",
   "activities_recorded_laps_count": "{count} recorded laps",
