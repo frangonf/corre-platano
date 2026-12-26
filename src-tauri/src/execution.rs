@@ -2,6 +2,7 @@
 //! Coordinates are elapsed seconds from the source session start. Active
 //! time, where known, is a separate quantity and drives duration and pace.
 pub mod alignment;
+pub mod history;
 pub mod reviews;
 use crate::{
     metrics::{

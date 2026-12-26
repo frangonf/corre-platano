@@ -42,6 +42,12 @@ export function responses(empty: boolean, review: boolean) {
         comparisonMethodVersion: "1",
         comparisonDefinition: "",
       }));
+  const steps = ["work", "recovery", "work"].map((role, i) => ({
+    id: "step-" + i,
+    role,
+    targetKind: "duration",
+    targetValue: 600,
+  }));
   if (review) {
     plans.unshift(
       {
@@ -54,6 +60,7 @@ export function responses(empty: boolean, review: boolean) {
         ...plans[0],
         id: "recorded",
         title: "Morning run",
+        blocks: [{ id: "b", steps }],
         localDate: "2026-03-17",
       },
     );
@@ -198,6 +205,50 @@ export function responses(empty: boolean, review: boolean) {
       nonNullCadenceCount: 0,
       nonNullStepLengthCount: 0,
       validPositionCount: 0,
+    },
+    workout_execution: {
+      planId: "recorded",
+      version: "1",
+      revision: "initial",
+      saved: false,
+      snapshotAtLink: true,
+      steps,
+      intervals: [0, 600, 1200, 1800].map((startSeconds, i) => ({
+        source: "samples",
+        lapOrdinal: null,
+        startSeconds,
+        endSeconds: startSeconds + 600,
+        timerSeconds: 600,
+        distanceM: 1500,
+        paceSecondsPerKm: 400,
+        heartRateBpm: 130 + i * 10,
+      })),
+      assignments: steps.map((_, interval) => ({
+        interval,
+        confidence: interval === 2 ? "uncertain" : "likely",
+      })),
+    },
+    workout_execution_history: {
+      current: {
+        activityId: activity.id,
+        localDate: activity.localDate,
+        matchedWork: 2,
+        totalWork: 2,
+        paceSecondsPerKm: 400,
+        firstPace: 400,
+        lastPace: 400,
+      },
+      earlier: [
+        {
+          activityId: "previous",
+          localDate: "2026-03-10",
+          matchedWork: 2,
+          totalWork: 2,
+          paceSecondsPerKm: 410,
+          firstPace: 405,
+          lastPace: 415,
+        },
+      ],
     },
     activity_metrics: null,
     activity_route: null,

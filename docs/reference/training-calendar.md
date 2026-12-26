@@ -29,6 +29,19 @@ Each phase needs a nonblank name of up to 80 characters and a valid range. Up to
 
 One plan can have multiple actuals. Each activity can belong to at most one plan. Comparisons use whole activities. Missing distance leaves the distance total unknown even if time is complete, and vice versa. A blank effort rating differs from a reported zero. See [metric eligibility](metrics-and-zones.md) and [training evidence](../explanation/training-evidence.md).
 
+## Interval review
+
+The app keeps the steps and intensity targets from the first link between a plan and an activity. Editing the plan later leaves that copy intact. For older links, the earliest available copy is the plan at the schema 14 upgrade or when an older link was restored. The app flags those copies because the original may have differed.
+
+The first version of the matching method (`ordered-intervals/v1`) uses these rules.
+
+- Expand repeats in order. Prefer usable watch laps when there is a manual split. Otherwise look for sustained speed changes across three five-second windows on each side. Each change needs at least 0.4 m/s and 20% contrast. Replacing automatic laps requires at least two changes. Pauses and gaps over five seconds break a sample sequence.
+- Match on timer duration or distance, in order. A suggested pair must be within 35% of the target. A likely match is within about 10% and has a clear lead over competing alignments. Intensity targets, pace and heart rate never decide which observation fits a step.
+- An unmatched step may reflect missing data. Hills and changes in terrain can look like intervals. Short or gradual transitions can disappear. You can correct an assignment or clear it. The review cannot split or merge recorded intervals.
+- Highlighted positions use elapsed time from the start. Paces use active time. Saved assignments belong to the selected recording and method version. Changing sources or linking multiple recordings to the plan can hide a review.
+
+History uses earlier saved reviews with the same sport and expanded sequence of step roles, targets and intensity bounds. Names, dates and notes can differ. The mean work pace is total work timer time divided by total work distance, in minutes per kilometre. It requires time and distance for every work step. First and last refer to the prescribed work steps, even if a match is missing. Terrain and conditions may differ between sessions.
+
 ## Coach follow-up
 
 The suggested question asks about 28 days. Within the requested range, the goals and schedule tool returns up to 12 recent eligible plans through today with directly accepted Coach changes. It includes the count of accepted changes and current status. Linked workout counts require activity sharing. A copied plan retains its sharing restrictions without inheriting a new decision. See [sharing controls](../explanation/local-first-and-ai-privacy.md).
