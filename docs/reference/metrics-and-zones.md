@@ -11,7 +11,7 @@ Rust owns metric calculations in `src-tauri/src/metrics/` and journal and calend
 | Session-RPE load       | `session-rpe`             | `1`     | Separate series from TRIMP                                                  |
 | Daily load history     | Selected load method      | `2`     | Chronological CTL/ATL/TSB rebuilds                                          |
 | Cadence normalization  | `cadence-normalization`   | `1`     | Applies profile unit to running/walking only; other sports stay source-only |
-| Efficiency & drift     | `efficiency`              | `1`     | Efficiency factor, cardiac cost, HR decoupling                              |
+| Efficiency & drift     | `efficiency`              | `2`     | Efficiency factor, cardiac cost, HR decoupling                              |
 | Reconstructed distance | `distance-reconstruction` | `2`     | Per-interval GPS haversine with speed fallback                              |
 | Grade                  | `grade`                   | `1`     | Smoothed altitude over eligible reconstructed distance                      |
 | Grade-adjusted pace    | `gap-minetti`             | `1`     | Minetti grade–energy-cost ratio (always `estimated`)                        |
@@ -64,17 +64,19 @@ The [calendar](training-calendar.md) uses local Monday-based weeks. The rolling 
 
 Weekly effort sums journal minutes multiplied by each session's reported effort. Imported sessions use timer time. Manual entries use logged time, including pauses for Health Connect. A missing rating or duration makes that week's effort incomplete. Daily load has separate timeline rules. See the [training baseline contract](../../specs/decisions/training-baseline.md).
 
-### Efficiency, cardiac cost, and decoupling (`efficiency` v1)
+### Efficiency, cardiac cost, and decoupling (`efficiency` v2)
 
-Segment eligibility requires **≥ 20 minutes**, **≥ 95% common speed + HR coverage**, and **no timer pauses**:
+Efficiency factor and decoupling require **≥ 20 minutes**, **≥ 95% common speed + HR coverage**, and **no timer pauses**:
 
 - **Efficiency factor (EF):** duration-weighted mean speed (`m/min`) ÷ duration-weighted mean HR (`bpm`) over identical accepted intervals (`m/beat`).
-- **Cardiac cost:** integrated HR over time ÷ identified distance (`beats/km`).
+- **Cardiac cost:** integrated HR over time ÷ identified distance (`beats/km`). The whole-session value requires HR throughout the active timeline.
 - **HR decoupling:** `100 * (EF_first - EF_second) / EF_first` across equal elapsed-time halves of the segment.
 
 ### Distance reconstruction, grade, and GAP
 
 - `DISTANCE_ELIGIBLE_RESIDUAL = 0.02` (2%): reconstructed distance powers approximate route/summary views (`≈` distance) when needed, and powers best-efforts, pace curves, grade, and GAP only when worst relative residual against session and lap totals is `<= 2%`.
+
+Best efforts test windows with either end at a sample boundary. Edges are clipped proportionally. No window crosses a pause or sample gap.
 
 ## Quality flags (`MetricQualityFlag`)
 

@@ -306,6 +306,7 @@
   "activities_reason_no_distance": "no reconstructed distance",
   "activities_reason_no_duration": "no identified session duration",
   "activities_reason_no_grade": "no eligible grade for GAP",
+  "activities_reason_incomplete_heart_rate": "Cardiac cost needs heart rate throughout the active time.",
   "activities_reason_no_heart_rate": "no accepted heart-rate intervals for this session",
   "activities_reason_no_lap": "no recorded lap with average speed and duration",
   "activities_reason_no_overlap": "no common speed and heart-rate intervals in the segment",

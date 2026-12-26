@@ -303,6 +303,7 @@
   "activities_reason_no_distance": "sin distancia reconstruida",
   "activities_reason_no_duration": "no se identificó la duración de la sesión",
   "activities_reason_no_grade": "sin pendiente válida para ajustar el ritmo",
+  "activities_reason_incomplete_heart_rate": "El coste cardíaco requiere frecuencia cardíaca durante todo el tiempo activo.",
   "activities_reason_no_heart_rate": "sin intervalos de FC válidos para esta sesión",
   "activities_reason_no_lap": "ninguna vuelta registrada tiene velocidad media y duración",
   "activities_reason_no_overlap": "no hay intervalos comunes de velocidad y FC en el tramo",
