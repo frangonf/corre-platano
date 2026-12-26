@@ -362,3 +362,55 @@ esac
   assert.equal(mixed.status, 0, mixed.stderr);
   assert.equal(mixed.stdout, "emulator-5556");
 });
+
+await test("deployment builds start without inherited probe settings", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "deploy-env-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const adb = join(dir, "adb");
+  writeFileSync(
+    adb,
+    `#!/bin/sh
+case "$*" in
+  devices) echo "List of devices attached"; echo "mock device" ;;
+  *ro.product.manufacturer) echo motorola ;;
+  *ro.product.model) echo "moto g85 5G" ;;
+  *ro.product.name) echo malmo_gen ;;
+  *ro.product.cpu.abi) echo arm64-v8a ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o700 },
+  );
+  writeFileSync(
+    join(dir, "mise"),
+    `#!/bin/sh
+set -e
+[ -z "$CORRE_PLATANO_DEV_OPENCODE_API_KEY$OPENCODE_API_KEY$VITE_ENABLE_PROBES" ]
+[ "$CORRE_PLATANO_ANDROID_TARGET" = aarch64 ]
+echo "$*"
+# Stop before installation.
+exit 1
+`,
+    { mode: 0o700 },
+  );
+  for (const probe of [false, true]) {
+    const build = spawnSync(
+      process.execPath,
+      ["scripts/android-deploy.ts", ...(probe ? ["--probe"] : [])],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: dir,
+          ADB_BINARY: adb,
+          CORRE_PLATANO_DEV_OPENCODE_API_KEY: "synthetic",
+          OPENCODE_API_KEY: "synthetic",
+          VITE_ENABLE_PROBES: "1",
+        },
+      },
+    );
+    assert.equal(
+      build.stdout.trim(),
+      probe ? "run build:android:probe" : "run build:android",
+    );
+  }
+});
