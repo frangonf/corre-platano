@@ -36,6 +36,14 @@ fn transfer_link(tx: &Transaction<'_>, from: &str, to: &str, now: i64) -> Result
     if count != 1 {
         return Err(StorageError::new("plan link changed"));
     }
+    // Carry the manual entry's original prescription through reconciliation.
+    tx.execute(
+        "INSERT INTO execution_prescriptions(plan_id,activity_id,sport,blocks_json,structure_key,snapshot_at_link,lineage_json)
+         SELECT p.plan_id,?1,p.sport,p.blocks_json,p.structure_key,p.snapshot_at_link,p.lineage_json
+         FROM execution_prescriptions p JOIN plan_actual_links l USING(plan_id,activity_id)
+         WHERE p.activity_id=?2 ON CONFLICT(plan_id,activity_id) DO NOTHING",
+        params![to,from],
+    )?;
     tx.execute(
         "UPDATE plan_actual_links SET activity_id=?1 WHERE activity_id=?2",
         params![to, from],

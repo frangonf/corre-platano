@@ -207,6 +207,8 @@ pub fn create_readable_export(
         "plan_templates",
         "workout_items",
         "plan_actual_links",
+        "execution_prescriptions",
+        "execution_reviews",
         "manual_activities",
         "planning_context",
         "activity_sources",

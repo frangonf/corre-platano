@@ -98,6 +98,8 @@ pub fn run() {
             nearby::stop_nearby,
             nearby::sync_nearby,
             workout::save_workout,
+            execution::reviews::workout_execution,
+            execution::reviews::save_workout_execution,
             seasons::training_history,
             year::training_year,
             year::save_training_card,
