@@ -244,6 +244,49 @@ describe("PlannerPage", () => {
     expect(onSelectActivity).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    [0, null, "0 min · Distance unavailable"],
+    [null, 0, "Time unavailable · 0.00 km"],
+    [null, null, null],
+  ] as const)(
+    "distinguishes missing deltas from zero for %s seconds and %s metres",
+    async (durationDeltaSeconds, distanceDeltaM, expected) => {
+      const localDate = "2026-09-16";
+      const sport = "running";
+      const plan: PlannerCalendar["plans"][number] = {
+        id: "easy",
+        localDate,
+        sport,
+        rowRevision: 2,
+        status: "completed",
+        blocks: [],
+        actuals: [{ activityId: "run", localDate, sport }],
+        missingDurationCount: 0,
+        missingDistanceCount: 0,
+        comparisonMethodVersion: "1",
+        comparisonDefinition: "",
+        durationDeltaSeconds,
+        distanceDeltaM,
+      };
+      render(
+        <PlannerPage
+          api={plannerApi()}
+          calendar={{ ...calendar, plans: [plan] }}
+          activities={[]}
+          progress={null}
+          onChanged={vi.fn()}
+          onSelectActivity={vi.fn()}
+        />,
+      );
+      await screen.findByText(m.planner_context_heading());
+      const delta = screen.queryByText(m.planner_delta_label(), {
+        exact: false,
+      });
+      if (expected === null) expect(delta).toBeNull();
+      else expect(delta).toHaveTextContent(expected);
+    },
+  );
+
   it("creates a simple dated plan and keeps Progress available as a tab", async () => {
     const api = plannerApi();
     render(
@@ -686,6 +729,45 @@ async function openAgenda(
   );
   return { api, onChanged, actions, stale: () => rerender(view(4)) };
 }
+
+it.each(["template", "suggestions"])(
+  "removes the previous plan's Undo when showing a %s result",
+  async (action) => {
+    const { api } = await openAgenda();
+    fireEvent.click(screen.getByText(m.planner_create_heading()));
+    const create = screen.getByText(m.planner_create_submit());
+    fireEvent.click(
+      within(create.closest("form")!).getByLabelText(m.agenda_occupied()),
+    );
+    fireEvent.click(create);
+    await screen.findByText(m.planner_undo_button());
+
+    if (action === "template") {
+      vi.mocked(api.createTemplate).mockResolvedValue({
+        calendarRevision: 5,
+        template: {
+          id: "easy",
+          name: "Easy run",
+          sport: "running",
+          rowRevision: 1,
+          blocks: [],
+        },
+      });
+      fireEvent.click(screen.getByText(m.planner_templates_heading()));
+      fireEvent.change(screen.getByLabelText(m.planner_template_name()), {
+        target: { value: "Easy run" },
+      });
+      fireEvent.click(screen.getByText(m.planner_template_save()));
+      await screen.findByText(m.planner_template_saved_status());
+    } else {
+      vi.mocked(api.suggestActuals).mockResolvedValue([]);
+      fireEvent.click(screen.getByText(m.planner_suggest_button()));
+      await screen.findByText(m.planner_suggest_empty_status());
+    }
+
+    expect(screen.queryByText(m.planner_undo_button())).toBeNull();
+  },
+);
 
 it("leaves a key date unchecked and requires a separate override for each reserved copy", async () => {
   const { actions, api } = await openAgenda("planned", ["2027-01-11 Race"]);

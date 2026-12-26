@@ -62,8 +62,8 @@ export type Plan = Omit<NewPlan, "blocks"> & {
   actualDistanceM?: number;
   missingDurationCount: number;
   missingDistanceCount: number;
-  durationDeltaSeconds?: number;
-  distanceDeltaM?: number;
+  durationDeltaSeconds?: number | null;
+  distanceDeltaM?: number | null;
   comparisonMethodVersion: string;
   comparisonDefinition: string;
 };
