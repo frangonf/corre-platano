@@ -87,6 +87,8 @@ def generate(heart_rate, recorded_speed, start=START, *, splits=None):
     lap = fields((254, U16), (253, U32), (0, ENUM), (1, ENUM), (2, U32),
                  (7, U32), (8, U32), (9, U32), (13, U16), (14, U16),
                  (15, U8), (16, U8), (17, U8), (18, U8), (24, ENUM), (25, ENUM))
+    if splits == "watch":
+        lap += fields((71, U16))
     session = fields((254, U16), (253, U32), (0, ENUM), (1, ENUM), (2, U32),
                      (5, ENUM), (7, U32), (8, U32), (9, U32), (14, U16),
                      (15, U16), (16, U8), (17, U8), (18, U8), (19, U8),
@@ -97,6 +99,20 @@ def generate(heart_rate, recorded_speed, start=START, *, splits=None):
                                   (3, 19, lap), (4, 18, session), (5, 34, activity)]:
         define(local, number, schema)
     message(0, file_id, 4, 255, 1, start, b"Synthetic Runner\0")
+    if splits == "watch":
+        workout = fields((4, ENUM), (6, U16))
+        prescription = fields((254, U16), (1, ENUM), (2, U32), (3, ENUM), (4, U32), (7, ENUM))
+        define(6, 26, workout)
+        define(7, 27, prescription)
+        message(6, workout, 1, 5)
+        for definition in [
+            (0, 0, 120000, 2, 0, 2),
+            (1, 1, 40000, 2, 0, 0),
+            (2, 0, 50000, 2, 0, 4),
+            (3, 6, 1, 2, 3, 0),
+            (4, 0, 60000, 2, 0, 3),
+        ]:
+            message(7, prescription, *definition)
     message(1, event, start, 0, 0, 0)
 
     if splits is not None:
@@ -117,22 +133,23 @@ def generate(heart_rate, recorded_speed, start=START, *, splits=None):
                 elapsed += 20
                 message(1, event, start + elapsed, 0, 0, 0)
                 sample(speed, bpm)
-                if splits == "manual":
+                if splits != "distance":
                     lap_start = elapsed
             for second in range(1, duration + 1):
                 active += 1
                 elapsed += 1
                 distance += speed
                 sample(speed, bpm)
-                boundary = second == duration if splits == "manual" else distance % 100000 == 0
+                boundary = second == duration if splits != "distance" else distance % 100000 == 0
                 if boundary or (step == len(steps) - 1 and second == duration):
                     metres_cm = distance - lap_distance
                     seconds = active - lap_active
                     avg = round(metres_cm * 10 / seconds)
+                    marker = [(0, 1, 2, 1, 2, 1, 2, 4)[step]] if splits == "watch" else []
                     message(3, lap, ordinal, start + elapsed, 9, 1, start + lap_start,
                             (elapsed - lap_start) * 1000, seconds * 1000, metres_cm,
-                            avg, 0xffff, bpm if splits == "manual" else 255, 255,
-                            80, 80, 0 if splits == "manual" else 2, 1)
+                            avg, 0xffff, bpm if splits != "distance" else 255, 255,
+                            80, 80, 0 if splits == "manual" else 2, 1, *marker)
                     ordinal += 1
                     lap_start, lap_active, lap_distance = elapsed, active, distance
         end = start + elapsed
@@ -190,5 +207,6 @@ if __name__ == "__main__":
         for name, hr, speed in [("synthetic-activity.fit", 150, 2500),
                                 ("synthetic-alternative.fit", 140, 2400)]:
             (directory / name).write_bytes(generate(hr, speed))
-        for name, mode in [("synthetic-intervals.fit", "manual"), ("synthetic-autolaps.fit", "distance")]:
+        for name, mode in [("synthetic-intervals.fit", "manual"), ("synthetic-autolaps.fit", "distance"),
+                           ("synthetic-tagged.fit", "watch")]:
             (directory / name).write_bytes(generate(150, 2500, splits=mode))

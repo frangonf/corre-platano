@@ -1,3 +1,4 @@
+pub(crate) mod markers;
 use std::{collections::HashMap, fmt};
 
 use chrono::{DateTime, FixedOffset, TimeZone as _, Utc};
@@ -8,7 +9,7 @@ use fitparser::{
 };
 use sha2::{Digest as _, Sha256};
 
-pub const PARSER_VERSION: &str = "fitparser-0.11.0/normalizer-1";
+pub const PARSER_VERSION: &str = "fitparser-0.12.0/normalizer-2";
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -263,7 +264,12 @@ pub fn decode_fit(bytes: &[u8], library_timezone: &str) -> Result<DecodedFit, Fi
                     .or_else(|| integer_field(record, "avg_cadence")),
                 raw_max_cadence: integer_field(record, "max_running_cadence")
                     .or_else(|| integer_field(record, "max_cadence")),
-                raw_fields_json: raw_json(record)?,
+                raw_fields_json: markers::session_json(
+                    &records,
+                    &laps_by_session[ordinal],
+                    record,
+                    session_bounds.len() == 1,
+                )?,
                 laps,
                 samples,
                 timer_events,
