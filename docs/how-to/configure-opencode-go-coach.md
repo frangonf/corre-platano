@@ -32,6 +32,14 @@ At least one category must stay enabled. Changes apply to future requests. Coach
 
 You can also start from an activity, the planner week or goal progress. Check the relevant sharing category in **Coach and privacy**, review the suggested question and select **Use this question**. Edit it in the composer before selecting **Send message**. Opening the preview sends nothing.
 
+### Ask about a reviewed interval session
+
+[Review and confirm the intervals](manage-workouts.md#review-intervals-in-a-structured-workout) first. Then open Coach from that activity and ask “How did my work intervals compare with their targets? Cite the recording and flag any missing matches.”
+
+The activity detail tool can include the first 60 steps and full match counts when **Activity facts**, **Deterministic metrics**, **Goals and schedule** and any categories used to create the saved and current plans are enabled. Unknown plan origins or missing consent keep the review out of the response. A missing match leaves the step's execution unknown.
+
+The interval section includes duration or distance targets, optional pace targets and matched timer time, distance, pace and lap or sample origin. It excludes unconfirmed suggestions, heart rate, free text and coordinates. Other sections of the activity response can include lap heart rates and permitted notes. The past-session comparison stays local.
+
 ### Review four weeks of changes
 
 1. In a new conversation choose **Review my last four weeks of plan changes**. The question fills the composer. Edit it before selecting **Send message**.
