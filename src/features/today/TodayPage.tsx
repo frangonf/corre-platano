@@ -26,6 +26,7 @@ import {
 } from "@/features/planner/reschedule";
 import { DailyFocus } from "./DailyFocus";
 import type { Plan, PlannerCalendar, PlanningContext } from "@/lib/planner";
+import { DailyCheckIn } from "./DailyCheckIn";
 import { WeekReview } from "./WeekReview";
 import { localDateOffset, formatLocalDate } from "@/lib/date";
 import {
@@ -160,6 +161,7 @@ export function TodayPage({
           {m.settings_workspace_restore_button()}
           <ChevronRight className="ml-auto" aria-hidden="true" />
         </Link>
+        <DailyCheckIn />
       </section>
     );
   }
@@ -397,6 +399,7 @@ export function TodayPage({
           )}
         </Link>
       )}
+      <DailyCheckIn />
       <WeekReview schedule={schedule} day={today} calendar={calendar} />
       <details
         className="border-divider mt-4 border-t py-2"

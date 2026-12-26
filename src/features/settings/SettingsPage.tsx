@@ -40,6 +40,7 @@ export function SettingsPage({
   const [workspaceError, setWorkspaceError] = useState<string>();
 
   const [busy, setBusy] = useState(false);
+  const includeRecovery = useRef<HTMLInputElement>(null);
   const secret = useRef<HTMLInputElement>(null);
   const repeated = useRef<HTMLInputElement>(null);
   async function encrypted(action: "create" | "restore" | "check") {
@@ -74,8 +75,10 @@ export function SettingsPage({
         );
         return count !== null;
       }
+      const withRecovery = includeRecovery.current?.checked === true;
+      if (includeRecovery.current) includeRecovery.current.checked = false;
       const changed = await (action === "export"
-        ? exportLibrary()
+        ? exportLibrary(withRecovery)
         : action === "create"
           ? createSnapshot(passphrase)
           : restoreSnapshot(passphrase));
@@ -215,6 +218,16 @@ export function SettingsPage({
               <p className="text-sm text-stone-300">
                 {m.settings_workspace_export_hint()}
               </p>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  ref={includeRecovery}
+                  type="checkbox"
+                  className="size-5 shrink-0"
+                  disabled={busy}
+                  autoComplete="off"
+                />
+                {m.checkin_export()}
+              </label>
               <Button
                 variant="outline"
                 className="w-full"

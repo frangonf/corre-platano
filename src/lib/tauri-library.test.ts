@@ -155,6 +155,13 @@ describe("typed Tauri library boundary", () => {
     expect(await exportLibrary()).toBe(true);
     expect(tauri.invoke).toHaveBeenCalledWith("export_library", {
       destination: "content://provider/export.zip",
+      includeRecovery: false,
+    });
+    tauri.saveDialog.mockResolvedValueOnce("content://provider/health.zip");
+    await exportLibrary(true);
+    expect(tauri.invoke).toHaveBeenLastCalledWith("export_library", {
+      destination: "content://provider/health.zip",
+      includeRecovery: true,
     });
   });
   it("keeps the existing library when replacement is declined", async () => {
