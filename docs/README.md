@@ -18,6 +18,7 @@ Start here to learn the app by doing one task at a time.
 - [Record a run or walk with an Android phone](how-to/record-on-android.md)
 - [Inspect recorded running efforts](how-to/running-performances.md)
 - [Adjust a training week, protect dates and edit phases](how-to/adjust-training-week.md)
+- [Keep a private daily check-in and review comparable observations](how-to/daily-check-in.md)
 - [Configure OpenCode Go, review evidence or ask another model](how-to/configure-opencode-go-coach.md)
 - [Export, check a backup, restore or sync with another device](how-to/export-and-restore.md)
 - [Prepare and verify offline maps](how-to/prepare-and-verify-offline-maps.md)

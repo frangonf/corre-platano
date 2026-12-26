@@ -2,6 +2,8 @@
 
 Open **Settings → Backup and export** after imports finish. Plain backups and readable exports contain unencrypted routes, notes and conversations. Prefer **Encrypted backup** for recovery. Save them to a private location outside the app. Keep the last known good backup until a separate test installation can open its replacement.
 
+[Private daily check-ins](daily-check-in.md) are included in every full backup. A readable export omits them unless you select the check-in option for that export. Nearby sharing excludes check-ins.
+
 ## Before a schema 13 upgrade
 
 1. In the previous build, make a library backup and keep that build available. Keep the backup outside the app and separate from any new backups.
