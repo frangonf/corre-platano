@@ -45,6 +45,15 @@ await test("disables Android app backups without changing other application attr
     /health\.(?:WRITE|READ_HEART|READ_HEALTH_DATA_IN_BACKGROUND)/,
   );
   assert.match(hardened, /VIEW_PERMISSION_USAGE/);
+  assert.match(hardened, /FOREGROUND_SERVICE_LOCATION/);
+  assert.match(hardened, /ACCESS_FINE_LOCATION/);
+  assert.match(hardened, /ACCESS_COARSE_LOCATION/);
+  assert.match(hardened, /POST_NOTIFICATIONS/);
+  assert.doesNotMatch(hardened, /ACCESS_BACKGROUND_LOCATION/);
+  assert.match(
+    hardened,
+    /<service android:name="\.RecordingService" android:exported="false" android:foregroundServiceType="location"/,
+  );
   assert.match(hardened, /android:label="@string\/app_name"/);
   assert.match(hardened, /android:allowBackup="false"/);
   assert.match(hardened, /android:fullBackupContent="false"/);
@@ -364,6 +373,29 @@ await test("configures the generated Android project with native bridges", (cont
 
   assert.equal(configureGeneratedAndroidProject(root, "0.2.0"), true);
 
+  for (const name of [
+    "RecordingService",
+    "RecordingJournal",
+    "RecorderPlugin",
+  ]) {
+    assert.equal(
+      readFileSync(join(dirname(activityPath), name + ".kt"), "utf8"),
+      readFileSync(
+        new URL(
+          "../src-tauri/src/recording/android/" + name + ".kt",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+  }
+  const words = readFileSync(
+    join(dirname(activityPath), "RecordingWords.kt"),
+    "utf8",
+  );
+  assert.match(words, /phone_finish/);
+  assert.match(words, /phone_resume/);
+  assert.match(words, /phone_lap/);
   const inbox = readFileSync(
     join(sourceRoot, "java/com/frangonf/correplatano/WorkoutInbox.kt"),
     "utf8",

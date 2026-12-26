@@ -666,7 +666,95 @@ export function hardenAndroidManifest(manifest: string): string {
         </activity>
     </application>`,
     );
+  return addPhoneRecorder(configured);
+}
+
+function addPhoneRecorder(manifest: string) {
+  let configured = manifest;
+  for (const permission of [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "POST_NOTIFICATIONS",
+    "FOREGROUND_SERVICE",
+    "FOREGROUND_SERVICE_LOCATION",
+  ]) {
+    const name = `android.permission.${permission}`;
+    if (!configured.includes(`android:name="${name}"`))
+      configured = configured.replace(
+        "<application",
+        `<uses-permission android:name="${name}" />\n    <application`,
+      );
+  }
+  if (!configured.includes('android:name="android.hardware.location.gps"'))
+    configured = configured.replace(
+      "<application",
+      '<uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <application',
+    );
+  if (!configured.includes('android:name=".RecordingService"'))
+    configured = configured.replace(
+      "</application>",
+      '<service android:name=".RecordingService" android:exported="false" android:foregroundServiceType="location" />\n    </application>',
+    );
   return configured;
+}
+
+// The foreground service outlives the WebView, including during screen lock.
+export function installRecorderSources(directory: string) {
+  const sources = ["RecordingService", "RecordingJournal", "RecorderPlugin"];
+  const update = (name: string, source: string) => {
+    const path = resolve(directory, name + ".kt");
+    if (!existsSync(path) || readFileSync(path, "utf8") !== source)
+      writeFileSync(path, source);
+  };
+  for (const name of sources) {
+    update(
+      name,
+      readFileSync(
+        new URL(
+          "../src-tauri/src/recording/android/" + name + ".kt",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+  }
+  function words(language: string) {
+    const catalog = JSON.parse(
+      readFileSync(
+        new URL("../messages/" + language + ".json", import.meta.url),
+        "utf8",
+      ),
+    ) as Record<string, string>;
+    return [
+      "title",
+      "running",
+      "paused",
+      "searching",
+      "lap",
+      "pause",
+      "resume",
+      "finish",
+    ]
+      .map((suffix) => {
+        const key = "phone_" + suffix;
+        const word = catalog[key];
+        if (!word) throw new Error("Missing recorder message " + key);
+        return `"${key}" to ${JSON.stringify(word).replaceAll("$", "\\$")}`;
+      })
+      .join(",\n    ");
+  }
+  update(
+    "RecordingWords",
+    `package com.frangonf.correplatano
+
+private val recordingWords = when (java.util.Locale.getDefault().language) {
+    "es" -> mapOf(${words("es")})
+    "gl" -> mapOf(${words("gl")})
+    else -> mapOf(${words("en")})
+}
+internal fun recordingText(key: String) = recordingWords.getValue(key)
+`,
+  );
 }
 
 export function configureGeneratedAndroidProject(
@@ -700,6 +788,7 @@ export function configureGeneratedAndroidProject(
     writeFileSync(activityPath, configuredActivity);
   }
 
+  installRecorderSources(dirname(activityPath));
   const inboxPath = resolve(dirname(activityPath), "WorkoutInbox.kt");
   if (
     !existsSync(inboxPath) ||
