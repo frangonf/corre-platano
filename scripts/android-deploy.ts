@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 
+import { distributionBuildEnv } from "./android-distribute.ts";
 import {
   type AndroidDeviceIdentity,
   parseAdbDevices,
@@ -45,7 +46,8 @@ function captureForTarget(serial: string, args: string[]): string {
 
 function runBuild(task: string) {
   const result = spawnSync("mise", ["run", task], {
-    env: { ...process.env, CORRE_PLATANO_ANDROID_TARGET: "aarch64" },
+    // The explicit probe task loads its own key from the configured file.
+    env: distributionBuildEnv(process.env),
     stdio: "inherit",
   });
   if (result.error) throw result.error;
