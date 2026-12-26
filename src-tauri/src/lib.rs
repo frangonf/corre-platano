@@ -17,6 +17,7 @@ mod nearby;
 pub mod planner;
 mod platform_credentials;
 mod question;
+mod recording;
 pub mod review;
 mod seasons;
 pub mod storage;
@@ -52,7 +53,9 @@ pub fn run() {
 
     let builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(inbox::android());
+    let builder = builder
+        .plugin(inbox::android())
+        .plugin(recording::android());
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -111,6 +114,7 @@ pub fn run() {
             atlas::save_course,
             inbox::workout_inbox,
             inbox::exercise_sessions,
+            recording::phone_recording,
             commands::activities::activity_detail,
             commands::activities::list_activities,
             commands::activities::list_duplicate_candidates,

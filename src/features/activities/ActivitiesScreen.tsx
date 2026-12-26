@@ -1,3 +1,4 @@
+import { PhoneRecorder } from "./PhoneRecorder";
 import { HealthSessions } from "./HealthSessions";
 import {
   useNavigate,
@@ -20,7 +21,17 @@ export function ActivitiesScreen() {
   return (
     <section className="workspace-page">
       {import.meta.env.TAURI_ENV_PLATFORM === "android" && (
-        <HealthSessions planner={planner} />
+        <>
+          <PhoneRecorder
+            onSaved={(activityId) => {
+              void navigate({
+                to: "/activities/$activityId",
+                params: { activityId },
+              });
+            }}
+          />
+          <HealthSessions planner={planner} />
+        </>
       )}
       <ActivitiesPage
         api={library}
