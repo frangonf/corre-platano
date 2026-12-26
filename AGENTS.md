@@ -33,10 +33,10 @@ The application is one React/Vite frontend in `src/` and one Tauri/Rust crate in
 - `mise run deploy:android:probe` — run that Moto G85 5G deployment with the ignored local probe key.
 - `mise run clean:android` — remove generated Android build artifacts.
 - `mise run clean` — remove every build artifact, dependency and cache (Gradle/Android, full Rust target, `node_modules`, `dist`, mbx store eviction via `MBX_MAX_SIZE`, default `50MiB`).
-- `mise run test:android` — detect the device ABI, build, install and run the Maestro launch smoke. Its Maestro journey is Pixel AVD-scoped (see the Android E2E boundary below).
+- `mise run test:android` — build, install and run the Maestro launch smoke on the named Pixel AVD.
 - `mise run test:android:avd` — run that smoke on the pinned x86_64 Pixel 9 AVD (the supported way to run the Maestro journey).
 - `mise run test:android:avd:probe` — run the Pixel FIT smoke plus the live OpenCode Go completion/tool/cancellation flow with the ignored local probe key.
-- `mise run test:android:rerun` — rerun that smoke against an explicitly selected installed app.
+- `mise run test:android:rerun` — rerun that smoke against the installed app on the named Pixel AVD.
 - `mise run test:android:avd:rerun` — rerun the smoke on the dedicated CorrePlatano AVD without inheriting another project's `ANDROID_SERIAL`.
 - `mise run format` — format frontend, documentation and Rust files.
 - `mise run lint` — run Oxlint, Clippy, actionlint and `zizmor --pedantic --no-ignores .github`.
