@@ -105,12 +105,33 @@ class SyntheticFitDateTest(unittest.TestCase):
                 self.assertEqual([event[253] for event in events], [start, start + 2400])
                 self.assertEqual(activity[0][5], start + 2400 + 7200)
 
+    def test_interval_ground_truth_survives_unrelated_auto_laps(self):
+        def read(name):
+            messages = read_messages((DIRECTORY / name).read_bytes())
+            return {kind: [row for key, row in messages if key == kind]
+                    for kind in (18, 19, 20, 21)}
+
+        manual = read("synthetic-intervals.fit")
+        automatic = read("synthetic-autolaps.fit")
+        self.assertEqual(manual[20], automatic[20])
+        self.assertEqual(manual[21], automatic[21])
+        start = manual[18][0][2]
+        self.assertEqual([(e[253] - start, e[1]) for e in manual[21]],
+                         [(0, 0), (420, 4), (440, 0), (650, 4)])
+        self.assertEqual([(lap[2] - start, lap[9]) for lap in manual[19] if lap[13] == 4000],
+                         [(120, 40000), (270, 40000), (440, 40000)])
+        self.assertEqual([lap[9] for lap in automatic[19]], [100000, 95000])
+        for trace in (manual, automatic):
+            self.assertEqual(sum(lap[8] for lap in trace[19]), 630000)
+            self.assertEqual(trace[18][0][9], 195000)
+
     def test_default_output_stays_identical_and_invalid_dates_fail(self):
         with tempfile.TemporaryDirectory() as directory:
             generator = Path(directory) / GENERATOR.name
             shutil.copyfile(GENERATOR, generator)
             subprocess.run([sys.executable, str(generator)], check=True, capture_output=True)
-            for name in ("synthetic-activity.fit", "synthetic-alternative.fit"):
+            for name in ("synthetic-activity.fit", "synthetic-alternative.fit",
+                         "synthetic-intervals.fit", "synthetic-autolaps.fit"):
                 self.assertEqual(
                     (Path(directory) / name).read_bytes(), (DIRECTORY / name).read_bytes()
                 )
