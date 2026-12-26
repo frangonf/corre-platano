@@ -100,6 +100,63 @@ pub struct Exercise {
     local_time: String,
     sport: String,
     duration_seconds: u64,
+    start_time_utc: i64,
+    end_time_utc: i64,
+    #[serde(skip_deserializing)]
+    already_saved: bool,
+    #[serde(skip_deserializing)]
+    overlap: Option<Overlap>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Overlap {
+    source: String,
+    seconds: i64,
+    same_start: bool,
+}
+
+// Use absolute half-open intervals even across midnight, time zones and the
+// repeated hour in autumn. An overlap is evidence for review, never a merge.
+#[cfg(any(test, target_os = "android"))]
+fn reconcile_exercises(
+    db: &rusqlite::Connection,
+    mut rows: Vec<Exercise>,
+) -> Result<Vec<Exercise>, rusqlite::Error> {
+    use rusqlite::OptionalExtension as _;
+    let mut previous = db.prepare(
+        "SELECT EXISTS(SELECT 1 FROM planner_idempotency WHERE idempotency_key=?1
+         AND operation='createManualActivity')",
+    )?;
+    let mut overlaps = db.prepare(&format!(
+        "WITH journal AS ({})
+         SELECT origin,min(end_time_utc,?2)-max(start_time_utc,?1) AS overlap,
+                start_time_utc=?1 AS same_start
+         FROM journal WHERE start_time_utc<?2 AND end_time_utc>?1
+         AND lower(sport)=lower(?3) AND end_time_utc>start_time_utc
+         ORDER BY same_start DESC,overlap DESC,activity_id LIMIT 1",
+        crate::storage::activities::TRAINING_SESSIONS
+    ))?;
+    for row in &mut rows {
+        row.key = format!(
+            "hc-{}",
+            sha256(format!("{}:{}", row.source, row.key).as_bytes())
+        );
+        row.already_saved = previous.query_row([&row.key], |r| r.get(0))?;
+        row.overlap = overlaps
+            .query_row(
+                rusqlite::params![row.start_time_utc, row.end_time_utc, row.sport],
+                |r| {
+                    Ok(Overlap {
+                        source: r.get(0)?,
+                        seconds: r.get(1)?,
+                        same_start: r.get(2)?,
+                    })
+                },
+            )
+            .optional()?;
+    }
+    Ok(rows)
 }
 
 #[tauri::command]
@@ -121,17 +178,16 @@ pub async fn exercise_sessions(app: tauri::AppHandle) -> Result<Vec<Exercise>, S
             .run_mobile_plugin_async("sessions", ())
             .await
             .map_err(|_| "Exercise data unavailable")?;
-        Ok(page
-            .sessions
-            .into_iter()
-            .map(|mut row| {
-                row.key = format!(
-                    "hc-{}",
-                    sha256(format!("{}:{}", row.source, row.key).as_bytes())
-                );
-                row
-            })
-            .collect())
+        tauri::async_runtime::spawn_blocking(move || {
+            let library = app.state::<LibraryRuntime>();
+            let db = library
+                .storage
+                .connection()
+                .map_err(|_| "Journal unavailable")?;
+            reconcile_exercises(&db, page.sessions).map_err(|_| "Journal unavailable".to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 }
 
@@ -214,6 +270,51 @@ pub async fn workout_inbox(app: tauri::AppHandle, action: String) -> Result<Scan
 }
 #[cfg(all(test, desktop))]
 mod tests {
+    #[test]
+    fn exercise_matches_by_absolute_time_and_stable_source_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = crate::storage::LibraryStorage::open(dir.path(), "UTC").unwrap();
+        super::FitImportService::new(storage.clone())
+            .import_bytes(
+                "work.fit",
+                include_bytes!("../tests/fixtures/synthetic-autolaps.fit"),
+            )
+            .unwrap();
+        let db = storage.connection().unwrap();
+        let (start, end, sport): (i64, i64, String) = db
+            .query_row(
+                "SELECT start_time_utc,end_time_utc,sport FROM source_sessions",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        let row = |a, source: &str| super::Exercise {
+            key: "same-id".into(),
+            source: source.into(),
+            local_date: "2001-01-01".into(),
+            local_time: "00:00".into(),
+            sport: sport.clone(),
+            duration_seconds: 60,
+            start_time_utc: a,
+            end_time_utc: a + 60,
+            already_saved: false,
+            overlap: None,
+        };
+        let rows = super::reconcile_exercises(
+            &db,
+            vec![row(start, "a"), row(end - 10, "a"), row(end, "b")],
+        )
+        .unwrap();
+        assert!(rows[0].overlap.as_ref().unwrap().same_start);
+        assert_eq!(rows[1].overlap.as_ref().unwrap().seconds, 10);
+        assert!(rows[2].overlap.is_none());
+        assert_ne!(rows[0].key, rows[2].key);
+        db.execute("INSERT INTO planner_idempotency(idempotency_key,operation,request_json,response_json,inverse_json,created_at_utc) VALUES(?1,'createManualActivity','{}','{}','{}',0)",[&rows[0].key]).unwrap();
+        let saved = super::reconcile_exercises(&db, vec![row(end, "a")]).unwrap();
+        assert!(saved[0].already_saved);
+        assert!(saved[0].overlap.is_none());
+    }
+
     #[test]
     fn only_complete_file_names_and_no_subdirectories() {
         let d = tempfile::tempdir().unwrap();

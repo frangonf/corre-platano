@@ -27,7 +27,7 @@ fn report(data: &[CalendarActualActivity], sport: &str) -> Year {
     let mut best = 0.;
     for a in &rows {
         if let Some(distance) = a.distance_m
-            && a.origin == "fit"
+            && a.origin != "manual"
             && distance > best
         {
             best = distance;

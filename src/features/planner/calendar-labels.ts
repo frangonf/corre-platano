@@ -29,7 +29,7 @@ export function planStatusLabel(status: Plan["status"]): string {
 
 export function actualTitle(actual: CalendarActualActivity): string {
   const values = { sport: sportName(actual.sport) };
-  return actual.origin === "fit"
+  return actual.origin !== "manual"
     ? m.planner_actual_title_recorded(values)
     : m.planner_actual_title_manual(values);
 }

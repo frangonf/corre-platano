@@ -49,3 +49,9 @@ A conflicting note, effort rating, shoe assignment or plan link can block the op
 6. Open **Compare past sessions** to see how many work intervals you matched and compare pace with up to five earlier reviews. Choose **Inspect paired reps** to see which positions contribute. Check active recovery and elapsed gaps separately. Follow a date to inspect the recording.
 
 Reviews stay on the device and work offline. Changing a match leaves the recording and weekly totals alone. See [how interval review works](../reference/training-calendar.md#interval-review).
+
+### Review overlapping exercise records
+
+On Android, refresh Health Connect after importing workouts. The review checks each run or walk against accepted recordings using absolute start and end times, even across midnight or a timezone change. It shows the largest overlap for the same sport and prioritizes an identical start. The calendar displays the recorded time using the saved offset or timezone. Journal duration uses the source timer when present and elapsed time otherwise.
+
+An identical start, a matching manual entry at that minute, or a previously saved source key blocks another save. Other overlaps require an explicit choice to save separately. Leave a duplicate unselected. The source key is a local hash of the provider and record ID. Changes in Health Connect do not automatically update or re-create a saved entry.
