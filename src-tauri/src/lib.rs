@@ -101,6 +101,7 @@ pub fn run() {
             execution::reviews::workout_execution,
             execution::history::workout_execution_history,
             execution::reviews::save_workout_execution,
+            execution::reviews::preview_workout_intervals,
             seasons::training_history,
             year::training_year,
             year::save_training_card,

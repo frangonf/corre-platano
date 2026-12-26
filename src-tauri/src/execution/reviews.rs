@@ -3,7 +3,7 @@
 use super::{
     Interval, MAX_INTERVALS,
     alignment::{Assignment, align},
-    expand, reconstruct, reconstruct_source,
+    boundaries, expand, reconstruct, reconstruct_source,
 };
 use crate::{
     coach::{ConsentCategory, ConsentSnapshot},
@@ -26,6 +26,10 @@ pub struct Execution {
     pub revision: String,
     pub saved: bool,
     pub watch_conflict: bool,
+    #[serde(skip)]
+    pub(super) source_session: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assessments: Vec<Option<boundaries::Assessment>>,
     pub snapshot_at_link: bool,
     pub steps: Vec<WorkoutStep>,
     pub intervals: Vec<Interval>,
@@ -227,6 +231,8 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
         revision,
         saved: saved_revision.is_some(),
         watch_conflict,
+        source_session: session,
+        assessments: Vec::new(),
         snapshot_at_link: row.get(5)?,
         snapshot_lineage: row
             .get::<_, Option<String>>(6)?
@@ -250,13 +256,26 @@ pub fn save(
     expected_revision: &str,
     matches: Vec<Option<usize>>,
 ) -> Result<Execution> {
+    save_changes(storage, activity_id, expected_revision, matches, None)
+}
+
+fn save_changes(
+    storage: &LibraryStorage,
+    activity_id: &str,
+    expected_revision: &str,
+    matches: Vec<Option<usize>>,
+    ranges: Option<Vec<[i64; 2]>>,
+) -> Result<Execution> {
     let _guard = storage.mutation_guard()?;
     let mut db = storage.connection()?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let stale = || StorageError::new("stale_execution");
-    let current = review(&tx, activity_id)?
+    let mut current = review(&tx, activity_id)?
         .filter(|e| e.revision == expected_revision)
         .ok_or_else(stale)?;
+    if let Some(bounds) = ranges {
+        current.intervals = boundaries::revise(&tx, &current, &bounds)?;
+    }
     confirmed(
         matches.clone(),
         current.steps.len(),
@@ -266,7 +285,7 @@ pub fn save(
         "INSERT INTO execution_reviews(plan_id,activity_id,source_session_id,method,intervals_json,matches_json,revision)
         VALUES(?1,?2,(SELECT selected_source_session_id FROM activities WHERE id=?2),?3,?4,?5,1)
         ON CONFLICT(plan_id,activity_id,source_session_id,method)
-        DO UPDATE SET matches_json=excluded.matches_json, revision=revision+1",
+        DO UPDATE SET matches_json=excluded.matches_json,intervals_json=excluded.intervals_json, revision=revision+1",
         params![
             current.plan_id, activity_id, VERSION,
             serde_json::to_string(&current.intervals).map_err(json_error)?,
@@ -274,7 +293,8 @@ pub fn save(
         ],
     )?;
     bump_dataset_revision(&tx, now_utc())?;
-    let saved = saved_execution(&tx, activity_id)?.ok_or_else(stale)?;
+    let mut saved = saved_execution(&tx, activity_id)?.ok_or_else(stale)?;
+    saved.assessments = boundaries::assess(&tx, &saved)?;
     tx.commit()?;
     Ok(saved)
 }
@@ -286,8 +306,46 @@ pub async fn workout_execution(
 ) -> std::result::Result<Option<Execution>, String> {
     let storage = library.storage.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let db = storage.connection()?;
-        review(&db, &activity_id)
+        let mut db = storage.connection()?;
+        let tx = db.transaction()?;
+        let mut result = review(&tx, &activity_id)?;
+        if let Some(r) = result.as_mut().filter(|r| r.saved) {
+            r.assessments = boundaries::assess(&tx, r)?;
+        }
+        tx.commit()?;
+        Result::Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+fn preview(
+    storage: &LibraryStorage,
+    id: &str,
+    expected: &str,
+    ranges: &[[i64; 2]],
+) -> Result<Vec<Interval>> {
+    let mut db = storage.connection()?;
+    let tx = db.transaction()?;
+    let current = review(&tx, id)?
+        .filter(|r| r.revision == expected)
+        .ok_or_else(|| StorageError::new("stale_execution"))?;
+    let result = boundaries::revise(&tx, &current, ranges)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn preview_workout_intervals(
+    library: tauri::State<'_, LibraryRuntime>,
+    activity_id: String,
+    expected_revision: String,
+    ranges: Vec<[i64; 2]>,
+) -> std::result::Result<Vec<Interval>, String> {
+    let storage = library.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        preview(&storage, &activity_id, &expected_revision, &ranges)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -300,10 +358,11 @@ pub async fn save_workout_execution(
     activity_id: String,
     expected_revision: String,
     matches: Vec<Option<usize>>,
+    ranges: Option<Vec<[i64; 2]>>,
 ) -> std::result::Result<Execution, String> {
     let storage = library.storage.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        save(&storage, &activity_id, &expected_revision, matches)
+        save_changes(&storage, &activity_id, &expected_revision, matches, ranges)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -405,6 +464,68 @@ pub(super) mod tests {
         assert!(r.watch_conflict);
         assert!(r.intervals.iter().all(|i| i.source == "samples"));
         assert_eq!(r.assignments[5].interval, None);
+    }
+
+    #[test]
+    fn split_merge_and_move_require_explicit_confirmation_and_a_current_revision() {
+        let (_dir, storage, id) = linked();
+        let db = storage.connection().unwrap();
+        let initial = review(&db, &id).unwrap().unwrap();
+        let mut ranges: Vec<_> = initial
+            .intervals
+            .iter()
+            .map(|i| [i.start_seconds as i64, i.end_seconds as i64])
+            .collect();
+        ranges.splice(1..2, [[120, 160], [160, 220]]);
+        let revision = storage.dataset_revision().unwrap();
+        let first = preview(&storage, &id, &initial.revision, &ranges).unwrap();
+        assert_eq!(storage.dataset_revision().unwrap(), revision);
+        assert!(saved_execution(&db, &id).unwrap().is_none());
+        assert_eq!(first[1].distance_m, Some(160.));
+        assert_eq!(first[2].distance_m, Some(240.));
+        let assignments = (0..8)
+            .map(|i| Some(if i >= 2 { i + 1 } else { i }))
+            .collect();
+        let split = save_changes(
+            &storage,
+            &id,
+            &initial.revision,
+            assignments,
+            Some(ranges.clone()),
+        )
+        .unwrap();
+        assert_eq!(split.intervals, first);
+        assert_eq!(split.assessments[1].as_ref().unwrap().delta, Some(-240.));
+        assert!(preview(&storage, &id, &initial.revision, &ranges).is_err());
+        let reload = review(&db, &id).unwrap().unwrap();
+        assert_eq!(reload.intervals[2].source, "edited");
+        ranges.splice(1..3, [[120, 219]]);
+        ranges[2][0] = 219;
+        let assignments = (0..8).map(Some).collect();
+        let merged = save_changes(
+            &storage,
+            &id,
+            &split.revision,
+            assignments,
+            Some(ranges.clone()),
+        )
+        .unwrap();
+        assert_eq!(merged.intervals[1].distance_m, Some(396.));
+        assert_eq!(merged.intervals[2].distance_m, Some(104.));
+        assert!(
+            save_changes(
+                &storage,
+                &id,
+                &split.revision,
+                (0..8).map(Some).collect(),
+                Some(ranges)
+            )
+            .is_err()
+        );
+        assert_eq!(
+            saved_execution(&db, &id).unwrap().unwrap().intervals,
+            merged.intervals
+        );
     }
 
     #[test]
