@@ -1,6 +1,7 @@
 //! Reconstruct observed intervals independently of any training target.
 //! Coordinates are elapsed seconds from the source session start. Active
 //! time, where known, is a separate quantity and drives duration and pace.
+pub mod alignment;
 use crate::{
     metrics::{
         MetricTimerEvent,
