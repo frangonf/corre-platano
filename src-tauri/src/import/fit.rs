@@ -15,6 +15,7 @@ pub const PARSER_VERSION: &str = "fitparser-0.12.0/normalizer-2";
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum LocalDateSource {
     FitOffset { offset_minutes: i32 },
+    PhoneOffset { offset_minutes: i32 },
     LibraryTimezone { timezone: String },
 }
 

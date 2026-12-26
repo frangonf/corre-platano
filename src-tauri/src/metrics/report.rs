@@ -26,6 +26,74 @@ pub struct SessionMetricData {
     pub source_metadata: Vec<SourceMetadata>,
 }
 
+const PHONE_GPS: &str = "phone-gps";
+
+impl SessionMetricData {
+    pub(crate) fn phone_gps(&self) -> Option<&SourceMetadata> {
+        self.source_metadata
+            .iter()
+            .find(|field| field.provenance.method == PHONE_GPS)
+    }
+
+    fn speed_metric(&self, mut metric: MetricResult) -> MetricResult {
+        if let Some(gps) = self.phone_gps() {
+            metric.origin = super::MetricOrigin::Estimated;
+            metric
+                .provenance
+                .inputs
+                .push(input_ref("source", &gps.provenance.method_version));
+            if metric.value.is_some()
+                && !metric
+                    .quality_flags
+                    .contains(&MetricQualityFlag::ReconstructedInputs)
+            {
+                metric
+                    .quality_flags
+                    .push(MetricQualityFlag::ReconstructedInputs);
+            }
+        }
+        metric
+    }
+}
+
+// Use the estimate already gated during phone replay. Running a second
+// reconstruction against the very same fixes would validate them against
+// themselves, and could fill distance deliberately withheld at import.
+fn phone_distance(session: &MetricSession, gps: &SourceMetadata) -> MetricResult {
+    let builder = super::MetricResultBuilder::new(
+        "reconstructed_distance",
+        "Phone GPS distance",
+        "m",
+        super::MetricOrigin::Estimated,
+        gps.provenance.clone(),
+    );
+    let coverage = gps.value.as_f64().zip(session.timer_seconds).and_then(
+        |(covered_seconds, total_seconds)| {
+            (total_seconds > 0. && (0.0..=total_seconds).contains(&covered_seconds)).then_some(
+                super::MetricCoverage {
+                    covered_seconds,
+                    total_seconds,
+                },
+            )
+        },
+    );
+    if let Some(metres) = session.distance_m.filter(|m| m.is_finite() && *m > 0.) {
+        return builder.value(
+            metres,
+            coverage,
+            vec![MetricQualityFlag::ReconstructedInputs],
+        );
+    }
+    let mut missing = builder.unavailable(MetricIssue::NoReconstruction);
+    missing.coverage = coverage;
+    if coverage.is_some_and(|c| c.ratio() < 0.95) {
+        missing
+            .quality_flags
+            .push(MetricQualityFlag::InsufficientCoverage);
+    }
+    missing
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ZoneBucket {
@@ -161,12 +229,20 @@ pub fn segment_metrics(data: &SessionMetricData, segment: Segment) -> ActivitySe
         activity_id: data.session.activity_id.clone(),
         start_elapsed_seconds: (segment.start_timestamp - data.session.start_time_utc) as f64,
         end_elapsed_seconds: (segment.end_timestamp - data.session.start_time_utc) as f64,
-        efficiency_factor: efficiency::efficiency_factor(&data.session, &timeline, Some(segment)),
-        hr_decoupling: efficiency::decoupling(&data.session, &timeline, Some(segment)),
+        efficiency_factor: data.speed_metric(efficiency::efficiency_factor(
+            &data.session,
+            &timeline,
+            Some(segment),
+        )),
+        hr_decoupling: data.speed_metric(efficiency::decoupling(
+            &data.session,
+            &timeline,
+            Some(segment),
+        )),
     }
 }
 
-/// Extract only known vendor metrics from the retained FIT session fields.
+/// Extract known vendor fields from FIT, or the coverage of phone GPS fixes.
 /// These values remain source-attributed and are never fed into local zones,
 /// TRIMP or the normalized cadence result.
 pub fn source_metadata_from_fields(
@@ -174,6 +250,28 @@ pub fn source_metadata_from_fields(
     session: &MetricSession,
     parser_version: &str,
 ) -> Vec<SourceMetadata> {
+    // Classify from the selected source parser even if its coverage metadata
+    // is absent. A similarly named field in an unrelated file has no effect.
+    if parser_version.starts_with("phone-recording/") {
+        let covered = serde_json::from_str::<serde_json::Value>(raw_fields_json)
+            .ok()
+            .and_then(|v| v.get("gpsCoveredSeconds")?.as_u64());
+        return vec![SourceMetadata {
+            key: "gps_covered_seconds".into(),
+            label: "Phone GPS coverage".into(),
+            value: serde_json::json!(covered),
+            unit: Some("s".into()),
+            origin: super::MetricOrigin::Calculated,
+            provenance: MetricProvenance::new(
+                PHONE_GPS,
+                parser_version,
+                vec![
+                    input_ref("activity", &session.activity_id),
+                    input_ref("session", &session.source_session_id),
+                ],
+            ),
+        }];
+    }
     const KNOWN_FIELDS: [(&str, &str); 19] = [
         ("total_calories", "FIT total calories"),
         ("total_ascent", "FIT total ascent"),
@@ -287,15 +385,16 @@ pub fn activity_metrics(data: &SessionMetricData) -> ActivityMetricsReport {
     // eligible reconstruction (approximate or per decision D4). Keep the full
     // pipeline for recorded-distance efforts, while exposing a separate
     // approximate-distance result only when reconstruction contributed.
-    let distance_pipeline =
-        distance::reconstruct_distance(session, &timeline, &data.samples, &lap_bounds);
-    let reconstruction = (!distance_pipeline.recorded_samples).then_some(&distance_pipeline);
+    let phone = data.phone_gps();
+    let distance_pipeline = phone
+        .is_none()
+        .then(|| distance::reconstruct_distance(session, &timeline, &data.samples, &lap_bounds));
+    let reconstruction = distance_pipeline.as_ref().filter(|d| !d.recorded_samples);
     let eligible_distance = distance_pipeline
-        .eligible_for_records
-        .then_some(&distance_pipeline);
-
+        .as_ref()
+        .filter(|d| d.eligible_for_records);
     let identified_distance_reconstructed =
-        session.distance_m.is_none() && distance_pipeline.eligible_for_records;
+        session.distance_m.is_none() && eligible_distance.is_some();
     let identified_distance_m = session
         .distance_m
         .or_else(|| eligible_distance.map(|result| result.total_m));
@@ -307,8 +406,20 @@ pub fn activity_metrics(data: &SessionMetricData) -> ActivityMetricsReport {
             .push(MetricQualityFlag::ReconstructedInputs);
     }
 
-    let reconstructed_distance_metric =
-        reconstruction.map(|result| distance::distance_result_metric(session, result));
+    let reconstructed_distance_metric = phone
+        .map(|gps| phone_distance(session, gps))
+        .or_else(|| reconstruction.map(|result| distance::distance_result_metric(session, result)));
+    let mut average_pace = data.speed_metric(recorded_average_pace(session));
+    if let Some(gps) = phone {
+        average_pace.provenance.method = "phone-gps-average-pace".into();
+        average_pace
+            .provenance
+            .method_version
+            .clone_from(&gps.provenance.method_version);
+        average_pace.coverage = reconstructed_distance_metric
+            .as_ref()
+            .and_then(|m| m.coverage);
+    }
     let grade = distance::grade_metric(session, eligible_distance);
     let gap_pace = distance::gap_pace_metric(session, &timeline, eligible_distance);
 
@@ -320,19 +431,28 @@ pub fn activity_metrics(data: &SessionMetricData) -> ActivityMetricsReport {
             .unwrap_or_else(|| (session.end_time_utc - session.start_time_utc).max(0) as f64),
         profile_effective_date: profile.map(|profile| profile.effective_date.clone()),
         zone_distribution,
-        average_pace: recorded_average_pace(session),
+        average_pace,
         cadence_unit: profile.map(|profile| match profile.cadence_unit {
             super::load::CadenceUnit::Steps => "steps".to_owned(),
             super::load::CadenceUnit::Strides => "strides".to_owned(),
         }),
-        source_metadata: data.source_metadata.clone(),
+        // The phone coverage belongs to the distance metric, outside the FIT vendor summary.
+        source_metadata: if phone.is_some() {
+            Vec::new()
+        } else {
+            data.source_metadata.clone()
+        },
         trimp,
         rpe_load,
         cadence: load::normalized_average_cadence(session, profile),
-        efficiency_factor: efficiency::efficiency_factor(session, &timeline, None),
-        cardiac_cost,
-        hr_decoupling: efficiency::decoupling(session, &timeline, None),
-        fastest_recorded_lap: efficiency::fastest_recorded_lap(session, &data.laps),
+        efficiency_factor: data
+            .speed_metric(efficiency::efficiency_factor(session, &timeline, None)),
+        cardiac_cost: data.speed_metric(cardiac_cost),
+        hr_decoupling: data.speed_metric(efficiency::decoupling(session, &timeline, None)),
+        fastest_recorded_lap: efficiency::fastest_recorded_lap(
+            session,
+            if phone.is_some() { &[] } else { &data.laps },
+        ),
         reconstructed_distance: reconstructed_distance_metric,
         grade,
         gap_pace,
@@ -518,5 +638,88 @@ mod tests {
         );
         assert_eq!(report.start_elapsed_seconds, 0.0);
         assert_eq!(report.end_elapsed_seconds, 1_800.0);
+    }
+
+    #[test]
+    fn phone_distance_has_one_estimate_and_no_independent_record_evidence() {
+        let mut data = SessionMetricData {
+            session: MetricSession {
+                source_session_id: "session".into(),
+                activity_id: "activity".into(),
+                local_date: "2026-01-01".into(),
+                sport: "running".into(),
+                start_time_utc: 0,
+                end_time_utc: 1800,
+                distance_m: Some(5400.),
+                timer_seconds: Some(1800.),
+                elapsed_seconds: Some(1800.),
+                session_rpe: Some(4),
+                raw_avg_cadence: None,
+                raw_avg_step_length_mm: None,
+                lap_distances_m: vec![],
+            },
+            samples: (0..=1800)
+                .map(|timestamp_utc| MetricSample {
+                    timestamp_utc,
+                    heart_rate_bpm: Some(120),
+                    speed_mps: Some(3.),
+                    raw_cadence: None,
+                    step_length_mm: None,
+                    altitude_m: None,
+                    position_lat_semicircles: None,
+                    position_long_semicircles: None,
+                    distance_m: None,
+                })
+                .collect(),
+            timer_events: vec![],
+            laps: vec![],
+            profile: None,
+            source_metadata: vec![],
+        };
+        let raw = r#"{"gpsCoveredSeconds":1730,"estimatedDistance":true}"#;
+        assert!(super::source_metadata_from_fields(raw, &data.session, "fitparser-1").is_empty());
+        data.source_metadata =
+            super::source_metadata_from_fields(raw, &data.session, crate::import::phone::VERSION);
+        let report = super::activity_metrics(&data);
+        assert!(report.source_metadata.is_empty());
+        assert_eq!(
+            report.average_pace.provenance.method,
+            "phone-gps-average-pace"
+        );
+        assert_eq!(report.average_pace.coverage.unwrap().covered_seconds, 1730.);
+        assert_eq!(
+            report.reconstructed_distance.as_ref().unwrap().value,
+            Some(5400.)
+        );
+        assert!(report.duration_efforts.iter().all(|m| m.value.is_none()));
+        assert!(report.fastest_recorded_lap.value.is_none());
+        let segment = segment_metrics(
+            &data,
+            Segment {
+                start_timestamp: 0,
+                end_timestamp: 1800,
+            },
+        );
+        for value in [
+            report.average_pace,
+            report.efficiency_factor,
+            report.hr_decoupling,
+            report.cardiac_cost,
+            segment.efficiency_factor,
+            segment.hr_decoupling,
+        ] {
+            assert!(value.value.is_some());
+            assert_eq!(value.origin, super::super::MetricOrigin::Estimated);
+            assert!(
+                value
+                    .quality_flags
+                    .contains(&super::MetricQualityFlag::ReconstructedInputs)
+            );
+        }
+        data.session.distance_m = None;
+        let unavailable = super::activity_metrics(&data);
+        assert!(unavailable.reconstructed_distance.unwrap().value.is_none());
+        assert!(unavailable.cardiac_cost.value.is_none());
+        assert!(unavailable.average_pace.value.is_none());
     }
 }

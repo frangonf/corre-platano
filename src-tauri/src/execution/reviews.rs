@@ -26,6 +26,7 @@ pub struct Execution {
     pub revision: String,
     pub saved: bool,
     pub watch_conflict: bool,
+    pub phone_gps: bool,
     #[serde(skip)]
     pub(super) source_session: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -130,7 +131,7 @@ fn confirmed(matches: Vec<Option<usize>>, n: usize, m: usize) -> Result<Vec<Assi
 fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>> {
     let mut stmt = db.prepare(
         "SELECT l.plan_id,s.id,p.row_revision,a.row_revision,x.blocks_json,x.snapshot_at_link,x.lineage_json,
-                r.revision,r.matches_json,r.intervals_json,s.raw_fields_json
+                r.revision,r.matches_json,r.intervals_json,s.raw_fields_json,s.parser_version=?3
          FROM plan_actual_links l JOIN plans p ON p.id=l.plan_id
          JOIN execution_prescriptions x ON x.plan_id=l.plan_id AND x.activity_id=l.activity_id
          JOIN activities a ON a.id=l.activity_id
@@ -139,10 +140,10 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
            AND r.source_session_id=s.id AND r.method=?2
          WHERE l.activity_id=?1 AND p.deleted=0 AND p.status='completed'
            AND a.library_status='active' AND a.duplicate_status='clear'
-           AND s.sport=x.sport COLLATE NOCASE AND s.parser_version LIKE 'fitparser-%'
+           AND s.sport=x.sport COLLATE NOCASE AND (s.parser_version LIKE 'fitparser-%' OR s.parser_version=?3)
            AND NOT EXISTS(SELECT 1 FROM activity_removals WHERE activity_id=a.id)
            AND NOT EXISTS(SELECT 1 FROM plan_actual_links other WHERE other.plan_id=l.plan_id AND other.activity_id<>a.id)")?;
-    let mut rows = stmt.query(params![id, VERSION])?;
+    let mut rows = stmt.query(params![id, VERSION, crate::import::phone::VERSION])?;
     let Some(row) = rows.next()? else {
         return Ok(None);
     };
@@ -172,6 +173,7 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
         ))
         .map_err(json_error)?,
     );
+    let phone_gps: bool = row.get(11)?;
     let mut watch_conflict = false;
     let (intervals, assignments) = if saved_revision.is_some() {
         let intervals: Vec<Interval> =
@@ -189,7 +191,7 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
             .ok()
             .and_then(|s| s.markers);
         let mut anchored = None;
-        if let Some(markers) = markers {
+        if let Some(markers) = markers.filter(|_| !phone_gps) {
             if markers.len() == steps.len() && markers.iter().zip(&steps).all(|(m, s)| m.agrees(s))
             {
                 let mut laps = reconstruct_source(db, &session, true)?;
@@ -231,6 +233,7 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
         revision,
         saved: saved_revision.is_some(),
         watch_conflict,
+        phone_gps,
         source_session: session,
         assessments: Vec::new(),
         snapshot_at_link: row.get(5)?,
@@ -437,6 +440,40 @@ pub(super) mod tests {
             .link_plan_actual(&created.plan.id, &id, 1, 1, "link-series")
             .unwrap();
         (dir, storage, id)
+    }
+
+    #[test]
+    fn phone_laps_preserve_active_time_when_distance_is_unknown() {
+        let bytes = br#"{"event":"start","t":0,"version":1,"id":"review","utc":1789725600000,"sport":"running","offset":0}
+{"event":"fix","t":0,"lat":0.0,"lon":0.0,"age":100,"speed":3.3,"accuracy":3}
+{"event":"fix","t":5000,"lat":0.0,"lon":0.00015,"age":100,"speed":3.3,"accuracy":3}
+{"event":"lap","t":5000}
+{"event":"pause","t":6000}
+{"event":"resume","t":16000}
+{"event":"stop","t":20000}
+"#;
+        let (_dir, storage, id) = with_file(bytes, 400.);
+        let db = storage.connection().unwrap();
+        let r = review(&db, &id).unwrap().unwrap();
+        assert!(r.phone_gps);
+        assert_eq!(r.intervals.len(), 2);
+        assert_eq!(r.intervals[0].source, "lap");
+        assert!(r.intervals[0].distance_m.is_some());
+        assert_eq!(r.intervals[1].distance_m, None);
+        assert_eq!(r.intervals[1].pace_seconds_per_km, None);
+        assert_eq!(r.intervals[1].timer_seconds, Some(5.));
+        let mut matches = vec![None; r.steps.len()];
+        matches[1] = Some(1);
+        let saved = save(&storage, &id, &r.revision, matches).unwrap();
+        assert!(saved.phone_gps);
+        assert_eq!(saved.assessments[1].as_ref().unwrap().delta, None);
+        let data = storage.session_metric_data(&id, None).unwrap().unwrap();
+        let report = crate::metrics::report::activity_metrics(&data);
+        assert!(report.average_pace.value.is_none());
+        let distance = report.reconstructed_distance.unwrap();
+        assert!(distance.value.is_none());
+        assert_eq!(distance.coverage.unwrap().covered_seconds, 5.);
+        assert_eq!(distance.coverage.unwrap().total_seconds, 10.);
     }
 
     #[test]
