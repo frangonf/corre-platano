@@ -18,6 +18,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn failed_archive_write_preserves_previous_backup_and_removes_partial_file() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("library.correplatano-backup");
+        fs::write(&path, b"previous backup").unwrap();
+
+        let error = write_local_archive(&path, |output| {
+            output.write_all(b"partial")?;
+            Err(io::ErrorKind::StorageFull.into())
+        })
+        .unwrap_err();
+
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+        assert_eq!(fs::read(&path).unwrap(), b"previous backup");
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn successful_archive_write_replaces_backup_only_after_writing_finishes() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("library.correplatano-backup");
+        fs::write(&path, b"previous backup").unwrap();
+
+        write_local_archive(&path, |output| {
+            output.write_all(b"new")?;
+            assert_eq!(fs::read(&path)?, b"previous backup");
+            output.write_all(b" backup")
+        })
+        .unwrap();
+
+        assert_eq!(fs::read(&path).unwrap(), b"new backup");
+    }
+
+    #[test]
     fn startup_cleans_owned_staging_but_preserves_unrecognized_directories() {
         let root = tempfile::tempdir().unwrap();
         let storage = crate::storage::LibraryStorage::open(root.path(), "Europe/Madrid").unwrap();
@@ -240,6 +273,18 @@ pub async fn export_library(
     .await
 }
 
+fn write_local_archive(
+    destination: &Path,
+    write: impl FnOnce(&mut fs::File) -> io::Result<()>,
+) -> io::Result<()> {
+    let parent = destination.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    write(temporary.as_file_mut())?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(destination)?;
+    Ok(())
+}
+
 async fn write_archive(
     app: tauri::AppHandle,
     library: tauri::State<'_, LibraryRuntime>,
@@ -265,21 +310,33 @@ async fn write_archive(
     .map_err(|error| format!("snapshot task failed: {error}"))?
     .map_err(|error| error.to_string())?;
 
-    let mut options = OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    let mut output = app
-        .fs()
-        .open(destination, options)
-        .map_err(|error| format!("could not create snapshot destination: {error}"))?;
     let storage = library.storage.clone();
     tauri::async_runtime::spawn_blocking(move || -> io::Result<()> {
         let _storage = storage;
         let mut input = fs::File::open(temporary.path().join("snapshot"))?;
-        if let Some(password) = pass {
-            return encrypted::seal(input, output, password);
+        let write = |output: &mut fs::File| {
+            if let Some(password) = pass {
+                return encrypted::seal(input, output, password);
+            }
+            io::copy(&mut input, output)?;
+            output.flush()
+        };
+        match destination {
+            FilePath::Path(path) => write_local_archive(&path, write),
+            #[cfg(desktop)]
+            FilePath::Url(url) if url.scheme() == "file" => {
+                let path = url
+                    .to_file_path()
+                    .map_err(|_| io::ErrorKind::InvalidInput)?;
+                write_local_archive(&path, write)
+            }
+            // Mobile document providers grant access to the selected URI only.
+            uri => {
+                let mut options = OpenOptions::new();
+                options.write(true).create(true).truncate(true);
+                write(&mut app.fs().open(uri, options)?)
+            }
         }
-        io::copy(&mut input, &mut output)?;
-        output.flush()
     })
     .await
     .map_err(|error| format!("snapshot copy task failed: {error}"))?
