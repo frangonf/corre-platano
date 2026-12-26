@@ -233,6 +233,9 @@ function IntervalEditor({
 
   return (
     <>
+      {execution.phoneGps && (
+        <p className="mb-2 text-amber-200">{m.activities_phone_estimate()}</p>
+      )}
       {execution.watchConflict && (
         <p className="mb-2 text-amber-200">{m.execution_watch_conflict()}</p>
       )}

@@ -85,6 +85,7 @@ export type ActivityComparisonDelta = {
 };
 
 export type SavedComparison = {
+  phoneGpsIds?: string[];
   id: string;
   name: string;
   activities: ActivityListItem[];
@@ -98,6 +99,7 @@ export type RouteGroup = {
 };
 
 export type TrackingDashboard = {
+  hasPhoneDistance?: boolean;
   goalProgress: GoalProgress[];
   shoes: ShoeUsage[];
   removedActivities: ActivityListItem[];

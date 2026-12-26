@@ -358,6 +358,10 @@ impl FitImportService {
     pub fn decode_bytes(&self, bytes: &[u8]) -> Result<DecodedFit, ImportError> {
         let timezone = self.storage.library_timezone()?;
         let input = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+        // Unindexed original recovery also replays sealed, app-native journals.
+        if input.starts_with(br#"{"event":"start","#) {
+            return super::phone::decode(bytes).map_err(ImportError::new);
+        }
         if input.trim_ascii_start().starts_with(b"<") {
             return super::xml::decode(bytes, &timezone).map_err(ImportError::new);
         }

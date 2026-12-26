@@ -90,10 +90,12 @@ const dashboard: TrackingDashboard = {
       reminderReached: false,
     },
   ],
+  hasPhoneDistance: true,
   savedComparisons: [
     {
       id: "comparison-1",
       name: "Park sessions",
+      phoneGpsIds: [activity.id],
       activities: [activity],
       deltas: [
         {
@@ -570,6 +572,9 @@ describe("tracking page", () => {
     ).toBeVisible();
     expect(screen.getByText("Fastest recorded 1 km lap")).toBeVisible();
     expect(screen.getByText("Park sessions")).toBeVisible();
+    expect(screen.getByText(m.tracking_phone_totals())).toBeVisible();
+    expect(screen.getByText(m.activities_phone_comparison())).toBeVisible();
+    expect(screen.getByText(m.activities_phone_estimate())).toBeVisible();
     expect(
       screen.getByText(m.tracking_comparison_role_reference()),
     ).toBeVisible();
