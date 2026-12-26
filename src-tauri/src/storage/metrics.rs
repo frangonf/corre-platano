@@ -300,7 +300,10 @@ impl LibraryStorage {
         if !valid_local_date(&seed.effective_date) {
             return Err(StorageError::new("seed effective date must be YYYY-MM-DD"));
         }
-        if seed.ctl < 0.0 || seed.atl < 0.0 {
+        if !crate::metrics::daily::DAILY_LOAD_METHODS.contains(&seed.method.as_str()) {
+            return Err(StorageError::new("unknown load method"));
+        }
+        if !seed.ctl.is_finite() || !seed.atl.is_finite() || seed.ctl < 0.0 || seed.atl < 0.0 {
             return Err(StorageError::new("seed CTL and ATL must be non-negative"));
         }
         let _guard = self.mutation_guard()?;
@@ -308,37 +311,49 @@ impl LibraryStorage {
         let transaction =
             connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         transaction.execute(
-            "INSERT INTO load_seeds(effective_date, ctl, atl, created_at_utc)
-             VALUES(?1, ?2, ?3, ?4)
-             ON CONFLICT(effective_date) DO UPDATE SET
-                ctl = excluded.ctl, atl = excluded.atl",
-            params![seed.effective_date, seed.ctl, seed.atl, now_utc()],
+            "INSERT INTO method_load_seeds(method, effective_date, ctl, atl, created_at_utc)
+             VALUES(?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(method) DO UPDATE SET effective_date=excluded.effective_date,
+             ctl=excluded.ctl, atl=excluded.atl, created_at_utc=excluded.created_at_utc",
+            params![
+                seed.method,
+                seed.effective_date,
+                seed.ctl,
+                seed.atl,
+                now_utc()
+            ],
         )?;
         let revision = bump_dataset_revision(&transaction, now_utc())?;
         transaction.commit()?;
         Ok(revision)
     }
 
-    pub fn clear_load_seed(&self) -> Result<i64, StorageError> {
+    pub fn clear_load_seed(&self, method: &str) -> Result<i64, StorageError> {
         let _guard = self.mutation_guard()?;
         let mut connection = self.connection()?;
         let transaction =
             connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        transaction.execute("DELETE FROM load_seeds", [])?;
+        if method == "unassigned" {
+            transaction.execute("DELETE FROM load_seeds", [])?;
+        } else {
+            transaction.execute("DELETE FROM method_load_seeds WHERE method=?1", [method])?;
+        }
         let revision = bump_dataset_revision(&transaction, now_utc())?;
         transaction.commit()?;
         Ok(revision)
     }
 
-    pub fn load_seed(&self) -> Result<Option<LoadSeed>, StorageError> {
+    pub fn load_seed(&self, method: &str) -> Result<Option<LoadSeed>, StorageError> {
         let connection = self.connection()?;
         let row = connection
             .query_row(
-                "SELECT effective_date, ctl, atl FROM load_seeds
+                "SELECT effective_date, ctl, atl FROM method_load_seeds WHERE method=?1
+                 UNION ALL SELECT effective_date, ctl, atl FROM load_seeds WHERE ?1='unassigned'
                  ORDER BY effective_date DESC LIMIT 1",
-                [],
+                [method],
                 |row| {
                     Ok(LoadSeed {
+                        method: method.to_owned(),
                         effective_date: row.get(0)?,
                         ctl: row.get(1)?,
                         atl: row.get(2)?,
@@ -444,6 +459,7 @@ impl LibraryStorage {
     ) -> Result<DailySeries, StorageError> {
         let dataset_revision = self.dataset_revision()?;
         let profile_version = self.profile_fingerprint()?;
+        let seed = seed.filter(|s| s.method == method);
         let seed_fingerprint = crate::metrics::report::seed_fingerprint(seed);
         let as_of = self.today_local_date()?;
         let staleness_key = format!("{profile_version}|{seed_fingerprint}|{as_of}");

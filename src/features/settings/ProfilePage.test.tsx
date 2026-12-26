@@ -166,3 +166,31 @@ describe("athlete profile page", () => {
     });
   });
 });
+
+it("keeps old values unassigned and clears only the selected load method", async () => {
+  const api = emptyMetrics();
+  api.loadSeed = vi.fn(
+    (method: "unassigned" | "session-rpe" | "hr-reserve-trimp") =>
+      Promise.resolve(
+        method === "hr-reserve-trimp"
+          ? null
+          : { method, effectiveDate: "2026-01-01", ctl: 40, atl: 15 },
+      ),
+  );
+  renderPage(api);
+  const legacy = await screen.findByText(
+    m.settings_profile_seed_clear_legacy(),
+  );
+  expect(legacy).toBeVisible();
+  expect(screen.queryByText(m.settings_profile_seed_clear_button())).toBeNull();
+  fireEvent.change(screen.getByLabelText(m.today_load_method_group_label()), {
+    target: { value: "session-rpe" },
+  });
+  fireEvent.click(
+    await screen.findByText(m.settings_profile_seed_clear_button()),
+  );
+  await waitFor(() =>
+    expect(api.clearLoadSeed).toHaveBeenCalledWith("session-rpe"),
+  );
+  expect(api.upsertLoadSeed).not.toHaveBeenCalled();
+});
