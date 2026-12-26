@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   androidEmulatorArgs,
   parseAdbDevices,
+  resolveAndroidAvdName,
   selectAvdName,
   selectDeviceSerial,
   selectRunningAvd,
@@ -94,8 +95,12 @@ async function waitForBoot(serial: string) {
   );
 }
 
-const preferredSerial = process.env.ANDROID_SERIAL;
-const requestedAvd = process.env.CORRE_PLATANO_ANDROID_AVD;
+// Maestro clears app data. Never use a phone or an arbitrary running emulator.
+const maestro = process.argv.includes("--maestro");
+const preferredSerial = maestro ? undefined : process.env.ANDROID_SERIAL;
+const requestedAvd = maestro
+  ? resolveAndroidAvdName(process.env.CORRE_PLATANO_ANDROID_AVD)
+  : process.env.CORRE_PLATANO_ANDROID_AVD;
 const initialDevices = readyDevices();
 let serial = preferredSerial
   ? selectDeviceSerial(initialDevices, preferredSerial)
