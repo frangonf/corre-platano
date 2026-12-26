@@ -88,6 +88,7 @@ export type AthleteProfileEntry = {
 };
 
 export type LoadSeed = {
+  method: LoadMethod | "unassigned";
   effectiveDate: string;
   ctl: number;
   atl: number;
@@ -247,9 +248,9 @@ export type MetricsApi = {
   profileHistory: () => Promise<AthleteProfileEntry[]>;
   upsertProfileEntry: (entry: AthleteProfileEntry) => Promise<number>;
   deleteProfileEntry: (effectiveDate: string) => Promise<number>;
-  loadSeed: () => Promise<LoadSeed | null>;
+  loadSeed: (method: LoadSeed["method"]) => Promise<LoadSeed | null>;
   upsertLoadSeed: (seed: LoadSeed) => Promise<number>;
-  clearLoadSeed: () => Promise<number>;
+  clearLoadSeed: (method: LoadSeed["method"]) => Promise<number>;
   activityMetrics: (
     activityId: string,
   ) => Promise<ActivityMetricsReport | null>;
@@ -270,9 +271,9 @@ export const tauriMetrics: MetricsApi = {
   upsertProfileEntry: (entry) => invoke("upsert_profile_entry", { entry }),
   deleteProfileEntry: (effectiveDate) =>
     invoke("delete_profile_entry", { effectiveDate }),
-  loadSeed: () => invoke("load_seed"),
+  loadSeed: (method) => invoke("load_seed", { method }),
   upsertLoadSeed: (seed) => invoke("upsert_load_seed", { seed }),
-  clearLoadSeed: () => invoke("clear_load_seed"),
+  clearLoadSeed: (method) => invoke("clear_load_seed", { method }),
   activityMetrics: (activityId) => invoke("activity_metrics", { activityId }),
   activityChartData: (activityId, maxPoints) =>
     invoke("activity_chart_data", { activityId, maxPoints }),

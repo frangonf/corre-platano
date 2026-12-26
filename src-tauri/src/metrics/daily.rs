@@ -84,6 +84,7 @@ pub struct DailyLoadInput {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadSeed {
+    pub method: String,
     pub effective_date: String,
     pub ctl: f64,
     pub atl: f64,
@@ -99,6 +100,7 @@ pub fn rebuild_daily_series(
     seed: Option<&LoadSeed>,
     as_of_date: &str,
 ) -> DailySeries {
+    let seed = seed.filter(|s| s.method == method);
     let mut dated: Vec<&DailyLoadInput> = inputs.iter().collect();
     dated.sort_by(|a, b| a.local_date.cmp(&b.local_date));
 
@@ -354,6 +356,7 @@ mod tests {
                 input("2026-01-01", Some(30.)),
             ],
             Some(&LoadSeed {
+                method: METHOD_SESSION_RPE.into(),
                 effective_date: "2026-01-01".into(),
                 ctl: 30.,
                 atl: 20.,
@@ -373,6 +376,7 @@ mod tests {
             METHOD_HR_RESERVE_TRIMP,
             &[input("2026-01-01", Some(100.0))],
             Some(&LoadSeed {
+                method: METHOD_HR_RESERVE_TRIMP.into(),
                 effective_date: "2025-12-31".to_owned(),
                 ctl: 50.0,
                 atl: 20.0,

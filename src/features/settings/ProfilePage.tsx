@@ -8,6 +8,7 @@ import { formatLocalDate } from "@/lib/date";
 import type {
   AthleteProfileEntry,
   LoadSeed,
+  LoadMethod,
   MetricsApi,
 } from "@/lib/tauri-metrics";
 import { m } from "@/paraglide/messages.js";
@@ -45,9 +46,15 @@ export function ProfilePage({ api }: ProfilePageProps) {
     queryFn: api.profileHistory,
     networkMode: "always",
   });
+  const [method, setMethod] = useState<LoadMethod>("hr-reserve-trimp");
+  const legacy = useQuery({
+    queryKey: ["load-seed", "unassigned"],
+    queryFn: () => api.loadSeed("unassigned"),
+    networkMode: "always",
+  });
   const seed = useQuery({
-    queryKey: ["load-seed"],
-    queryFn: api.loadSeed,
+    queryKey: ["load-seed", method],
+    queryFn: () => api.loadSeed(method),
     networkMode: "always",
   });
   const invalidate = async () => {
@@ -74,7 +81,7 @@ export function ProfilePage({ api }: ProfilePageProps) {
     onSuccess: invalidate,
   });
   const clearSeed = useMutation({
-    mutationFn: () => api.clearLoadSeed(),
+    mutationFn: (selected: LoadSeed["method"]) => api.clearLoadSeed(selected),
     networkMode: "always",
     onSuccess: invalidate,
   });
@@ -109,10 +116,54 @@ export function ProfilePage({ api }: ProfilePageProps) {
         onSave={(entry) => upsert.mutate(entry)}
       />
 
+      <label className="mt-8 grid max-w-sm gap-2 text-sm">
+        {m.today_load_method_group_label()}
+        <select
+          className="h-11 rounded-xl bg-stone-900 px-4"
+          value={method}
+          disabled={saveSeed.isPending || clearSeed.isPending}
+          onChange={(event) =>
+            setMethod(
+              event.target.value === "session-rpe"
+                ? "session-rpe"
+                : "hr-reserve-trimp",
+            )
+          }
+        >
+          <option value="hr-reserve-trimp">
+            {m.today_load_method_hr_reserve_trimp()}
+          </option>
+          <option value="session-rpe">
+            {m.today_load_method_session_rpe()}
+          </option>
+        </select>
+      </label>
+      {legacy.isError && <ErrorNotice detail={String(legacy.error)} />}
+      {legacy.data && (
+        <div className="mt-4 space-y-3 text-sm text-amber-200">
+          <p>
+            {m.settings_profile_seed_unassigned({
+              ctl: formatDecimal(legacy.data.ctl, 1),
+              atl: formatDecimal(legacy.data.atl, 1),
+              date: formatLocalDate(legacy.data.effectiveDate),
+            })}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={clearSeed.isPending}
+            onClick={() => clearSeed.mutate("unassigned")}
+          >
+            {m.settings_profile_seed_clear_legacy()}
+          </Button>
+        </div>
+      )}
       {seed.isPending ? null : seed.isError ? (
         <ErrorNotice detail={String(seed.error)} />
       ) : (
         <SeedEditor
+          key={method}
+          method={method}
           seed={seed.data ?? null}
           saving={saveSeed.isPending || clearSeed.isPending}
           error={
@@ -123,7 +174,7 @@ export function ProfilePage({ api }: ProfilePageProps) {
                 : undefined
           }
           onSave={(value) => saveSeed.mutate(value)}
-          onClear={() => clearSeed.mutate()}
+          onClear={() => clearSeed.mutate(method)}
         />
       )}
     </section>
@@ -333,12 +384,14 @@ function ProfileForm({
 }
 
 function SeedEditor({
+  method,
   seed,
   saving,
   error,
   onSave,
   onClear,
 }: {
+  method: LoadMethod;
   seed: LoadSeed | null;
   saving: boolean;
   error: string | undefined;
@@ -354,6 +407,7 @@ function SeedEditor({
       onSubmit={(event) => {
         event.preventDefault();
         onSave({
+          method,
           effectiveDate: date,
           ctl: Number(ctl),
           atl: Number(atl),

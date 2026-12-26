@@ -8,7 +8,7 @@ Rust owns metric calculations in `src-tauri/src/metrics/` and journal and calend
 | ---------------------- | ------------------------- | ------- | --------------------------------------------------------------------------- |
 | Recorded pace          | `recorded-distance-pace`  | `1`     | Primary average pace `timer_seconds / distance_km`                          |
 | HR-reserve TRIMP       | `hr-reserve-trimp`        | `1`     | Uncalibrated Banister-style variant; requires effective HR profile          |
-| Session-RPE load       | `session-rpe`             | `1`     | Separate series from TRIMP                                                  |
+| Session-RPE load       | `session-rpe`             | `2`     | Separate series from TRIMP                                                  |
 | Daily load history     | Selected load method      | `2`     | Chronological CTL/ATL/TSB rebuilds                                          |
 | Cadence normalization  | `cadence-normalization`   | `1`     | Applies profile unit to running/walking only; other sports stay source-only |
 | Efficiency & drift     | `efficiency`              | `2`     | Efficiency factor, cardiac cost, HR decoupling                              |
@@ -38,13 +38,13 @@ TRIMP = sum(accepted_dt_seconds / 60 * (f(r_i) + f(r_(i+1))) / 2)
 
 - **95% interpretation gate:** Below 95% active-time coverage, the observed subtotal is retained with `insufficient_coverage` and excluded from full-session parity comparisons.
 
-### Session-RPE (`session-rpe` v1)
+### Session-RPE (`session-rpe` v2)
 
 - `RPE_load = duration_minutes * CR10_RPE` (whole CR-10 values `0–10`; FIT timer minutes when available, else identified source/manual duration). Missing RPE is unknown, not `0`. Never mixed into HR-TRIMP series.
 
 ### Daily CTL / ATL / TSB (v2)
 
-The daily series uses the selected load method. Its composite version is `daily-2;load-1` for HR-based load and `daily-2;load-1;journal-2` for session RPE. Pending duplicates are excluded. Manual entries can contribute reported effort but leave the HR-based day incomplete.
+The daily series uses the selected load method. Its composite version is `daily-2;load-1` for HR-based load and `daily-2;load-2;journal-2` for session RPE. Pending duplicates are excluded. Manual entries can contribute reported effort but leave the HR-based day incomplete.
 
 Computed per selected load method over local journal days `d`:
 
@@ -56,7 +56,7 @@ TSB_d = CTL_(d-1) - ATL_(d-1)
 ```
 
 - Empty days decay the recorded-load model without asserting confirmed rest.
-- Without an owner-provided `(CTL, ATL)` seed, the series starts from zero immediately before the first activity and carries `seeded_from_zero`.
+- Each seed applies to just one method. Pre-upgrade seeds remain available for review without affecting either method. Without an owner-provided `(CTL, ATL)` seed, the series starts from zero immediately before the first activity and carries `seeded_from_zero`.
 
 ### Weekly journal and baseline
 

@@ -259,10 +259,7 @@ pub fn zone_distribution(
 
 /// Session-RPE load: identified session duration in minutes × CR-10 RPE.
 /// Own series; never substitutes for or adds to TRIMP.
-pub fn session_rpe_load(
-    session: &super::MetricSession,
-    timeline: &super::timeline::Timeline,
-) -> MetricResult {
+pub fn session_rpe_load(session: &super::MetricSession) -> MetricResult {
     let builder = MetricResultBuilder::new(
         "session_rpe_load",
         "Session-RPE load",
@@ -280,22 +277,20 @@ pub fn session_rpe_load(
     let Some(rpe) = session.session_rpe else {
         return builder.unavailable(MetricIssue::NoRpe);
     };
-    let (minutes, duration_source) =
-        match (timeline.resolved_running_seconds, session.elapsed_seconds) {
-            (Some(seconds), _) if seconds > 0.0 => (seconds / 60.0, "fit-timer"),
-            (_, Some(seconds)) if seconds > 0.0 => (seconds / 60.0, "source-elapsed"),
-            _ => return builder.unavailable(MetricIssue::NoDuration),
-        };
+    let (minutes, duration_source) = match (
+        session.timer_seconds.filter(|s| s.is_finite()),
+        session.elapsed_seconds.filter(|s| s.is_finite()),
+    ) {
+        (Some(seconds), _) if seconds > 0.0 => (seconds / 60.0, "source-timer"),
+        (_, Some(seconds)) if seconds > 0.0 => (seconds / 60.0, "source-elapsed"),
+        _ => return builder.unavailable(MetricIssue::NoDuration),
+    };
     // The identified duration is part of the contract: timer minutes when
     // available, otherwise the explicitly identified source duration.
     let mut provenance = builder.provenance();
     provenance
         .inputs
         .push(format!("duration:{duration_source}"));
-    let mut flags = Vec::new();
-    if timeline.assumed_unpaused {
-        flags.push(MetricQualityFlag::AssumedUnpausedTimeline);
-    }
     let detailed = MetricResultBuilder::new(
         "session_rpe_load",
         "Session-RPE load",
@@ -303,7 +298,7 @@ pub fn session_rpe_load(
         MetricOrigin::Calculated,
         provenance,
     );
-    detailed.value(rpe as f64 * minutes, None, flags)
+    detailed.value(rpe as f64 * minutes, None, vec![])
 }
 
 #[cfg(test)]
@@ -339,6 +334,33 @@ mod tests {
             zone4_max_bpm: 160,
             cadence_unit: unit,
         }
+    }
+
+    #[test]
+    fn rpe_uses_timer_even_when_pause_locations_cannot_be_resolved() {
+        let mut s = session("running", None);
+        s.session_rpe = Some(5);
+        s.timer_seconds = Some(1800.);
+        s.elapsed_seconds = Some(2400.);
+        let timeline = crate::metrics::timeline::build_timeline(
+            &[],
+            &[],
+            0,
+            2400,
+            s.timer_seconds,
+            s.elapsed_seconds,
+        );
+        assert!(!timeline.resolved);
+        let measured = session_rpe_load(&s);
+        assert_eq!(measured.value, Some(150.));
+        assert!(
+            measured
+                .provenance
+                .inputs
+                .contains(&"duration:source-timer".to_owned())
+        );
+        s.timer_seconds = None;
+        assert_eq!(session_rpe_load(&s).value, Some(200.));
     }
 
     #[test]
