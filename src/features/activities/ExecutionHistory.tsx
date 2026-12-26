@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatLocalDateWithYear } from "@/lib/date";
 import { m } from "@/paraglide/messages.js";
+import { PairedWork, type Comparison } from "./PairedWork";
 import { formatDuration } from "./format";
 
 type Summary = {
@@ -15,9 +16,16 @@ type Summary = {
   paceSecondsPerKm: number | null;
   firstPace: number | null;
   lastPace: number | null;
+  sessionRpe: number | null;
+  comparison: Comparison | null;
 };
 
-type History = { current: Summary; earlier: Summary[] } | null;
+type History = {
+  current: Summary;
+  earlier: Summary[];
+  similar: Summary[];
+  spread: { count: number; low: number; high: number; median: number } | null;
+} | null;
 
 function pace(seconds: number | null) {
   return seconds == null
@@ -70,6 +78,14 @@ function WorkSummary({ row, current }: { row: Summary; current: boolean }) {
           <dd>{pace(row.lastPace)}</dd>
         </div>
       </dl>
+      {row.sessionRpe != null && (
+        <p className="mt-2 text-stone-300">
+          {m.ux_rpe({ value: row.sessionRpe })}
+        </p>
+      )}
+      {row.comparison && (
+        <PairedWork data={row.comparison} total={row.totalWork} />
+      )}
     </li>
   );
 }
@@ -77,14 +93,20 @@ function WorkSummary({ row, current }: { row: Summary; current: boolean }) {
 export function ExecutionHistory({
   activityId,
   revision,
+  reload,
 }: {
   activityId: string;
   revision: string;
+  reload?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const history = useQuery({
     queryKey: ["workout-execution-history", activityId, revision],
-    queryFn: () => invoke<History>("workout_execution_history", { activityId }),
+    queryFn: () =>
+      invoke<History>("workout_execution_history", {
+        activityId,
+        expectedRevision: revision,
+      }),
     enabled: open,
     networkMode: "always",
     refetchOnWindowFocus: false,
@@ -113,10 +135,37 @@ export function ExecutionHistory({
             </Button>
           </div>
         ) : !history.data ? (
-          <p className="text-stone-300">{m.execution_history_unavailable()}</p>
+          <div>
+            <p className="text-stone-300">
+              {m.execution_history_unavailable()}
+            </p>
+            {reload && (
+              <Button
+                type="button"
+                className="mt-2"
+                variant="outline"
+                onClick={reload}
+              >
+                {m.common_retry()}
+              </Button>
+            )}
+          </div>
         ) : (
           <>
             <p className="text-stone-300">{m.execution_history_scope()}</p>
+            {history.data.spread && (
+              <p className="mt-3 font-semibold">
+                {m.execution_spread({
+                  count: history.data.spread.count,
+                  low: pace(history.data.spread.low),
+                  high: pace(history.data.spread.high),
+                  median: pace(history.data.spread.median),
+                })}
+              </p>
+            )}
+            <p className="mt-2 text-stone-300">
+              {m.execution_compare_caution()}
+            </p>
             <ol className="divide-divider divide-y">
               <WorkSummary current row={history.data.current} />
               {history.data.earlier.map((row) => (
@@ -125,6 +174,23 @@ export function ExecutionHistory({
             </ol>
             {history.data.earlier.length === 0 && (
               <p className="text-stone-300">{m.execution_history_empty()}</p>
+            )}
+            {history.data.similar?.length > 0 && (
+              <section className="border-divider mt-3 border-t pt-3">
+                <h4 className="font-bold">{m.execution_similar()}</h4>
+                <p className="mt-1 text-stone-300">
+                  {m.execution_similar_scope()}
+                </p>
+                <ol className="divide-divider divide-y">
+                  {history.data.similar.map((row) => (
+                    <WorkSummary
+                      key={row.activityId}
+                      current={false}
+                      row={row}
+                    />
+                  ))}
+                </ol>
+              </section>
             )}
           </>
         ))}
