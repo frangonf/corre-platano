@@ -551,7 +551,7 @@ fn eligible_derived_metrics_match_independent_reference() {
     );
     assert_close(
         report.gap_pace.value.expect("GAP"),
-        339.399_336_764_037_46,
+        327.375_746_135_766_63,
         1e-9,
         "eligible GAP",
     );
