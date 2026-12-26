@@ -12,6 +12,8 @@ import {
 } from "@/lib/tauri-performance";
 import { m } from "@/paraglide/messages.js";
 
+import { CriticalSpeed } from "./CriticalSpeed";
+
 function Evidence({ effort }: { effort: ObservedEffort }) {
   return (
     <Link
@@ -111,6 +113,7 @@ function Curve({ report }: { report: Performance }) {
           </div>
         </>
       )}
+      <CriticalSpeed report={report} />
     </>
   );
 }
