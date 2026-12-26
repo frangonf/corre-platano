@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 // Planner limits are 30 written steps and 50 repeats. Cap both axes of
 // the alignment matrix. Do not silently truncate any of its inputs.
-const MAX_INTERVALS: usize = 1_500;
+pub(crate) const MAX_INTERVALS: usize = 1_500;
 const MAX_SAMPLES: usize = 100_000;
 const MAX_EVENTS: usize = 4_096;
 
@@ -63,6 +63,14 @@ fn pace(seconds: Option<f64>, metres: Option<f64>) -> Option<f64> {
 }
 
 pub fn reconstruct(db: &Connection, session_id: &str) -> Result<Vec<Interval>, StorageError> {
+    reconstruct_source(db, session_id, false)
+}
+
+fn reconstruct_source(
+    db: &Connection,
+    session_id: &str,
+    watch_steps: bool,
+) -> Result<Vec<Interval>, StorageError> {
     let (start, end, timer, elapsed): (i64, i64, Option<f64>, Option<f64>) = db.query_row(
         "SELECT start_time_utc, end_time_utc, timer_seconds, elapsed_seconds
          FROM source_sessions WHERE id = ?1",
@@ -117,7 +125,7 @@ pub fn reconstruct(db: &Connection, session_id: &str) -> Result<Vec<Interval>, S
         previous_end = b;
     }
     // Never trade explicit lap presses for a speed heuristic.
-    if manual {
+    if manual || watch_steps {
         return Ok(laps);
     }
 
