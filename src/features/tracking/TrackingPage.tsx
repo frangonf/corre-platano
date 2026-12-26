@@ -1,3 +1,4 @@
+import { RunningPerformance } from "./RunningPerformance";
 import { Seasons } from "./Seasons";
 import type { Scenario } from "@/features/planner/training-block";
 import { TrainingYear } from "./TrainingYear";
@@ -91,6 +92,7 @@ export function TrackingPage({
         )}
       </TrackingSection>
 
+      <RunningPerformance day={onDate} />
       <Seasons day={onDate} draft={draft} />
       <div className="grid items-start gap-x-4 lg:grid-cols-2">
         <Insights day={onDate} />
