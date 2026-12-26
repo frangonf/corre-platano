@@ -445,17 +445,30 @@ pub fn duration_efforts(
         .collect()
 }
 
-// With constant speed inside each recorded edge, the distance in a
-// sliding window is piecewise linear. Its maximum occurs when either
-// end touches a sample. Sweep from both directions in linear time.
 fn max_mean_speed(
     intervals: &[super::distance::DistanceInterval],
     duration_seconds: f64,
 ) -> Option<f64> {
+    best_window(intervals, duration_seconds).map(|w| w.speed_mps)
+}
+
+pub(crate) struct BestWindow {
+    pub start_timestamp: f64,
+    pub end_timestamp: f64,
+    pub speed_mps: f64,
+}
+
+// With constant speed inside each recorded edge, the distance in a
+// sliding window is piecewise linear. Its maximum occurs when either
+// end touches a sample. Sweep from both directions in linear time.
+pub(crate) fn best_window(
+    intervals: &[super::distance::DistanceInterval],
+    duration_seconds: f64,
+) -> Option<BestWindow> {
     if !duration_seconds.is_finite() || duration_seconds <= 0. {
         return None;
     }
-    let mut best: Option<f64> = None;
+    let mut best: Option<BestWindow> = None;
     for reversed in [false, true] {
         let edge = |i: usize| &intervals[if reversed { intervals.len() - 1 - i } else { i }];
         let dt = |i| (edge(i).end_timestamp - edge(i).start_timestamp) as f64;
@@ -487,7 +500,21 @@ fn max_mean_speed(
             if seconds >= duration_seconds {
                 let excess = (seconds - duration_seconds) / dt(first);
                 let speed = (metres - excess * edge(first).distance_m) / duration_seconds;
-                best = Some(best.map_or(speed, |s| s.max(speed)));
+                let start_timestamp = if reversed {
+                    item.start_timestamp as f64
+                } else {
+                    item.end_timestamp as f64 - duration_seconds
+                };
+                if best.as_ref().is_none_or(|old| {
+                    speed > old.speed_mps
+                        || (speed == old.speed_mps && start_timestamp < old.start_timestamp)
+                }) {
+                    best = Some(BestWindow {
+                        start_timestamp,
+                        end_timestamp: start_timestamp + duration_seconds,
+                        speed_mps: speed,
+                    });
+                }
             }
         }
     }
@@ -513,10 +540,14 @@ mod tests {
             })
             .collect();
         assert_eq!(max_mean_speed(&segments, 60.), Some(234. / 60.));
+        let window = best_window(&segments, 60.).unwrap();
+        assert_eq!((window.start_timestamp, window.end_timestamp), (3., 63.));
         segments[0].distance_m = 20.;
         segments.last_mut().unwrap().distance_m = 0.;
         assert_eq!(max_mean_speed(&segments, 60.), Some(4.));
         assert_eq!(max_mean_speed(&segments, 61.), Some(240. / 61.));
+        let window = best_window(&segments, 61.).unwrap();
+        assert_eq!((window.start_timestamp, window.end_timestamp), (0., 61.));
         segments[4].source = "gap";
         assert_eq!(max_mean_speed(&segments, 60.), None);
         segments.remove(4);

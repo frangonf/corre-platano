@@ -15,6 +15,8 @@ Start here to learn the app by doing one task at a time.
 ### Training and data
 
 - [Import from a folder, GPX, TCX or Health Connect and resolve duplicates](how-to/manage-workouts.md)
+- [Record a run or walk with an Android phone](how-to/record-on-android.md)
+- [Inspect recorded running efforts](how-to/running-performances.md)
 - [Adjust a training week, protect dates and edit phases](how-to/adjust-training-week.md)
 - [Configure OpenCode Go, review evidence or ask another model](how-to/configure-opencode-go-coach.md)
 - [Export, check a backup, restore or sync with another device](how-to/export-and-restore.md)
