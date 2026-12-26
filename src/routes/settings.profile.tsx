@@ -11,8 +11,8 @@ export const Route = createFileRoute("/settings/profile")({
         networkMode: "always",
       }),
       context.queryClient.ensureQueryData({
-        queryKey: ["load-seed"],
-        queryFn: context.metrics.loadSeed,
+        queryKey: ["load-seed", "hr-reserve-trimp"],
+        queryFn: () => context.metrics.loadSeed("hr-reserve-trimp"),
         networkMode: "always",
       }),
     ]),

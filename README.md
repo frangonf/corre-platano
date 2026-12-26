@@ -4,7 +4,7 @@ CorrePlatano is a personal running and walking journal. Import a watch recording
 
 **Feature freeze · 12 December 2026.** [Draft #79](https://github.com/frangonf/corre-platano/pull/79) at [`b0b42f4`](https://github.com/frangonf/corre-platano/commit/b0b42f40a4251987784d153594eaeb7281b57ea7) is the combined app for review. Keep the stack unmerged. [Review week](./specs/evidence/review-week-2026-12-14.md) runs 14–18 December. [S8 release acceptance](./specs/TODO.md#current-snapshot) remains open, including Android performance and signed upgrade testing.
 
-**Before opening an existing library**, [make and check a backup](./docs/how-to/export-and-restore.md). The frozen candidate uses SQLite schema 13. The S39 interval review drafts upgrade the library to schema 14. Older builds cannot open an upgraded library.
+**Before opening an existing library**, [make and check a backup](./docs/how-to/export-and-restore.md). The frozen candidate uses SQLite schema 13. The S39 interval review drafts upgrade the library to schema 14. S40 upgrades to schema 15 and keeps previous load seeds unassigned until you re-enter them for a specific method. Older builds cannot open an upgraded library.
 
 ## Start using the app
 

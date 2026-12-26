@@ -270,7 +270,7 @@ pub fn activity_metrics(data: &SessionMetricData) -> ActivityMetricsReport {
         .collect();
 
     let trimp = load::hr_reserve_trimp(session, &timeline, profile);
-    let rpe_load = load::session_rpe_load(session, &timeline);
+    let rpe_load = load::session_rpe_load(session);
 
     let zone_distribution = profile.map(|profile| {
         load::zone_distribution(&timeline, profile)
@@ -353,19 +353,19 @@ pub fn session_load_for_method(
     data: &SessionMetricData,
     method: &str,
 ) -> Result<DailyLoadInput, String> {
-    let timeline = build_timeline(
-        &data.samples,
-        &data.timer_events,
-        data.session.start_time_utc,
-        data.session.end_time_utc,
-        data.session.timer_seconds,
-        data.session.elapsed_seconds,
-    );
     let result = match method {
         super::daily::METHOD_HR_RESERVE_TRIMP => {
+            let timeline = build_timeline(
+                &data.samples,
+                &data.timer_events,
+                data.session.start_time_utc,
+                data.session.end_time_utc,
+                data.session.timer_seconds,
+                data.session.elapsed_seconds,
+            );
             load::hr_reserve_trimp(&data.session, &timeline, data.profile.as_ref())
         }
-        super::daily::METHOD_SESSION_RPE => load::session_rpe_load(&data.session, &timeline),
+        super::daily::METHOD_SESSION_RPE => load::session_rpe_load(&data.session),
         other => return Err(format!("unknown load method: {other}")),
     };
     Ok(DailyLoadInput {

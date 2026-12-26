@@ -453,7 +453,7 @@ pub(super) mod tests {
             .unwrap()
             .execute_batch(
                 "DROP TABLE execution_reviews; DROP TABLE execution_prescriptions;
-             DELETE FROM schema_migrations WHERE version=14; PRAGMA user_version=13;",
+             DELETE FROM schema_migrations WHERE version>=14; PRAGMA user_version=13;",
             )
             .unwrap();
         drop(storage);
@@ -476,7 +476,7 @@ pub(super) mod tests {
             .unwrap()
             .execute_batch(
                 "DROP TABLE execution_reviews; DROP TABLE execution_prescriptions;
-            DELETE FROM schema_migrations WHERE version=14; PRAGMA user_version=13;",
+            DELETE FROM schema_migrations WHERE version>=14; PRAGMA user_version=13;",
             )
             .unwrap();
         drop(storage);

@@ -595,6 +595,7 @@ describe("application shell", () => {
     });
     expect(vi.mocked(metrics.upsertLoadSeed).mock.calls.at(0)?.[0]).toEqual({
       effectiveDate: "2026-01-01",
+      method: "hr-reserve-trimp",
       ctl: 40,
       atl: 15,
     });
