@@ -14,7 +14,7 @@ Rust owns metric calculations in `src-tauri/src/metrics/` and journal and calend
 | Efficiency & drift     | `efficiency`              | `2`     | Efficiency factor, cardiac cost, HR decoupling                              |
 | Reconstructed distance | `distance-reconstruction` | `2`     | Per-interval GPS haversine with speed fallback                              |
 | Grade                  | `grade`                   | `1`     | Smoothed altitude over eligible reconstructed distance                      |
-| Grade-adjusted pace    | `gap-minetti`             | `1`     | Minetti grade–energy-cost ratio (always `estimated`)                        |
+| Grade-adjusted pace    | `gap-minetti`             | `2`     | Minetti grade–energy-cost ratio (always `estimated`)                        |
 
 ## Timeline and interval eligibility
 
@@ -75,6 +75,8 @@ Efficiency factor and decoupling require **≥ 20 minutes**, **≥ 95% common sp
 ### Distance reconstruction, grade, and GAP
 
 - `DISTANCE_ELIGIBLE_RESIDUAL = 0.02` (2%): reconstructed distance powers approximate route/summary views (`≈` distance) when needed, and powers best-efforts, pace curves, grade, and GAP only when worst relative residual against session and lap totals is `<= 2%`.
+
+GAP v2 estimates a flat pace for running. It sums equivalent distances `distance × C(slope) / C(0)` using the [Minetti running cost model](https://doi.org/10.1152/japplphysiol.01177.2001), then divides active time by that sum. Slope uses recorded rise over distance in consecutive sections of at least 25 m, including the final remainder separately. This smoothing length is an engineering choice. Pauses separate sections. Missing active distance, missing elevation on moving edges or a section beyond ±45% slope withholds GAP. It cannot account for technical terrain or personal running economy.
 
 Best efforts test windows with either end at a sample boundary. Edges are clipped proportionally. No window crosses a pause or sample gap.
 

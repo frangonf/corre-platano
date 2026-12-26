@@ -319,7 +319,7 @@
   "activities_reason_profile_range": "corrige la FC fuera del perfil vigente antes de interpretar la carga",
   "activities_reason_records_ineligible": "la distancia reconstruida no es válida para récords",
   "activities_reason_residual": "error residual de sesión {session}%, peor vuelta {lap}%",
-  "activities_reason_running_only": "las mejores vueltas registradas solo se calculan para carreras",
+  "activities_reason_running_only": "Esta medida solo está disponible para carreras.",
   "activities_reason_short_segment": "el tramo dura menos de 20 minutos ({seconds} s)",
   "activities_reason_unknown": "No hay más información.",
   "activities_recorded_laps_count": "{count} vueltas registradas",

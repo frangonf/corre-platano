@@ -19,7 +19,8 @@ const SEMICIRCLES_PER_RADIAN: f64 = std::f64::consts::PI / 2147483648.0;
 
 /// Minetti-style grade energy cost `C(g) = 155.4g⁵ − 30.4g⁴ − 43.3g³ +
 /// 46.3g² + 19.5g + 3.6` (J·kg⁻¹·m⁻¹), the standard grade–cost polynomial.
-/// GAP = speed × C(0)/C(g).
+/// At equal metabolic power, flat speed = speed × C(g)/C(0).
+/// Minetti et al., J Appl Physiol 2002, doi:10.1152/japplphysiol.01177.2001.
 const MINETTI_COEFFICIENTS: [f64; 6] = [155.4, -30.4, -43.3, 46.3, 19.5, 3.6];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -379,36 +380,74 @@ pub fn gap_pace_metric(
             ],
         ),
     );
+    if !session.sport.eq_ignore_ascii_case("running") {
+        return builder.unavailable(MetricIssue::RunningOnly);
+    }
     let Some(reconstruction) = reconstruction else {
         return builder.unavailable(MetricIssue::NoReconstruction);
     };
-    if !reconstruction.eligible_for_records {
+    if !reconstruction.eligible_for_records || reconstruction.gap_seconds > 0. {
         return builder.unavailable(MetricIssue::GapIneligible);
     }
-    let Some(grade_value) = grade_metric(session, Some(reconstruction)).value else {
-        return builder.unavailable(MetricIssue::NoGrade);
-    };
-    let flat_cost = minetti_cost(0.0);
-    let grade_cost = minetti_cost(grade_value / 100.0);
-    if grade_cost <= 0.0 || flat_cost <= 0.0 {
-        return builder.unavailable(MetricIssue::InvalidEnergy);
-    }
-    let Some(distance_m) = (reconstruction.total_m > 0.0).then_some(reconstruction.total_m) else {
-        return builder.unavailable(MetricIssue::NoDistance);
-    };
-    let Some(seconds) = timeline.resolved_running_seconds.filter(|s| *s > 0.0) else {
+    let Some(seconds) = timeline.resolved_running_seconds.filter(|s| *s > 0.) else {
         return builder.unavailable(MetricIssue::NoTime);
     };
-    let flat_speed = distance_m / seconds * flat_cost / grade_cost;
-    if flat_speed <= 0.0 {
-        return builder.unavailable(MetricIssue::InvalidSpeed);
-    }
+    let Some(flat_metres) = equivalent_flat_distance(&reconstruction.intervals) else {
+        return builder.unavailable(MetricIssue::NoGrade);
+    };
     let flags = if reconstruction.recorded_samples {
         Vec::new()
     } else {
         vec![MetricQualityFlag::ReconstructedInputs]
     };
-    builder.value(1000.0 / flat_speed, None, flags)
+    builder.value(
+        1000.0 * seconds / flat_metres,
+        Some(MetricCoverage {
+            covered_seconds: seconds,
+            total_seconds: seconds,
+        }),
+        flags,
+    )
+}
+
+// Integrate local cost before combining climbs and descents. Aggregate
+// consecutive edges for at least 25 m to avoid amplifying one-second
+// elevation jitter. Keep the final partial section; never smooth over stops.
+fn equivalent_flat_distance(intervals: &[DistanceInterval]) -> Option<f64> {
+    const SECTION_M: f64 = 25.;
+    let cost = |rise: f64, metres: f64| -> Option<f64> {
+        if metres == 0. {
+            return Some(0.);
+        }
+        let grade = rise / metres;
+        // Outside the treadmill study's slope range the polynomial is unsupported.
+        if !(-0.45..=0.45).contains(&grade) {
+            return None;
+        }
+        Some(metres * minetti_cost(grade) / minetti_cost(0.))
+    };
+    let (mut equivalent, mut rise, mut metres) = (0., 0., 0.);
+    let mut previous_end = None;
+    for edge in intervals {
+        if edge.source == "gap" || previous_end.is_some_and(|t| t != edge.start_timestamp) {
+            equivalent += cost(rise, metres)?;
+            rise = 0.;
+            metres = 0.;
+        }
+        previous_end = Some(edge.end_timestamp);
+        if edge.source == "gap" || edge.distance_m == 0. {
+            continue;
+        }
+        rise += edge.altitude_end_m? - edge.altitude_start_m?;
+        metres += edge.distance_m;
+        if metres >= SECTION_M {
+            equivalent += cost(rise, metres)?;
+            rise = 0.;
+            metres = 0.;
+        }
+    }
+    equivalent += cost(rise, metres)?;
+    (equivalent.is_finite() && equivalent > 0.).then_some(equivalent)
 }
 
 /// Compute distance-weighted grade after a deterministic three-point moving
@@ -651,6 +690,38 @@ mod tests {
         let missing = reconstruct_distance(&session, &timeline, &reset, &[]);
         assert_eq!(missing.covered_seconds, 0.);
         assert_eq!(distance_result_metric(&session, &missing).value, None);
+    }
+
+    #[test]
+    fn flat_equivalence_preserves_climbs_on_a_loop_and_rejects_missing_elevation() {
+        let session = session_with_distance(Some(50.));
+        let timeline = continuous_timeline();
+        let simulate = |sport: &str, middle: Option<f64>, end: f64| {
+            let mut s = session.clone();
+            s.sport = sport.into();
+            let samples: Vec<_> = [Some(0.), middle, Some(end)]
+                .into_iter()
+                .enumerate()
+                .map(|(i, h)| {
+                    let mut sample = gps_sample(i as i64 * 5, 0, 0, h);
+                    sample.distance_m = Some(25. * i as f64);
+                    sample
+                })
+                .collect();
+            let d = reconstruct_distance(&s, &timeline, &samples, &[]);
+            gap_pace_metric(&s, &timeline, Some(&d)).value
+        };
+        let flat = simulate("running", Some(0.), 0.).unwrap();
+        let uphill = simulate("running", Some(1.25), 2.5).unwrap();
+        let downhill = simulate("running", Some(-1.25), -2.5).unwrap();
+        let loop_pace = simulate("running", Some(1.25), 0.).unwrap();
+        assert_eq!(flat, 200.);
+        assert!(uphill < loop_pace && loop_pace < flat && flat < downhill);
+        // Equal-distance halves combine by cost, not by pace or net elevation.
+        assert!((loop_pace - 2. / (1. / uphill + 1. / downhill)).abs() < 1e-9);
+        assert!(simulate("walking", Some(0.), 0.).is_none());
+        assert!(simulate("running", None, 0.).is_none());
+        assert!(simulate("running", Some(20.), 40.).is_none());
     }
 
     #[test]
