@@ -9,6 +9,8 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import type { ActivityRoute, MapsApi } from "@/lib/maps";
+import * as execution from "@/lib/tauri-execution";
+import { tauriPlanner } from "@/lib/tauri-planner";
 import type {
   ActivityChartData,
   ActivityChartFactoryOptions,
@@ -32,6 +34,7 @@ function renderPage(
     .mockReturnValue({ destroy: vi.fn() }),
   mapsApi?: MapsApi,
   routeMapFactory?: import("./ActivityRouteMap").ActivityRouteMapFactory,
+  planner?: typeof tauriPlanner,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -49,6 +52,7 @@ function renderPage(
         metricChartFactory={metricChartFactory}
         mapsApi={mapsApi}
         routeMapFactory={routeMapFactory}
+        {...(planner && { planner })}
       />
     </QueryClientProvider>,
   );
@@ -540,7 +544,7 @@ describe("activity detail", () => {
     ).toBeVisible();
   });
 
-  it("keeps chart scrubbing, selected laps, and the route map synchronized", async () => {
+  it("keeps chart scrubbing, laps and matched intervals synchronized with the map", async () => {
     const api: ActivityLibraryApi = {
       ...emptyApi(),
       activityDetail: vi.fn().mockResolvedValue(fictionalDetail),
@@ -640,6 +644,17 @@ describe("activity detail", () => {
       vi.fn().mockReturnValue({ destroy: vi.fn() }),
       mapsApi,
       routeMapFactory,
+      {
+        ...tauriPlanner,
+        calendar: vi.fn().mockResolvedValue({
+          calendarRevision: 1,
+          plans: [],
+          templates: [],
+          actualActivities: [
+            { activityId: fictionalActivity.id, linkedPlanId: "plan" },
+          ],
+        }),
+      },
     );
 
     expect(
@@ -661,6 +676,68 @@ describe("activity detail", () => {
       );
     });
     expect(mapsApi.activityRoute).toHaveBeenCalledWith(fictionalActivity.id);
+
+    const read = vi.spyOn(execution, "workoutExecution").mockResolvedValue({
+      planId: "plan",
+      version: "1",
+      revision: "saved",
+      saved: true,
+      snapshotAtLink: true,
+      steps: [
+        { id: "a", role: "work", targetKind: "duration", targetValue: 90 },
+        { id: "b", role: "recovery", targetKind: "duration", targetValue: 60 },
+      ],
+      intervals: [
+        {
+          source: "samples",
+          lapOrdinal: null,
+          startSeconds: 0,
+          endSeconds: 110,
+          timerSeconds: 90,
+          distanceM: 320,
+          paceSecondsPerKm: 281,
+          heartRateBpm: 142,
+        },
+      ],
+      assignments: [
+        { interval: 0, confidence: "confirmed" },
+        { interval: null, confidence: "unmatched" },
+      ],
+    });
+    try {
+      fireEvent.click(await screen.findByText(m.execution_review()));
+      fireEvent.click(
+        await screen.findByText(m.execution_highlight({ number: 1 })),
+      );
+      expect(
+        screen.queryByText(m.execution_highlight({ number: 2 })),
+      ).toBeNull();
+      expect(document.getElementById("detail-charts")).toHaveFocus();
+      const elapsed = { startElapsedSeconds: 0, endElapsedSeconds: 110 };
+      await waitFor(() => {
+        expect(chartFactory.mock.calls.at(-1)?.[2].highlightedRange).toEqual(
+          elapsed,
+        );
+        expect(mapHandle.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            selectedRange: elapsed,
+            selectedLapOrdinal: undefined,
+          }),
+        );
+      });
+      expect(metricsApi.activitySegmentMetrics).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText(m.chart_clear_button()));
+      await waitFor(() => {
+        expect(
+          chartFactory.mock.calls.at(-1)?.[2].highlightedRange,
+        ).toBeUndefined();
+        expect(mapHandle.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ selectedRange: undefined }),
+        );
+      });
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("reports an unavailable activity instead of guessing", async () => {
