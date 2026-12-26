@@ -2,13 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  type Assessment,
   type Execution,
+  previewWorkoutIntervals,
+  rangesOf,
+  type IntervalRange,
   type ExecutionStep,
   type RecordedInterval,
   saveWorkoutExecution,
   workoutExecution,
 } from "@/lib/tauri-execution";
+import { formatDecimal } from "@/lib/locale";
 import { m } from "@/paraglide/messages.js";
+import { BoundaryEditor, type BoundaryDraft } from "./BoundaryEditor";
 import { ExecutionHistory } from "./ExecutionHistory";
 import { formatDistance, formatDuration } from "./format";
 
@@ -32,11 +38,13 @@ function target(step: ExecutionStep) {
 
 function source(interval: RecordedInterval) {
   const label =
-    interval.source === "device" && interval.lapOrdinal != null
-      ? m.execution_device_lap({ number: interval.lapOrdinal + 1 })
-      : interval.source === "lap" && interval.lapOrdinal != null
-        ? m.activities_lap_number({ number: interval.lapOrdinal + 1 })
-        : m.execution_samples();
+    interval.source === "edited"
+      ? m.execution_edited()
+      : interval.source === "device" && interval.lapOrdinal != null
+        ? m.execution_device_lap({ number: interval.lapOrdinal + 1 })
+        : interval.source === "lap" && interval.lapOrdinal != null
+          ? m.activities_lap_number({ number: interval.lapOrdinal + 1 })
+          : m.execution_samples();
   return (
     label +
     " · " +
@@ -59,6 +67,44 @@ function recorded(interval: RecordedInterval) {
       ? m.chart_point_heart_rate_unavailable()
       : m.chart_point_heart_rate({ value: Math.round(interval.heartRateBpm) }),
   ].join(" · ");
+}
+
+function TargetResult({
+  step,
+  result,
+  interval,
+}: {
+  step: ExecutionStep;
+  result: Assessment;
+  interval: RecordedInterval;
+}) {
+  const delta =
+    result.delta == null ? null : formatDecimal(result.delta, 1, true);
+  return (
+    <div className="mt-2 text-stone-300">
+      {delta != null && (
+        <p>
+          {m.execution_delta({
+            value:
+              step.targetKind === "duration"
+                ? m.common_seconds({ value: delta })
+                : m.common_metres({ value: delta }),
+          })}
+        </p>
+      )}
+      {step.intensityKind && (
+        <p>
+          {result.observedSeconds != null && result.inRangeSeconds != null
+            ? m.execution_in_range({
+                inside: formatDuration(result.inRangeSeconds),
+                observed: formatDuration(result.observedSeconds),
+                total: formatDuration(interval.timerSeconds),
+              })
+            : m.execution_range_unknown()}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export type IntervalSelection = {
@@ -139,21 +185,47 @@ function IntervalEditor({
   reload: () => void;
   onSaved: (saved: Execution) => void;
 }) {
-  const { intervals, steps, assignments } = execution;
+  const { steps, assignments } = execution;
   const [editing, setEditing] = useState<number>();
-  const [matches, setMatches] = useState(() =>
-    assignments.map((a) => a.interval),
-  );
+  const [draft, setDraft] = useState<BoundaryDraft>(() => ({
+    intervals: execution.intervals,
+    matches: assignments.map((a) => a.interval),
+  }));
+  const [undo, setUndo] = useState<BoundaryDraft[]>([]);
+  const { intervals, matches } = draft;
+  const boundaryChanged = intervals !== execution.intervals;
   const save = useMutation({
     networkMode: "always",
     mutationFn: () =>
-      saveWorkoutExecution(activityId, execution.revision, matches),
+      saveWorkoutExecution(
+        activityId,
+        execution.revision,
+        matches,
+        boundaryChanged ? rangesOf(intervals) : undefined,
+      ),
     onSuccess: onSaved,
   });
-  const stale = save.isError && String(save.error) === "stale_execution";
-  const changed = matches.some(
-    (value, i) => value !== assignments[i]?.interval,
+  const preview = useMutation({
+    networkMode: "always",
+    mutationFn: ({
+      ranges,
+    }: {
+      ranges: IntervalRange[];
+      matches: (number | null)[];
+    }) => previewWorkoutIntervals(activityId, execution.revision, ranges),
+    onSuccess: (updated, vars) => {
+      setUndo((prev) => [...prev.slice(-9), draft]);
+      setDraft({ intervals: updated, matches: vars.matches });
+      save.reset();
+    },
+  });
+  const stale = [preview.error, save.error].some(
+    (e) => String(e) === "stale_execution",
   );
+  const busy = save.isPending || preview.isPending || stale;
+  const changed =
+    boundaryChanged ||
+    matches.some((value, i) => value !== assignments[i]?.interval);
   const selected = matches.filter((value) => value != null);
   const conflict = selected.some(
     (index, i) => i > 0 && index <= selected[i - 1]!,
@@ -170,6 +242,35 @@ function IntervalEditor({
       <p className="text-stone-300">
         {execution.saved && !changed ? m.execution_saved() : m.execution_hint()}
       </p>
+      <BoundaryEditor
+        draft={draft}
+        disabled={busy}
+        onSelectInterval={onSelectInterval}
+        onEdit={(change) => preview.mutate(change)}
+        onUndo={
+          undo.length
+            ? () => {
+                setDraft(undo.at(-1)!);
+                setUndo(undo.slice(0, -1));
+                preview.reset();
+                save.reset();
+              }
+            : undefined
+        }
+      />
+      {preview.isPending && <p role="status">{m.common_loading()}</p>}
+      {preview.isError && !stale && (
+        <div role="alert" className="mb-3 text-amber-200">
+          {m.execution_boundary_error()}{" "}
+          <button
+            type="button"
+            className="min-h-11 font-semibold"
+            onClick={() => preview.reset()}
+          >
+            {m.execution_discard_preview()}
+          </button>
+        </div>
+      )}
       <ol className="divide-divider divide-y">
         {steps.map((step, index) => {
           const number = index + 1;
@@ -183,7 +284,8 @@ function IntervalEditor({
           const match = matches[index];
           const interval = match == null ? undefined : intervals[match];
           const confidence =
-            match !== assignment.interval
+            match !== assignment.interval ||
+            (boundaryChanged && interval?.source === "edited")
               ? m.execution_changed()
               : {
                   device: m.execution_device,
@@ -227,6 +329,13 @@ function IntervalEditor({
               ) : (
                 <p className="mt-2 font-semibold">{m.execution_no_match()}</p>
               )}
+              {interval && !changed && execution.assessments?.[index] && (
+                <TargetResult
+                  step={step}
+                  interval={interval}
+                  result={execution.assessments[index]}
+                />
+              )}
               <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <span
                   className={
@@ -242,7 +351,7 @@ function IntervalEditor({
                   type="button"
                   className="text-brand min-h-11 font-semibold"
                   aria-expanded={editing === index}
-                  disabled={save.isPending || stale}
+                  disabled={busy}
                   onClick={() =>
                     setEditing(editing === index ? undefined : index)
                   }
@@ -255,13 +364,13 @@ function IntervalEditor({
                   {m.execution_select({ number })}
                   <select
                     className="min-h-11 w-full min-w-0 rounded-xl bg-stone-950 px-2 text-stone-100"
-                    disabled={save.isPending || stale}
+                    disabled={busy}
                     value={match ?? ""}
                     onChange={(event) => {
                       const value = event.target.value;
                       const next = [...matches];
                       next[index] = value === "" ? null : Number(value);
-                      setMatches(next);
+                      setDraft({ ...draft, matches: next });
                       save.reset();
                     }}
                   >
@@ -283,7 +392,7 @@ function IntervalEditor({
           {m.execution_conflict()}
         </p>
       )}
-      {save.isError && (
+      {(save.isError || stale) && (
         <p role="alert" className="mb-3 text-amber-200">
           {stale ? m.execution_stale() : m.execution_save_error()}
         </p>
@@ -294,7 +403,7 @@ function IntervalEditor({
         (!execution.saved || changed) && (
           <Button
             className="w-full"
-            disabled={save.isPending || conflict}
+            disabled={busy || conflict || preview.isError}
             onClick={() => save.mutate()}
           >
             {save.isPending ? m.ux_saving() : m.execution_save()}
