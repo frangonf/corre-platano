@@ -5,6 +5,7 @@ import { planTitle } from "@/features/planner/calendar-labels";
 import type { ActivityListItem } from "@/lib/activity-library";
 import type { Plan, PlannerApi } from "@/lib/planner";
 import { m } from "@/paraglide/messages.js";
+import { ExecutionReview } from "./ExecutionReview";
 import { formatDistance, formatDuration } from "./format";
 
 export function WorkoutMatch({
@@ -104,7 +105,7 @@ export function WorkoutMatch({
   const canUndo = combined && combined.revision === data.calendarRevision;
   if (
     !options.length &&
-    !linked &&
+    !actual.linkedPlanId &&
     !change.isError &&
     !entries.length &&
     !canUndo &&
@@ -242,6 +243,13 @@ export function WorkoutMatch({
           )}
         </div>
       ))}
+      {actual.linkedPlanId && (
+        <ExecutionReview
+          key={actual.linkedPlanId}
+          activityId={activity.id}
+          planId={actual.linkedPlanId}
+        />
+      )}
       {change.isError && (
         <p role="alert" className="text-sm text-red-300">
           {m.finish_error()}
