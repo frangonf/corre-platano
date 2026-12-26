@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
@@ -308,4 +312,53 @@ await test("selectLatestVersionPath chooses the newest installed Android NDK", (
     ]),
     "/sdk/ndk/27.1.12297006",
   );
+});
+
+await test("Maestro ignores a phone serial and requires the named AVD", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "maestro-device-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const adb = join(dir, "adb");
+  writeFileSync(
+    adb,
+    `#!/bin/sh
+case "$*" in
+  devices)
+    echo "List of devices attached"
+    echo "phone device"
+    if [ "$EMULATORS" = 1 ]; then
+      echo "emulator-5554 device"
+      echo "emulator-5556 device"
+    fi ;;
+  "-s emulator-5554 emu avd name") echo "Unrelated" ;;
+  "-s emulator-5556 emu avd name") echo "CorrePlatano_Maestro_Pixel_9_API_36" ;;
+  *sys.boot_completed) echo 1 ;;
+  *keyevent*) exit 0 ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o700 },
+  );
+  function select(emulators: boolean, serial: string) {
+    return spawnSync(
+      process.execPath,
+      ["scripts/android-device.ts", "--maestro", "--print-serial"],
+      {
+        encoding: "utf8",
+        env: {
+          ADB_BINARY: adb,
+          ANDROID_HOME: dir,
+          ANDROID_SERIAL: serial,
+          EMULATORS: emulators ? "1" : "0",
+        },
+      },
+    );
+  }
+  for (const serial of ["", "phone"]) {
+    const phoneOnly = select(false, serial);
+    assert.match(phoneOnly.stderr, /Android emulator binary was not found/);
+    assert.equal(phoneOnly.stdout, "");
+  }
+  const mixed = select(true, "phone");
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.equal(mixed.stdout, "emulator-5556");
 });
