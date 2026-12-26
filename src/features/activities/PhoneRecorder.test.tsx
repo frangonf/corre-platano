@@ -109,3 +109,43 @@ it("shows GPS loss without substituting a cached pace and never retries a failed
       ),
   ).toHaveLength(1);
 });
+
+it("connects only an explicitly chosen paired sensor and clears the displayed HR on loss", async () => {
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(idle)
+    .mockResolvedValueOnce({ devices: [{ id: "opaque", name: "Chest band" }] })
+    .mockResolvedValueOnce({ ...active, strap: true, bpm: 140, rr: true })
+    .mockResolvedValue({ ...active, strap: true });
+  mount();
+  fireEvent.click(screen.getByText(m.phone_title()));
+  fireEvent.click(await screen.findByText(m.phone_devices()));
+  fireEvent.change(await screen.findByLabelText(m.phone_select()), {
+    target: { value: "opaque" },
+  });
+  fireEvent.click(screen.getByText(m.phone_run()));
+  expect(await screen.findByText(m.phone_rr())).toBeVisible();
+  expect(invoke).toHaveBeenLastCalledWith("phone_recording", {
+    request: { action: "start", sport: "running", sensor: "opaque" },
+  });
+  const display = m.chart_point_heart_rate({ value: 140 });
+  expect(screen.getByText(display)).toBeVisible();
+  fireEvent.click(screen.getByText(m.phone_lap()));
+  expect(await screen.findByText(m.phone_hr_gap())).toBeVisible();
+  expect(screen.queryByText(display)).toBeNull();
+});
+
+it("allows GPS-only capture after Bluetooth permission is declined", async () => {
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(idle)
+    .mockRejectedValueOnce("bluetooth")
+    .mockResolvedValue(active);
+  mount();
+  fireEvent.click(screen.getByText(m.phone_title()));
+  fireEvent.click(await screen.findByText(m.phone_devices()));
+  expect(await screen.findByText(m.phone_strap_error())).toBeVisible();
+  fireEvent.click(screen.getByText(m.phone_walk()));
+  await screen.findByText(m.phone_running());
+  expect(invoke).toHaveBeenLastCalledWith("phone_recording", {
+    request: { action: "start", sport: "walking" },
+  });
+});

@@ -8,6 +8,12 @@ This is a draft recorder. Keep your usual watch recording while validating it. C
 4. Choose **Finish** to stop capture. Reopen **Activities** and choose **Save to activities** to commit the recording. The service never saves or discards your draft automatically. A repeated save after a crash uses the original hash to avoid a second copy.
 5. For an interrupted recording, inspect the last checkpoint. Choose **Resume**, **Finish** or **Discard draft**. Discard requires a second confirmation. If the device restarted, the length of the interruption is unknown and omitted.
 
+## Optional Bluetooth heart rate
+
+Pair a compatible Bluetooth LE heart rate strap in Android settings. Before starting or recovering an interrupted session, choose **Use a paired heart rate strap**. Approve Nearby devices access on Android 12 or later and select the strap from the paired device list. Devices that require discovery without pairing are unsupported. Choose **Without a strap** to record with GPS alone.
+
+The recorder subscribes to the standard Heart Rate Measurement characteristic on the selected device. After five seconds without a reading, displayed heart rate becomes unavailable. The recorder retries a lost connection while running. Pause and finish release the connection. A beat-interval indicator reports the presence of intervals in the latest notification. The app does not save individual beat intervals, device names or Bluetooth addresses in the workout. It does not derive HRV from beats per minute. Compare against a reference sensor and test disconnection, permission denial and recovery on hardware before relying on the signal.
+
 ## Measurement limits
 
 The private journal preserves the start timestamp, source offset and monotonic millisecond offsets. The library stores whole seconds. A discarded draft is deleted. Saved originals and backups contain sensitive coordinates. A pending draft stays in app-private storage outside the library backup. Do not clear application data before saving it.
