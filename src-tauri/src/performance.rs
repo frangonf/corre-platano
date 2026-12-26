@@ -1,5 +1,7 @@
 //! Descriptive running performances from the current selected recording.
 //! The curve never labels a training window as an independent maximal test.
+pub mod critical;
+
 use crate::{
     library::LibraryRuntime,
     metrics::{
@@ -41,6 +43,10 @@ struct Point {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Trial {
+    #[serde(skip)]
+    start_utc: i64,
+    #[serde(skip)]
+    end_utc: i64,
     source_id: String,
     activity_id: String,
     local_date: String,
@@ -116,6 +122,8 @@ fn evidence(data: &SessionMetricData) -> Option<Evidence> {
         && span == timeline.active_seconds
         && distance.covered_seconds == span)
         .then(|| Trial {
+            start_utc: s.start_time_utc,
+            end_utc: s.end_time_utc,
             source_id: s.source_session_id.clone(),
             activity_id: s.activity_id.clone(),
             local_date: s.local_date.clone(),
@@ -164,6 +172,16 @@ impl Point {
 }
 
 fn performance(storage: &LibraryStorage, day: String) -> Result<Performance, StorageError> {
+    collect(storage, day, None)
+}
+
+// Re-read selected sources when the runner requests a fit. The client never
+// supplies the numerical observations or the eligibility decision.
+fn collect(
+    storage: &LibraryStorage,
+    day: String,
+    selected: Option<&[String]>,
+) -> Result<Performance, StorageError> {
     let end = day
         .parse::<NaiveDate>()
         .map_err(|_| StorageError::new("invalid day"))?;
@@ -211,6 +229,9 @@ fn performance(storage: &LibraryStorage, day: String) -> Result<Performance, Sto
         }
         let id: String = row.get(0)?;
         let source: String = row.get(1)?;
+        if selected.is_some_and(|ids| !ids.contains(&source)) {
+            continue;
+        }
         let Some(data) = storage.session_metric_data(&id, None)? else {
             continue;
         };
@@ -220,11 +241,13 @@ fn performance(storage: &LibraryStorage, day: String) -> Result<Performance, Sto
         let Some(inputs) = evidence(&data) else {
             continue;
         };
-        let mut contributed = false;
-        for point in &mut report.points {
-            contributed |= point.observe(&data, &inputs);
+        if selected.is_none() {
+            let mut contributed = false;
+            for point in &mut report.points {
+                contributed |= point.observe(&data, &inputs);
+            }
+            report.contributing += usize::from(contributed);
         }
-        report.contributing += usize::from(contributed);
         if let Some(trial) = inputs.whole_trial {
             report.trials.push(trial);
         }
