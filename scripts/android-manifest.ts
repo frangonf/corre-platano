@@ -176,6 +176,8 @@ private object SessionReader {
               put("localTime",start.toLocalTime().toString().take(5))
               put("sport",kind)
               put("durationSeconds",elapsed)
+              put("startTimeUtc",record.startTime.epochSecond)
+              put("endTimeUtc",record.endTime.epochSecond)
             }
           }
           invoke.resolve(JSObject().apply { put("sessions", JSArray.from(sessions.toTypedArray())) })

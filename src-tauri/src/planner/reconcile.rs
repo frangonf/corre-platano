@@ -89,7 +89,7 @@ impl LibraryStorage {
               LEFT JOIN activity_shoes shoe ON shoe.activity_id=a.id
               LEFT JOIN plan_actual_links ml ON ml.activity_id=m.id
               LEFT JOIN plan_actual_links fl ON fl.activity_id=a.id
-              WHERE f.origin='fit' AND a.id=?1 AND a.row_revision=?2
+              WHERE f.origin!='manual' AND a.id=?1 AND a.row_revision=?2
                 AND m.id=?3 AND m.row_revision=?4 AND m.removed=0 AND m.replaced=0
                 AND (m.note IS NULL OR f.note IS NULL OR m.note=f.note)
                 AND (m.session_rpe IS NULL OR f.session_rpe IS NULL OR m.session_rpe=f.session_rpe)

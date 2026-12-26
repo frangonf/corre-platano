@@ -90,7 +90,7 @@ function ActualActivityCard({
       )}
     </div>
   );
-  return actual.origin === "fit" ? (
+  return actual.origin !== "manual" ? (
     <button
       type="button"
       className={className}
@@ -383,7 +383,7 @@ function CalendarSurface({
                   </div>
                 ))}
                 {agendaActuals.map((actual) =>
-                  actual.origin === "fit" ? (
+                  actual.origin !== "manual" ? (
                     <button
                       key={`actual:${actual.activityId}`}
                       type="button"

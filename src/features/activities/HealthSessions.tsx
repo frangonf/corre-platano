@@ -16,6 +16,8 @@ type Session = {
   localTime: string;
   sport: string;
   durationSeconds: number;
+  alreadySaved: boolean;
+  overlap: { source: string; seconds: number; sameStart: boolean } | null;
 };
 export function HealthSessions({ planner }: { planner: PlannerApi }) {
   const client = useQueryClient();
@@ -103,7 +105,15 @@ export function HealthSessions({ planner }: { planner: PlannerApi }) {
           page.calendar?.actualActivities.filter(
             (a) => a.sport === row.sport && a.localDate === row.localDate,
           ) ?? [];
-        const duplicate = matches.some((a) => a.localTime === row.localTime);
+        const duplicate =
+          row.alreadySaved ||
+          row.overlap?.sameStart ||
+          matches.some(
+            (a) =>
+              (!a.origin || a.origin === "manual") &&
+              a.localTime === row.localTime,
+          );
+        const conflict = matches.length > 0 || !!row.overlap;
         return (
           <article
             className="my-2 space-y-1 border-t border-stone-700 py-3"
@@ -114,15 +124,28 @@ export function HealthSessions({ planner }: { planner: PlannerApi }) {
               {formatSport(row.sport)} · {formatDuration(row.durationSeconds)}
             </strong>
             <p className="break-all">{row.source}</p>
-            {matches.length > 0 && (
+            {row.overlap && (
               <p className="text-amber-200">
-                {duplicate
-                  ? m.v_hc_exists()
-                  : m.v_hc_conflict({
-                      times: matches
-                        .map((a) => formatDuration(a.durationSeconds))
-                        .join(", "),
-                    })}
+                {m.v_hc_overlap({
+                  source:
+                    row.overlap.source === "phone"
+                      ? m.v_hc_phone()
+                      : row.overlap.source.toUpperCase(),
+                  duration: formatDuration(row.overlap.seconds),
+                })}
+              </p>
+            )}
+            {(duplicate || (matches.length > 0 && !row.overlap)) && (
+              <p className="text-amber-200">
+                {row.alreadySaved
+                  ? m.v_hc_processed()
+                  : duplicate
+                    ? m.v_hc_exists()
+                    : m.v_hc_conflict({
+                        times: matches
+                          .map((a) => formatDuration(a.durationSeconds))
+                          .join(", "),
+                      })}
               </p>
             )}
             {!duplicate && (
@@ -134,7 +157,7 @@ export function HealthSessions({ planner }: { planner: PlannerApi }) {
               >
                 <SessionEffort disabled={busy} />
                 <Button type="submit" disabled={busy} variant="outline">
-                  {matches.length ? m.v_hc_other() : m.v_hc_add()}
+                  {conflict ? m.v_hc_other() : m.v_hc_add()}
                 </Button>
               </form>
             )}
