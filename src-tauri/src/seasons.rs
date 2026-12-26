@@ -147,7 +147,7 @@ fn query(
     let mut stmt = db
         .prepare(&format!(
             "WITH journal AS ({})
-             SELECT local_date, CASE WHEN origin = 'fit' THEN activity_id END, distance_m, duration_seconds
+             SELECT local_date, CASE WHEN origin != 'manual' THEN activity_id END, distance_m, duration_seconds
              FROM journal WHERE sport = ?1 AND local_date <= ?2 ORDER BY 1,2",
             crate::storage::activities::TRAINING_SESSIONS
         ))

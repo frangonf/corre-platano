@@ -112,13 +112,19 @@ pub enum DuplicateResolution {
 /// One session per accepted import or active manual entry. Keep pending candidates
 /// in the library for review, outside the journal used for training decisions.
 pub(crate) const TRAINING_SESSIONS: &str = "
-    SELECT a.id AS activity_id, 'fit' AS origin, s.local_date, NULL AS local_time,
-           s.sport, s.distance_m, s.timer_seconds AS duration_seconds, a.session_rpe, a.note
+    SELECT a.id AS activity_id, CASE
+             WHEN s.parser_version LIKE 'gpx-%' THEN 'gpx'
+             WHEN s.parser_version LIKE 'tcx-%' THEN 'tcx'
+             WHEN s.parser_version LIKE 'phone-recording/%' THEN 'phone'
+             ELSE 'fit' END AS origin,
+           s.local_date, NULL AS local_time, s.sport, s.distance_m,
+           coalesce(s.timer_seconds,s.elapsed_seconds) AS duration_seconds, a.session_rpe, a.note,
+           s.start_time_utc, s.end_time_utc, s.local_date_source_json
     FROM activities a JOIN source_sessions s ON s.id = a.selected_source_session_id
     WHERE a.library_status = 'active' AND a.duplicate_status = 'clear'
       AND NOT EXISTS(SELECT 1 FROM activity_removals r WHERE r.activity_id = a.id)
     UNION ALL
-    SELECT id, 'manual', local_date, local_time, sport, distance_m, duration_seconds, session_rpe, note
+    SELECT id, 'manual', local_date, local_time, sport, distance_m, duration_seconds, session_rpe, note, NULL, NULL, NULL
     FROM manual_activities WHERE removed = 0 AND replaced = 0";
 
 impl LibraryStorage {

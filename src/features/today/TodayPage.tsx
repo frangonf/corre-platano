@@ -174,7 +174,7 @@ export function TodayPage({
     );
   const next = due[0];
   const recorded = calendar?.actualActivities.filter(
-    (a) => a.localDate === today && a.origin === "fit",
+    (a) => a.localDate === today && a.origin !== "manual",
   );
   const possible = recorded?.find(
     (a) =>
