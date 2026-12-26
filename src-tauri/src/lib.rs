@@ -6,6 +6,7 @@ pub mod coach;
 pub mod commands;
 pub mod credentials;
 mod encrypted;
+pub mod execution;
 pub mod import;
 mod inbox;
 mod insights;
