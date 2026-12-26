@@ -16,15 +16,19 @@ type Status =
       elapsedMs: number;
       laps: number;
       gps: boolean;
+      strap?: boolean;
+      bpm?: number;
+      rr?: boolean;
       speedMps?: number;
       accuracyM?: number;
     };
 type Request =
   | { action: "status" }
-  | { action: "start"; sport: Sport }
+  | { action: "start"; sport: Sport; sensor?: string }
   | {
       action: "pause" | "resume" | "finish" | "lap" | "save" | "discard";
       id: string;
+      sensor?: string;
     };
 
 const key = ["phone-recording"];
@@ -39,6 +43,19 @@ export function PhoneRecorder({
 }) {
   const client = useQueryClient();
   const [expanded, show] = useState(false);
+  const [selected, select] = useState("");
+  const sensor = selected ? { sensor: selected } : {};
+  const devices = useMutation({
+    mutationFn: () =>
+      invoke<{ devices: { id: string; name: string }[] }>("phone_recording", {
+        request: { action: "devices" },
+      }),
+    networkMode: "always",
+    retry: false,
+    onMutate: () => {
+      select("");
+    },
+  });
   const [discardId, confirm] = useState<string>();
   const status = useQuery({
     queryKey: key,
@@ -61,6 +78,10 @@ export function PhoneRecorder({
     },
     onSuccess: async (next) => {
       client.setQueryData(key, next);
+      if (next.state !== "interrupted") {
+        select("");
+        devices.reset();
+      }
       if (next.state === "idle" && next.activityId) {
         await client.invalidateQueries();
         onSaved(next.activityId);
@@ -68,7 +89,7 @@ export function PhoneRecorder({
     },
     onError: () => void status.refetch(),
   });
-  const busy = action.isPending;
+  const busy = action.isPending || devices.isPending;
   const draft = status.data;
   const active = draft && draft.state !== "idle" ? draft : undefined;
   const open = expanded || Boolean(active);
@@ -107,6 +128,47 @@ export function PhoneRecorder({
       {open && !draft && status.isPending && (
         <p role="status">{m.common_loading()}</p>
       )}
+      {open && (draft?.state === "idle" || draft?.state === "interrupted") && (
+        <div className="mb-3">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => devices.mutate()}
+          >
+            {m.phone_devices()}
+          </Button>
+          {devices.isError && (
+            <p role="alert" className="my-2 text-amber-200">
+              {m.phone_strap_error()}
+            </p>
+          )}
+          {devices.data &&
+            (devices.data.devices.length ? (
+              <>
+                <p className="my-2 text-stone-300">{m.phone_strap_help()}</p>
+                <label className="grid gap-1">
+                  {m.phone_select()}
+                  <select
+                    className="min-h-11 w-full min-w-0 rounded-xl bg-stone-950 px-2"
+                    value={selected}
+                    disabled={busy}
+                    onChange={(e) => select(e.target.value)}
+                  >
+                    <option value="">{m.phone_without()}</option>
+                    {devices.data.devices.map((d, i) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name || m.phone_unknown({ number: i + 1 })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <p className="my-2 text-stone-300">{m.phone_no_strap()}</p>
+            ))}
+        </div>
+      )}
       {open && draft?.state === "idle" && (
         <>
           <p className="mb-3 text-stone-300">{m.phone_help()}</p>
@@ -115,7 +177,7 @@ export function PhoneRecorder({
               type="button"
               disabled={busy}
               onClick={() =>
-                action.mutate({ action: "start", sport: "running" })
+                action.mutate({ action: "start", sport: "running", ...sensor })
               }
             >
               {m.phone_run()}
@@ -125,7 +187,7 @@ export function PhoneRecorder({
               variant="outline"
               disabled={busy}
               onClick={() =>
-                action.mutate({ action: "start", sport: "walking" })
+                action.mutate({ action: "start", sport: "walking", ...sensor })
               }
             >
               {m.phone_walk()}
@@ -160,6 +222,16 @@ export function PhoneRecorder({
                     ? m.phone_running()
                     : m.phone_searching()}
           </p>
+          {active.state === "running" && active.strap && (
+            <p className="mb-2 tabular-nums">
+              {active.bpm == null
+                ? m.phone_hr_gap()
+                : m.chart_point_heart_rate({ value: active.bpm })}
+              {active.rr && (
+                <span className="ml-3 text-stone-300">{m.phone_rr()}</span>
+              )}
+            </p>
+          )}
           {active.state === "running" && active.gps && (
             <div className="mb-3 flex flex-wrap gap-3 text-stone-300">
               {active.accuracyM != null && (
@@ -208,7 +280,7 @@ export function PhoneRecorder({
                 type="button"
                 disabled={busy}
                 onClick={() =>
-                  action.mutate({ action: "resume", id: active.id })
+                  action.mutate({ action: "resume", id: active.id, ...sensor })
                 }
               >
                 {m.phone_resume()}

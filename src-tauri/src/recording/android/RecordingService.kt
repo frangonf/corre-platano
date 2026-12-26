@@ -44,6 +44,12 @@ class RecordingService : Service(), LocationListener {
             result.put("elapsedMs",offset)
             result.put("laps",journal.laps)
             result.put("gps",service?.hasFix() == true)
+            val strap = service?.strap
+            result.put("strap",strap != null)
+            strap?.current?.let {
+                result.put("bpm",it.bpm)
+                result.put("rr",it.rr)
+            }
             if (service?.hasFix() == true) {
                 result.put("accuracyM",service.accuracy)
                 result.put("speedMps",service.speed)
@@ -64,6 +70,11 @@ class RecordingService : Service(), LocationListener {
                         return@post
                     }
                     check(pending == null)
+                    if (action == "devices") {
+                        check(current == null)
+                        invoke.resolve(PairedStraps.list(context))
+                        return@post
+                    }
                     if (action == "start") check(journal == null)
                     else check(journal != null && request.getString("id") == journal.id)
                     if (current != null) {
@@ -73,6 +84,8 @@ class RecordingService : Service(), LocationListener {
                         check(journal?.sealed != true)
                         val key = UUID.randomUUID().toString()
                         val intent = Intent(context,RecordingService::class.java).setAction("launch").putExtra("key",key)
+                        val device = PairedStraps.select(request.getString("sensor"))
+                        intent.putExtra("strap",device != null)
                         pending = Pair(key,invoke)
                         try {
                             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
@@ -103,6 +116,7 @@ class RecordingService : Service(), LocationListener {
     }
 
     private lateinit var journal: RecordingJournal
+    private var strap: HeartSensor? = null
     private var lastFix = -1L
     private var accuracy: Float? = null
     private var speed: Float? = null
@@ -127,7 +141,9 @@ class RecordingService : Service(), LocationListener {
                 check(notifications.areNotificationsEnabled())
                 val first = notification(null)
                 if (Build.VERSION.SDK_INT >= 29) {
-                    startForeground(NOTIFICATION,first,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+                    val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or if (intent?.getBooleanExtra("strap",false) == true)
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+                    startForeground(NOTIFICATION,first,types)
                 } else startForeground(NOTIFICATION,first)
             }.isSuccess
             worker.post {
@@ -150,6 +166,8 @@ class RecordingService : Service(), LocationListener {
                         previous.append("resume")
                         previous
                     }
+                    val sensor = PairedStraps.select(request.getString("sensor"))
+                    strap = sensor?.let { HeartSensor(this,worker,it,::heartRate) }
                     live = this
                     listen()
                     refresh()
@@ -209,6 +227,7 @@ class RecordingService : Service(), LocationListener {
                 }
                 if (journal.running && journal.currentOffset-journal.lastOffset >= 5000) journal.append("tick")
                 if (!hasFix() && lastFix >= 0) lostFix()
+                if (journal.running) strap?.checkSignal()
                 refresh()
                 worker.postDelayed(this,5000L)
             } catch (_: Exception) {
@@ -219,13 +238,25 @@ class RecordingService : Service(), LocationListener {
 
     private fun listen() {
         check(checkSelfPermission(ACCESS_FINE_LOCATION) == 0)
+        strap?.connect()
         listeningSince = SystemClock.elapsedRealtime()
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,this,worker.looper)
     }
 
     private fun unlisten() {
+        strap?.close()
         runCatching { manager.removeUpdates(this) }
         lastFix = -1
+    }
+
+    private fun heartRate(reading: HeartReading?) {
+        if (live !== this || !journal.running) return
+        try {
+            if (reading == null) journal.append("hrGap")
+            else journal.append("hr",JSONObject().put("bpm",reading.bpm).put("rr",reading.rr))
+        } catch (_: Exception) {
+            shutdown()
+        }
     }
 
     private fun lostFix() {
