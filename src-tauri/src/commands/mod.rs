@@ -9,6 +9,7 @@ pub mod maps;
 pub mod metrics;
 pub mod opened_files;
 pub mod planner;
+pub mod recovery;
 pub mod tracking;
 
 // Keep database reads and sample processing off the WebView event thread.

@@ -76,6 +76,22 @@ pub fn create_readable_export(
     storage: &LibraryStorage,
     destination: &Path,
 ) -> Result<(), BackupError> {
+    write_export(storage, destination, false)
+}
+
+// Called only for a single explicitly opted-in readable export.
+pub(crate) fn create_export_with_recovery(
+    storage: &LibraryStorage,
+    destination: &Path,
+) -> Result<(), BackupError> {
+    write_export(storage, destination, true)
+}
+
+fn write_export(
+    storage: &LibraryStorage,
+    destination: &Path,
+    include_recovery: bool,
+) -> Result<(), BackupError> {
     let guard = storage.mutation_guard()?;
     let live = storage.connection()?;
     if has_active_imports(&live)? {
@@ -193,6 +209,23 @@ pub fn create_readable_export(
     export.json("metrics.json", &reports)?;
     export.json("activity_records.json", &records(&db, "activities")?)?;
     export.json("source_sessions.json", &records(&db, "source_sessions")?)?;
+    if include_recovery {
+        let mut query = db.prepare(
+            "SELECT local_date,updated_at_utc,entry_json FROM recovery_entries ORDER BY local_date",
+        )?;
+        let mut rows = query.query([])?;
+        let mut entries = Vec::new();
+        while let Some(row) = rows.next()? {
+            let entry: Value = serde_json::from_str(&row.get::<_, String>(2)?)
+                .map_err(|_| BackupError::new("invalid recovery entry"))?;
+            entries.push(json!({
+                "localDate":row.get::<_,String>(0)?,
+                "updatedAtUtc":row.get::<_,i64>(1)?,
+                "entry":entry,
+            }));
+        }
+        export.json("recovery.json", &entries)?;
+    }
     export.json("profile.json", &frozen.profile_history()?)?;
     export.json("load_seed.json", &frozen.load_seed("unassigned")?)?;
     export.json(

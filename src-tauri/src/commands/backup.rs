@@ -229,12 +229,17 @@ pub async fn export_library(
     app: tauri::AppHandle,
     library: tauri::State<'_, LibraryRuntime>,
     destination: FilePath,
+    include_recovery: Option<bool>,
 ) -> Result<(), String> {
     write_archive(
         app,
         library,
         destination,
-        backup::create_readable_export,
+        if include_recovery == Some(true) {
+            backup::create_export_with_recovery
+        } else {
+            backup::create_readable_export
+        },
         None,
     )
     .await
