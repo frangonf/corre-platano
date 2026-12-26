@@ -888,7 +888,7 @@ fn old_untyped_seeds_are_visible_but_never_applied_to_either_method() {
     let dir = tempfile::tempdir().unwrap();
     let storage = LibraryStorage::open(dir.path(), "UTC").unwrap();
     let db = rusqlite::Connection::open(storage.database_path()).unwrap();
-    db.execute_batch("DROP TABLE method_load_seeds; DELETE FROM schema_migrations WHERE version>=15;
+    db.execute_batch("DROP TABLE recovery_entries; DROP TABLE method_load_seeds; DELETE FROM schema_migrations WHERE version>=15;
         PRAGMA user_version=14; INSERT INTO load_seeds(effective_date,ctl,atl,created_at_utc) VALUES('2026-01-01',42,17,0);").unwrap();
     drop(db);
     drop(storage);
