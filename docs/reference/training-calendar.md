@@ -33,6 +33,8 @@ One plan can have multiple actuals. Each activity can belong to at most one plan
 
 The app keeps the steps and intensity targets from the first link between a plan and an activity. Editing the plan later leaves that copy intact. For older links, the earliest available copy is the plan at the schema 14 upgrade or when an older link was restored. The app flags those copies because the original may have differed.
 
+New single-session FIT imports can identify watch steps from the lap's workout reference and the corresponding step definitions. The app checks sport, repeat order, step roles when supplied, and prescribed duration or distance against the linked plan. Each occurrence needs its own usable lap. **Watch step** identifies a boundary reported by the watch. It says nothing about whether you met the target. Incomplete or conflicting references fall back to estimates. Older imports keep their original evidence and saved reviews.
+
 The first version of the matching method (`ordered-intervals/v1`) uses these rules.
 
 - Expand repeats in order. Prefer usable watch laps when there is a manual split. Otherwise look for sustained speed changes across three five-second windows on each side. Each change needs at least 0.4 m/s and 20% contrast. Replacing automatic laps requires at least two changes. Pauses and gaps over five seconds break a sample sequence.

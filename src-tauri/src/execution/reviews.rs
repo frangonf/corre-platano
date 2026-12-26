@@ -3,11 +3,11 @@
 use super::{
     Interval, MAX_INTERVALS,
     alignment::{Assignment, align},
-    expand, reconstruct,
+    expand, reconstruct, reconstruct_source,
 };
 use crate::{
     coach::{ConsentCategory, ConsentSnapshot},
-    import::fit::sha256,
+    import::fit::{markers::Marker, sha256},
     library::LibraryRuntime,
     planner::{WorkoutBlock, WorkoutStep, coach_plan_shareable_categories, load_blocks},
     storage::{LibraryStorage, StorageError, bump_dataset_revision, now_utc},
@@ -25,6 +25,7 @@ pub struct Execution {
     pub version: String,
     pub revision: String,
     pub saved: bool,
+    pub watch_conflict: bool,
     pub snapshot_at_link: bool,
     pub steps: Vec<WorkoutStep>,
     pub intervals: Vec<Interval>,
@@ -125,7 +126,7 @@ fn confirmed(matches: Vec<Option<usize>>, n: usize, m: usize) -> Result<Vec<Assi
 fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>> {
     let mut stmt = db.prepare(
         "SELECT l.plan_id,s.id,p.row_revision,a.row_revision,x.blocks_json,x.snapshot_at_link,x.lineage_json,
-                r.revision,r.matches_json,r.intervals_json
+                r.revision,r.matches_json,r.intervals_json,s.raw_fields_json
          FROM plan_actual_links l JOIN plans p ON p.id=l.plan_id
          JOIN execution_prescriptions x ON x.plan_id=l.plan_id AND x.activity_id=l.activity_id
          JOIN activities a ON a.id=l.activity_id
@@ -156,6 +157,7 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
     let revision = sha256(
         &serde_json::to_vec(&(
             VERSION,
+            "watch-steps/v1",
             &plan_id,
             id,
             &session,
@@ -166,6 +168,7 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
         ))
         .map_err(json_error)?,
     );
+    let mut watch_conflict = false;
     let (intervals, assignments) = if saved_revision.is_some() {
         let intervals: Vec<Interval> =
             serde_json::from_str(&row.get::<_, String>(9)?).map_err(json_error)?;
@@ -173,18 +176,57 @@ fn load(db: &Connection, id: &str, saved_only: bool) -> Result<Option<Execution>
         let assignments = confirmed(matches, steps.len(), intervals.len())?;
         (intervals, assignments)
     } else {
-        let intervals = reconstruct(db, &session)?;
-        if intervals.is_empty() {
-            return Ok(None);
+        #[derive(serde::Deserialize)]
+        struct Source {
+            #[serde(rename = "watchStepsV1")]
+            markers: Option<Vec<Marker>>,
         }
-        let assignments = align(&steps, &intervals);
-        (intervals, assignments)
+        let markers = serde_json::from_str::<Source>(&row.get::<_, String>(10)?)
+            .ok()
+            .and_then(|s| s.markers);
+        let mut anchored = None;
+        if let Some(markers) = markers {
+            if markers.len() == steps.len() && markers.iter().zip(&steps).all(|(m, s)| m.agrees(s))
+            {
+                let mut laps = reconstruct_source(db, &session, true)?;
+                if laps.len() == steps.len()
+                    && laps
+                        .iter()
+                        .enumerate()
+                        .all(|(i, l)| l.lap_ordinal == Some(i))
+                {
+                    // A device reports step identity, never target attainment.
+                    for lap in &mut laps {
+                        lap.source = "device".into();
+                    }
+                    let assignments = (0..steps.len())
+                        .map(|i| Assignment {
+                            interval: Some(i),
+                            confidence: "device".into(),
+                        })
+                        .collect();
+                    anchored = Some((laps, assignments));
+                }
+            }
+            watch_conflict = anchored.is_none();
+        }
+        if let Some(pair) = anchored {
+            pair
+        } else {
+            let intervals = reconstruct(db, &session)?;
+            if intervals.is_empty() {
+                return Ok(None);
+            }
+            let assignments = align(&steps, &intervals);
+            (intervals, assignments)
+        }
     };
     Ok(Some(Execution {
         plan_id,
         version: VERSION.into(),
         revision,
         saved: saved_revision.is_some(),
+        watch_conflict,
         snapshot_at_link: row.get(5)?,
         snapshot_lineage: row
             .get::<_, Option<String>>(6)?
@@ -315,23 +357,54 @@ pub(super) mod tests {
     }
 
     pub fn linked() -> (tempfile::TempDir, LibraryStorage, String) {
+        with_file(
+            include_bytes!("../../tests/fixtures/synthetic-autolaps.fit"),
+            400.,
+        )
+    }
+
+    fn with_file(bytes: &[u8], metres: f64) -> (tempfile::TempDir, LibraryStorage, String) {
         let dir = tempfile::tempdir().unwrap();
         let storage = LibraryStorage::open(dir.path(), "UTC").unwrap();
         let id = FitImportService::new(storage.clone())
-            .import_bytes(
-                "work.fit",
-                include_bytes!("../../tests/fixtures/synthetic-autolaps.fit"),
-            )
+            .import_bytes("work.fit", bytes)
             .unwrap()
             .activity_ids
             .remove(0);
         let created = storage
-            .create_plan(&plan(400.), 0, "create-series")
+            .create_plan(&plan(metres), 0, "create-series")
             .unwrap();
         storage
             .link_plan_actual(&created.plan.id, &id, 1, 1, "link-series")
             .unwrap();
         (dir, storage, id)
+    }
+
+    #[test]
+    fn device_indices_resolve_repeated_definitions_before_measuring_attainment() {
+        let bytes = include_bytes!("../../tests/fixtures/synthetic-tagged.fit");
+        let (_dir, storage, id) = with_file(bytes, 400.);
+        let db = storage.connection().unwrap();
+        // Missing the actual target never changes the reported step identity.
+        db.execute("UPDATE laps SET distance_m=50 WHERE ordinal=5", [])
+            .unwrap();
+        let r = review(&db, &id).unwrap().unwrap();
+        assert!(!r.watch_conflict);
+        assert!(r.intervals.iter().all(|i| i.source == "device"));
+        assert_eq!(r.intervals[5].distance_m, Some(50.));
+        assert_eq!(r.assignments[5].interval, Some(5));
+        assert_eq!(r.assignments[5].confidence, "device");
+        let saved = save(&storage, &id, &r.revision, (0..8).map(Some).collect()).unwrap();
+        assert_eq!(saved.intervals[5].source, "device");
+        assert_eq!(saved.assignments[5].confidence, "confirmed");
+
+        let (_dir, storage, id) = with_file(bytes, 800.);
+        let r = review(&storage.connection().unwrap(), &id)
+            .unwrap()
+            .unwrap();
+        assert!(r.watch_conflict);
+        assert!(r.intervals.iter().all(|i| i.source == "samples"));
+        assert_eq!(r.assignments[5].interval, None);
     }
 
     #[test]

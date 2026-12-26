@@ -125,13 +125,18 @@ class SyntheticFitDateTest(unittest.TestCase):
             self.assertEqual(sum(lap[8] for lap in trace[19]), 630000)
             self.assertEqual(trace[18][0][9], 195000)
 
+    def test_tagged_laps_point_to_reused_workout_definitions(self):
+        messages = read_messages((DIRECTORY / "synthetic-tagged.fit").read_bytes())
+        self.assertEqual([r[71] for kind, r in messages if kind == 19], [0, 1, 2, 1, 2, 1, 2, 4])
+        self.assertEqual([r[254] for kind, r in messages if kind == 27], [0, 1, 2, 3, 4])
+
     def test_default_output_stays_identical_and_invalid_dates_fail(self):
         with tempfile.TemporaryDirectory() as directory:
             generator = Path(directory) / GENERATOR.name
             shutil.copyfile(GENERATOR, generator)
             subprocess.run([sys.executable, str(generator)], check=True, capture_output=True)
             for name in ("synthetic-activity.fit", "synthetic-alternative.fit",
-                         "synthetic-intervals.fit", "synthetic-autolaps.fit"):
+                         "synthetic-intervals.fit", "synthetic-autolaps.fit", "synthetic-tagged.fit"):
                 self.assertEqual(
                     (Path(directory) / name).read_bytes(), (DIRECTORY / name).read_bytes()
                 )

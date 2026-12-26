@@ -11,7 +11,7 @@ export type ExecutionStep = Omit<
 };
 
 export type RecordedInterval = {
-  source: "lap" | "samples";
+  source: "lap" | "device" | "samples";
   lapOrdinal: number | null;
   startSeconds: number;
   endSeconds: number;
@@ -26,12 +26,13 @@ export type Execution = {
   version: string;
   revision: string;
   saved: boolean;
+  watchConflict?: boolean;
   snapshotAtLink: boolean;
   steps: ExecutionStep[];
   intervals: RecordedInterval[];
   assignments: {
     interval: number | null;
-    confidence: "likely" | "uncertain" | "unmatched" | "confirmed";
+    confidence: "device" | "likely" | "uncertain" | "unmatched" | "confirmed";
   }[];
 };
 
