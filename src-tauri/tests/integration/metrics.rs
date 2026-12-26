@@ -268,6 +268,20 @@ fn synthetic_gaps_and_distance_residual_gate_derived_metrics() {
         .expect("session exists");
     data.profile = Some(baseline_profile());
 
+    for last in [1_200, 2_399] {
+        let mut partial = data.clone();
+        for sample in &mut partial.samples[last + 1..] {
+            sample.heart_rate_bpm = None;
+        }
+        let cost = activity_metrics(&partial).cardiac_cost;
+        assert_eq!(cost.value, None);
+        assert_eq!(cost.coverage.unwrap().covered_seconds, last as f64);
+        assert!(
+            cost.quality_flags
+                .contains(&corre_platano_lib::metrics::MetricQualityFlag::InsufficientCoverage)
+        );
+    }
+
     // One hundred missing starting speeds remove 100 seconds from the first
     // 1,200-second half, but leave 2,300/2,400 seconds overall (> 95%).
     for (index, sample) in data.samples.iter_mut().enumerate() {
