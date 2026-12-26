@@ -40,6 +40,7 @@ export function SettingsPage({
   const [workspaceError, setWorkspaceError] = useState<string>();
 
   const [busy, setBusy] = useState(false);
+  const [libraryVersion, setLibraryVersion] = useState(0);
   const secret = useRef<HTMLInputElement>(null);
   const repeated = useRef<HTMLInputElement>(null);
   async function encrypted(action: "create" | "restore" | "check") {
@@ -93,6 +94,8 @@ export function SettingsPage({
       );
       setWorkspaceError(undefined);
       if (action === "restore") {
+        // Pending note reviews and pairing choices belong to the old library.
+        setLibraryVersion((version) => version + 1);
         await queryClient.invalidateQueries();
       }
       return true;
@@ -224,7 +227,7 @@ export function SettingsPage({
                 {m.settings_workspace_export_button()}
               </Button>
             </div>
-            <Nearby disabled={busy} />
+            <Nearby key={libraryVersion} disabled={busy} setBusy={setBusy} />
             <div className="panel space-y-3 border-amber-300/30">
               <h2 className="font-bold">{m.ux_replacement()}</h2>
               <p className="text-sm text-stone-300">
