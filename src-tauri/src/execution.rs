@@ -2,6 +2,7 @@
 //! Coordinates are elapsed seconds from the source session start. Active
 //! time, where known, is a separate quantity and drives duration and pace.
 pub mod alignment;
+pub mod boundaries;
 pub mod history;
 pub mod reviews;
 use crate::{
@@ -129,56 +130,15 @@ fn reconstruct_source(
         return Ok(laps);
     }
 
-    // Reuse the metrics engine's pause policy. Resolve just the timer windows
-    // here so matching samples against them takes a single ordered scan.
-    let mut timers = db.prepare(
-        "SELECT timestamp_utc, event_type FROM timer_events
-         WHERE source_session_id = ?1 AND event = 'timer' AND event_type IS NOT NULL
-         ORDER BY ordinal",
-    )?;
-    let events = timers
-        .query_map([session_id], |r| {
-            Ok(MetricTimerEvent {
-                timestamp_utc: r.get(0)?,
-                event_type: r.get(1)?,
-            })
-        })?
-        .take(MAX_EVENTS + 1)
-        .collect::<Result<Vec<_>, _>>()?;
-    if events.len() > MAX_EVENTS {
+    let Some(recording) = recording(db, session_id, start, end, timer, elapsed)? else {
         return Ok(laps);
-    }
-    let timeline = build_timeline(&[], &events, start, end, timer, elapsed);
-    if !timeline.resolved
-        || !timer.is_some_and(|s| (s - timeline.active_seconds).abs() <= TIMER_TOLERANCE_SECONDS)
-    {
-        return Ok(laps);
-    }
-
-    let mut statement = db.prepare(
-        "SELECT timestamp_utc, speed_mps, distance_m, heart_rate_bpm FROM samples
-         WHERE source_session_id = ?1 ORDER BY timestamp_utc, ordinal",
-    )?;
-    let samples = statement.query_map([session_id], |r| {
-        Ok(Sample {
-            time: r.get(0)?,
-            speed: r.get(1)?,
-            distance: r.get(2)?,
-            hr: r
-                .get::<_, Option<f64>>(3)?
-                .filter(|v| *v > 0.0 && *v < 255.0),
-        })
-    })?;
-    let mut windows = timeline.running_intervals.iter().peekable();
+    };
+    let mut windows = recording.windows.iter().peekable();
     let mut previous: Option<Sample> = None;
     let mut run = Vec::new();
     let mut observed = Vec::new();
     let mut changes = 0;
-    for (index, row) in samples.enumerate() {
-        if index >= MAX_SAMPLES {
-            return Ok(laps);
-        }
-        let sample = row?;
+    for sample in recording.samples {
         let Some(a) = previous.replace(sample) else {
             continue;
         };
@@ -204,6 +164,74 @@ fn reconstruct_source(
     } else {
         Ok(laps)
     }
+}
+
+struct Recording {
+    start: i64,
+    windows: Vec<crate::metrics::timeline::RunningInterval>,
+    samples: Vec<Sample>,
+}
+
+fn recording(
+    db: &Connection,
+    session_id: &str,
+    start: i64,
+    end: i64,
+    timer: Option<f64>,
+    elapsed: Option<f64>,
+) -> Result<Option<Recording>, StorageError> {
+    // Reuse the metrics engine's pause policy. Resolve just the timer windows
+    // here so matching samples against them takes a single ordered scan.
+    let mut timers = db.prepare(
+        "SELECT timestamp_utc, event_type FROM timer_events
+         WHERE source_session_id = ?1 AND event = 'timer' AND event_type IS NOT NULL
+         ORDER BY ordinal",
+    )?;
+    let events = timers
+        .query_map([session_id], |r| {
+            Ok(MetricTimerEvent {
+                timestamp_utc: r.get(0)?,
+                event_type: r.get(1)?,
+            })
+        })?
+        .take(MAX_EVENTS + 1)
+        .collect::<Result<Vec<_>, _>>()?;
+    if events.len() > MAX_EVENTS {
+        return Ok(None);
+    }
+    let timeline = build_timeline(&[], &events, start, end, timer, elapsed);
+    if !timeline.resolved
+        || !timer.is_some_and(|s| (s - timeline.active_seconds).abs() <= TIMER_TOLERANCE_SECONDS)
+    {
+        return Ok(None);
+    }
+
+    let mut statement = db.prepare(
+        "SELECT timestamp_utc, speed_mps, distance_m, heart_rate_bpm FROM samples
+         WHERE source_session_id = ?1 ORDER BY timestamp_utc, ordinal",
+    )?;
+    let samples = statement.query_map([session_id], |r| {
+        Ok(Sample {
+            time: r.get(0)?,
+            speed: r.get(1)?,
+            distance: r.get(2)?,
+            hr: r
+                .get::<_, Option<f64>>(3)?
+                .filter(|v| *v > 0.0 && *v < 255.0),
+        })
+    })?;
+
+    let samples = samples
+        .take(MAX_SAMPLES + 1)
+        .collect::<Result<Vec<_>, _>>()?;
+    if samples.len() > MAX_SAMPLES {
+        return Ok(None);
+    }
+    Ok(Some(Recording {
+        start,
+        windows: timeline.running_intervals,
+        samples,
+    }))
 }
 
 #[derive(Clone, Copy)]

@@ -218,3 +218,120 @@ it("retries a failed read and shows heart-rate zones only as targets", async () 
   );
   expect(invoke).toHaveBeenCalledTimes(2);
 });
+
+it("previews a split, undoes it and submits only the accepted elapsed boundaries", async () => {
+  const edited = [
+    {
+      ...review.intervals[0],
+      source: "edited",
+      endSeconds: 50,
+      lapOrdinal: null,
+      timerSeconds: 50,
+      distanceM: 200,
+    },
+    {
+      ...review.intervals[0],
+      source: "edited",
+      startSeconds: 50,
+      lapOrdinal: null,
+      timerSeconds: 60,
+      distanceM: 200,
+    },
+    review.intervals[1],
+  ];
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(review)
+    .mockResolvedValueOnce(edited)
+    .mockResolvedValueOnce(edited)
+    .mockResolvedValueOnce({
+      ...review,
+      saved: true,
+      revision: "saved",
+      intervals: edited,
+      assignments: [
+        { confidence: "confirmed", interval: 0 },
+        { confidence: "confirmed", interval: 2 },
+      ],
+      assessments: [
+        { delta: -200, observedSeconds: 48, inRangeSeconds: 40 },
+        { delta: 2, observedSeconds: null, inRangeSeconds: null },
+      ],
+    });
+  await openReview();
+  fireEvent.click(await screen.findByText(m.execution_boundaries()));
+  const field = await screen.findByLabelText(m.execution_boundary_time());
+  const ranges = [
+    [0, 50],
+    [50, 110],
+    [110, 172],
+  ];
+  const apply = () => {
+    fireEvent.change(field, { target: { value: "50" } });
+    fireEvent.click(screen.getByText(m.execution_preview()));
+  };
+  apply();
+  const undo = await screen.findByText(m.execution_undo_boundary());
+  expect(invoke).toHaveBeenLastCalledWith("preview_workout_intervals", {
+    activityId: "run",
+    expectedRevision: "first",
+    ranges,
+  });
+  fireEvent.click(undo);
+  expect(screen.queryByText(m.execution_undo_boundary())).toBeNull();
+  expect(invoke).toHaveBeenCalledTimes(2);
+  apply();
+  await screen.findByText(m.execution_undo_boundary());
+  fireEvent.click(screen.getByText(m.execution_save()));
+  await screen.findByText(m.execution_saved());
+  expect(invoke).toHaveBeenLastCalledWith("save_workout_execution", {
+    activityId: "run",
+    expectedRevision: "first",
+    ranges,
+    matches: [0, 2],
+  });
+  expect(
+    screen.getByText(
+      m.execution_in_range({ inside: "0:40", observed: "0:48", total: "0:50" }),
+    ),
+  ).toBeVisible();
+  expect(screen.getByText(m.execution_range_unknown())).toBeVisible();
+});
+
+it("clears the second assignment on merge and blocks stale previews", async () => {
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(review)
+    .mockResolvedValueOnce([
+      { ...review.intervals[0], endSeconds: 172, source: "edited" },
+    ])
+    .mockRejectedValueOnce("stale_execution");
+  await openReview();
+  fireEvent.click(await screen.findByText(m.execution_boundaries()));
+  const mode = await screen.findByLabelText(m.execution_action());
+  fireEvent.change(mode, { target: { value: "merge" } });
+  fireEvent.click(screen.getByText(m.execution_preview()));
+  await screen.findByText(m.execution_undo_boundary());
+  expect(invoke).toHaveBeenLastCalledWith("preview_workout_intervals", {
+    activityId: "run",
+    expectedRevision: "first",
+    ranges: [[0, 172]],
+  });
+  expect(screen.getByText(m.execution_no_match())).toBeVisible();
+  fireEvent.click(screen.getByText(m.execution_undo_boundary()));
+  fireEvent.change(mode, { target: { value: "move" } });
+  fireEvent.change(screen.getByLabelText(m.execution_boundary_time()), {
+    target: { value: "120" },
+  });
+  fireEvent.click(screen.getByText(m.execution_preview()));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    m.execution_stale(),
+  );
+  expect(invoke).toHaveBeenLastCalledWith("preview_workout_intervals", {
+    activityId: "run",
+    expectedRevision: "first",
+    ranges: [
+      [0, 120],
+      [120, 172],
+    ],
+  });
+  expect(screen.queryByText(m.execution_save())).toBeNull();
+});
