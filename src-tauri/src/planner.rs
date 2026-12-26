@@ -942,6 +942,7 @@ impl LibraryStorage {
                  VALUES(?1, ?2, ?3)",
                 params![plan_id, id, now],
             )?;
+            crate::execution::capture(&transaction, plan_id, &id, true)?;
         }
         let calendar_revision = current_revision + 1;
         transaction.execute(
@@ -1182,6 +1183,7 @@ impl LibraryStorage {
                     StorageError::from(error)
                 }
             })?;
+        crate::execution::capture(&transaction, plan_id, activity_id, true)?;
         let (definition_id, local_date, local_time, sport, title, notes, target_rpe):
             LinkedPlanRow = transaction.query_row(
             "SELECT workout_definition_id, local_date, local_time, sport, title, notes, target_rpe
@@ -1782,6 +1784,7 @@ impl LibraryStorage {
                      VALUES(?1, ?2, ?3)",
                     params![plan_id, activity_id, now],
                 )?;
+                crate::execution::capture(&transaction, &plan_id, &activity_id, false)?;
             }
             PlannerInverse::RestorePlan {
                 plan_id,
@@ -1880,6 +1883,7 @@ impl LibraryStorage {
                          VALUES(?1, ?2, ?3)",
                         params![plan_id, activity_id, now],
                     )?;
+                    crate::execution::capture(&transaction, &plan_id, &activity_id, false)?;
                 }
             }
             PlannerInverse::RemoveManualActivity {
@@ -3116,6 +3120,7 @@ fn apply_coach_batch_inverse(
                          VALUES(?1, ?2, ?3)",
                         params![plan_id, activity_id, now],
                     )?;
+                    crate::execution::capture(transaction, &plan_id, &activity_id, false)?;
                 }
             }
             _ => {
@@ -3598,7 +3603,7 @@ fn insert_blocks(
     Ok(output)
 }
 
-fn load_blocks(
+pub(crate) fn load_blocks(
     connection: &rusqlite::Connection,
     definition_id: &str,
 ) -> Result<Vec<WorkoutBlock>, StorageError> {
