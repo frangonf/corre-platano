@@ -51,7 +51,7 @@ fn adding_phase_ranges_preserves_a_v12_schedule() {
     let db = rusqlite::Connection::open(dir.path().join("library.sqlite3")).unwrap();
     db.execute_batch(
         "DROP TABLE planning_phases;
-         DELETE FROM schema_migrations WHERE version=13;
+         DELETE FROM schema_migrations WHERE version>=13;
          PRAGMA user_version=12;
          INSERT INTO planning_days_off VALUES(5);
          UPDATE planning_context SET key_dates_json='[\"2027-01-03 River\"]', row_revision=9;",

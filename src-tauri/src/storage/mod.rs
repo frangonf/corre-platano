@@ -18,7 +18,7 @@ use std::{
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _, params};
 use sha2::{Digest as _, Sha256};
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 13;
+pub const CURRENT_SCHEMA_VERSION: i64 = 14;
 const APPLICATION_ID: i64 = 0x4350_4C54;
 const MIGRATION_1: &str = include_str!("../../migrations/0001_s1_library.sql");
 const MIGRATION_2: &str = include_str!("../../migrations/0002_s2_metrics.sql");
@@ -31,6 +31,7 @@ const MIGRATION_8: &str = include_str!("../../migrations/0008_s7_coach.sql");
 const MIGRATION_9: &str = include_str!("../../migrations/0009_coach_verified_lineage.sql");
 const MIGRATION_10: &str = include_str!("../../migrations/0010_coach_plan_lineage.sql");
 const MIGRATION_11: &str = include_str!("../../migrations/0011_legacy_coach_provenance.sql");
+const MIGRATION_14: &str = include_str!("../../migrations/0014_execution.sql");
 const MIGRATION_13: &str = include_str!("../../migrations/0013_planning_phases.sql");
 const MIGRATION_12: &str = include_str!("../../migrations/0012_planning_days_off.sql");
 
@@ -310,7 +311,8 @@ impl LibraryStorage {
                 10 => sha256(MIGRATION_10.as_bytes()),
                 11 => sha256(MIGRATION_11.as_bytes()),
                 12 => sha256(MIGRATION_12.as_bytes()),
-                _ => sha256(MIGRATION_13.as_bytes()),
+                13 => sha256(MIGRATION_13.as_bytes()),
+                _ => sha256(MIGRATION_14.as_bytes()),
             };
             if checksum.as_deref() != Some(&expected) {
                 return Err(StorageError::new("database migration checksum mismatch"));
@@ -481,6 +483,18 @@ impl LibraryStorage {
                 params![sha256(MIGRATION_13.as_bytes()), now_utc()],
             )?;
             transaction.pragma_update(None, "user_version", 13)?;
+            transaction.commit()?;
+        }
+        if version <= 13 {
+            let transaction = connection.transaction()?;
+            transaction.execute_batch(MIGRATION_14)?;
+            // Legacy links only tell us what the plan looks like today.
+            crate::execution::backfill(&transaction)?;
+            transaction.execute(
+                "INSERT INTO schema_migrations(version, name, checksum, applied_at_utc) VALUES(14, 'execution', ?1, ?2)",
+                params![sha256(MIGRATION_14.as_bytes()), now_utc()],
+            )?;
+            transaction.pragma_update(None, "user_version", 14)?;
             transaction.commit()?;
         }
         Self::validate_history(connection, CURRENT_SCHEMA_VERSION)?;

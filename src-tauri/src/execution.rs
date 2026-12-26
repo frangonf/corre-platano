@@ -2,6 +2,7 @@
 //! Coordinates are elapsed seconds from the source session start. Active
 //! time, where known, is a separate quantity and drives duration and pace.
 pub mod alignment;
+pub mod reviews;
 use crate::{
     metrics::{
         MetricTimerEvent,
@@ -10,6 +11,8 @@ use crate::{
     planner::{WorkoutBlock, WorkoutStep},
     storage::StorageError,
 };
+pub use reviews::{Execution, review, save, saved_execution};
+pub(crate) use reviews::{backfill, capture};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
