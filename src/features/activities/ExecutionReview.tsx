@@ -32,9 +32,11 @@ function target(step: ExecutionStep) {
 
 function source(interval: RecordedInterval) {
   const label =
-    interval.source === "lap" && interval.lapOrdinal != null
-      ? m.activities_lap_number({ number: interval.lapOrdinal + 1 })
-      : m.execution_samples();
+    interval.source === "device" && interval.lapOrdinal != null
+      ? m.execution_device_lap({ number: interval.lapOrdinal + 1 })
+      : interval.source === "lap" && interval.lapOrdinal != null
+        ? m.activities_lap_number({ number: interval.lapOrdinal + 1 })
+        : m.execution_samples();
   return (
     label +
     " · " +
@@ -159,6 +161,9 @@ function IntervalEditor({
 
   return (
     <>
+      {execution.watchConflict && (
+        <p className="mb-2 text-amber-200">{m.execution_watch_conflict()}</p>
+      )}
       {!execution.snapshotAtLink && (
         <p className="mb-2 text-amber-200">{m.execution_legacy()}</p>
       )}
@@ -181,6 +186,7 @@ function IntervalEditor({
             match !== assignment.interval
               ? m.execution_changed()
               : {
+                  device: m.execution_device,
                   likely: m.execution_likely,
                   uncertain: m.execution_uncertain,
                   unmatched: execution.saved
