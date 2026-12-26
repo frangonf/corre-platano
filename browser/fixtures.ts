@@ -344,3 +344,101 @@ export function responses(empty: boolean, review: boolean) {
     },
   };
 }
+
+// Five of six planned 800s have usable splits. The missing sixth must not
+// become zero, and paired comparisons must include the longer recoveries.
+export function reviewedReps() {
+  const data = responses(false, true);
+  Object.assign(data.planner_calendar.actualActivities[0], {
+    linkedPlanId: "recorded",
+  });
+  const plan = data.planner_calendar.plans.find((p) => p.id === "recorded")!;
+  const steps = Array.from({ length: 6 }, (_, i) => [
+    { id: "work-" + i, role: "work", targetKind: "distance", targetValue: 800 },
+    {
+      id: "rest-" + i,
+      role: "recovery",
+      targetKind: "duration",
+      targetValue: 60,
+    },
+  ]).flat();
+  Object.assign(plan, {
+    status: "completed",
+    blocks: [{ id: "repeats", steps }],
+  });
+  const pairs = Array.from({ length: 5 }, (_, i) => ({
+    number: i + 1,
+    current: {
+      seconds: 206.4,
+      metres: 800,
+      pace: 258,
+      hr: i === 1 || i === 4 ? null : 155,
+    },
+    earlier: { seconds: 210.4, metres: 800, pace: 263, hr: 153 },
+  }));
+  const intervals = pairs.flatMap(({ current }, i) => [
+    {
+      source: "device",
+      lapOrdinal: i * 2,
+      startSeconds: 297 * i,
+      endSeconds: 297 * i + 207,
+      timerSeconds: current.seconds,
+      distanceM: 800,
+      paceSecondsPerKm: current.pace,
+      heartRateBpm: current.hr,
+    },
+    {
+      source: "device",
+      lapOrdinal: i * 2 + 1,
+      startSeconds: 297 * i + 207,
+      endSeconds: 297 * (i + 1),
+      timerSeconds: 90,
+      distanceM: 150,
+      paceSecondsPerKm: 600,
+      heartRateBpm: 130,
+    },
+  ]);
+  Object.assign(data.workout_execution, {
+    saved: true,
+    revision: "confirmed",
+    steps,
+    intervals,
+    assignments: steps.map((_, i) =>
+      i < intervals.length
+        ? { interval: i, confidence: "confirmed" }
+        : { interval: null, confidence: "unmatched" },
+    ),
+  });
+  const recovery = {
+    count: 4,
+    currentMean: 90,
+    earlierMean: 60,
+    meanDelta: 30,
+  };
+  Object.assign(data.workout_execution_history.current, {
+    matchedWork: 5,
+    totalWork: 6,
+    paceSecondsPerKm: null,
+    firstPace: 258,
+    lastPace: null,
+  });
+  Object.assign(data.workout_execution_history.earlier[0], {
+    matchedWork: 6,
+    totalWork: 6,
+    paceSecondsPerKm: 263,
+    firstPace: 263,
+    lastPace: 263,
+    comparison: {
+      pairs,
+      currentPace: 258,
+      earlierPace: 263,
+      paceDelta: -5,
+      activeRecovery: recovery,
+      elapsedRecovery: recovery,
+      currentHr: 3,
+      earlierHr: 5,
+      differentSources: false,
+    },
+  });
+  return data;
+}

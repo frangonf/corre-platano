@@ -414,6 +414,7 @@ function IntervalEditor({
         <ExecutionHistory
           activityId={activityId}
           revision={execution.revision}
+          reload={reload}
         />
       )}
     </>
