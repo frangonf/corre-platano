@@ -267,12 +267,18 @@ pub fn cardiac_cost(
         covered_seconds: covered,
         total_seconds: timeline.active_seconds,
     };
+    // A whole-session distance needs a whole-session numerator. Even a
+    // short dropout would lower the apparent cost if treated as zero beats.
     let mut flags = Vec::new();
-    if coverage.ratio() < MIN_COMMON_COVERAGE {
-        flags.push(MetricQualityFlag::InsufficientCoverage);
-    }
     if timeline.assumed_unpaused {
         flags.push(MetricQualityFlag::AssumedUnpausedTimeline);
+    }
+    if covered != timeline.active_seconds {
+        flags.push(MetricQualityFlag::InsufficientCoverage);
+        let mut result = builder.unavailable(MetricIssue::IncompleteHeartRate);
+        result.coverage = Some(coverage);
+        result.quality_flags = flags;
+        return result;
     }
     builder.value(beats / (distance_m / 1000.0), Some(coverage), flags)
 }
@@ -439,50 +445,50 @@ pub fn duration_efforts(
         .collect()
 }
 
+// With constant speed inside each recorded edge, the distance in a
+// sliding window is piecewise linear. Its maximum occurs when either
+// end touches a sample. Sweep from both directions in linear time.
 fn max_mean_speed(
     intervals: &[super::distance::DistanceInterval],
     duration_seconds: f64,
 ) -> Option<f64> {
-    if intervals.is_empty() {
+    if !duration_seconds.is_finite() || duration_seconds <= 0. {
         return None;
     }
-    // Sliding accumulation over accepted distance intervals: each window
-    // covers `duration_seconds` of accepted time; mean speed is distance
-    // over time within the window (window edges split proportionally).
     let mut best: Option<f64> = None;
-    for start_index in 0..intervals.len() {
-        if intervals[start_index].source == "gap" {
-            continue;
-        }
-        let start_time = intervals[start_index].start_timestamp as f64;
-        let window_end = start_time + duration_seconds;
-        let mut distance = 0.0;
-        let mut time = 0.0;
-        let mut previous_end = intervals[start_index].start_timestamp;
-        for interval in &intervals[start_index..] {
-            if interval.source == "gap" || interval.start_timestamp != previous_end {
-                break;
+    for reversed in [false, true] {
+        let edge = |i: usize| &intervals[if reversed { intervals.len() - 1 - i } else { i }];
+        let dt = |i| (edge(i).end_timestamp - edge(i).start_timestamp) as f64;
+        let (mut first, mut metres, mut seconds) = (0, 0., 0.);
+        for last in 0..intervals.len() {
+            let item = edge(last);
+            let broken = last > first
+                && if reversed {
+                    item.end_timestamp != edge(last - 1).start_timestamp
+                } else {
+                    item.start_timestamp != edge(last - 1).end_timestamp
+                };
+            let gap = item.source == "gap" || dt(last) <= 0.;
+            if broken || gap {
+                first = last + usize::from(gap);
+                metres = 0.;
+                seconds = 0.;
+                if gap {
+                    continue;
+                }
             }
-            let interval_start = interval.start_timestamp as f64;
-            let interval_end = interval.end_timestamp as f64;
-            if interval_start >= window_end {
-                break;
+            seconds += dt(last);
+            metres += item.distance_m;
+            while first < last && seconds - dt(first) >= duration_seconds {
+                seconds -= dt(first);
+                metres -= edge(first).distance_m;
+                first += 1;
             }
-            let clipped_end = interval_end.min(window_end);
-            if clipped_end <= interval_start {
-                continue;
+            if seconds >= duration_seconds {
+                let excess = (seconds - duration_seconds) / dt(first);
+                let speed = (metres - excess * edge(first).distance_m) / duration_seconds;
+                best = Some(best.map_or(speed, |s| s.max(speed)));
             }
-            let fraction = (clipped_end - interval_start) / (interval_end - interval_start);
-            distance += interval.distance_m * fraction;
-            time += clipped_end - interval_start;
-            previous_end = interval.end_timestamp;
-        }
-        if time >= duration_seconds {
-            let speed = distance / time;
-            best = Some(match best {
-                Some(current) if current >= speed => current,
-                _ => speed,
-            });
         }
     }
     best
@@ -491,6 +497,32 @@ fn max_mean_speed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn best_window_can_start_or_finish_between_samples_but_never_cross_a_gap() {
+        let times: Vec<i64> = (0..=60).step_by(5).chain([63]).collect();
+        let mut segments: Vec<_> = times
+            .windows(2)
+            .map(|p| super::super::distance::DistanceInterval {
+                start_timestamp: p[0],
+                end_timestamp: p[1],
+                distance_m: (p[1] - p[0]) as f64 * if p[0] == 0 { 1. } else { 4. },
+                altitude_start_m: None,
+                altitude_end_m: None,
+                source: "recorded",
+            })
+            .collect();
+        assert_eq!(max_mean_speed(&segments, 60.), Some(234. / 60.));
+        segments[0].distance_m = 20.;
+        segments.last_mut().unwrap().distance_m = 0.;
+        assert_eq!(max_mean_speed(&segments, 60.), Some(4.));
+        assert_eq!(max_mean_speed(&segments, 61.), Some(240. / 61.));
+        segments[4].source = "gap";
+        assert_eq!(max_mean_speed(&segments, 60.), None);
+        segments.remove(4);
+        assert_eq!(max_mean_speed(&segments, 60.), None);
+        assert_eq!(max_mean_speed(&segments, 10.), Some(4.));
+    }
 
     #[test]
     fn interval_sweep_matches_all_pair_intersections_with_gaps_and_ties() {

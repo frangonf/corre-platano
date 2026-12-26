@@ -26,7 +26,7 @@ pub const GRADE_VERSION: &str = "1";
 pub const GAP_METHOD: &str = "gap-minetti";
 pub const GAP_VERSION: &str = "1";
 pub const EFFICIENCY_METHOD: &str = "efficiency";
-pub const EFFICIENCY_VERSION: &str = "1";
+pub const EFFICIENCY_VERSION: &str = "2";
 pub const CADENCE_METHOD: &str = "cadence-normalization";
 pub const CADENCE_VERSION: &str = "1";
 pub const RECORDED_PACE_METHOD: &str = "recorded-distance-pace";
@@ -120,6 +120,7 @@ pub enum MetricIssue {
     InvalidHeartRate,
     MissingDistance,
     NoHeartRate,
+    IncompleteHeartRate,
     HalfMissing,
     HalfCoverage,
     HalfHeartRate,
@@ -159,6 +160,7 @@ impl MetricIssue {
             Self::LowCoverage { percent } => return format!("common speed/HR coverage {percent:.1}% below the 95% gate"),
             Self::InvalidHeartRate => "non-positive mean heart rate in the segment",
             Self::MissingDistance => "no identified positive distance for this session",
+            Self::IncompleteHeartRate => "whole-session cardiac cost requires complete active heart-rate coverage",
             Self::NoHeartRate => "no accepted heart-rate intervals for this session",
             Self::HalfMissing => "a segment half has no common speed and heart-rate intervals",
             Self::HalfCoverage => "a segment half is below the 95% common speed/HR coverage gate",
