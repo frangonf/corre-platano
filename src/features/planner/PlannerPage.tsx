@@ -1605,6 +1605,7 @@ function JournalAndTemplates({
               )
               .then(async () => {
                 setStatus(m.planner_template_saved_status());
+                setUndoKey(undefined);
                 await onChanged();
               })
               .catch((reason: unknown) => setError(String(reason)));
@@ -1899,6 +1900,7 @@ function PlanCards({
                           ? m.planner_suggest_empty_status()
                           : m.planner_suggest_found_status(),
                       );
+                      setUndoKey(undefined);
                     })
                     .catch((reason: unknown) => setError(String(reason)))
                 }
@@ -1981,17 +1983,17 @@ function PlanCards({
                   ? ` · ${m.planner_actuals_missing_distance({ count: plan.missingDistanceCount })}`
                   : ""}
               </p>
-              {(plan.durationDeltaSeconds !== undefined ||
-                plan.distanceDeltaM !== undefined) && (
+              {(plan.durationDeltaSeconds != null ||
+                plan.distanceDeltaM != null) && (
                 <p className="text-stone-300">
                   {m.planner_delta_label()}{" "}
-                  {plan.durationDeltaSeconds !== undefined
+                  {plan.durationDeltaSeconds != null
                     ? m.planner_duration_minutes({
                         value: Math.round(plan.durationDeltaSeconds / 60),
                       })
                     : m.common_time_unavailable()}{" "}
                   ·{" "}
-                  {plan.distanceDeltaM !== undefined
+                  {plan.distanceDeltaM != null
                     ? m.common_distance_km({
                         value: formatDecimal(plan.distanceDeltaM / 1_000, 2),
                       })
