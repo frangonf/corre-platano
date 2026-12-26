@@ -46,13 +46,17 @@ await test("disables Android app backups without changing other application attr
   );
   assert.match(hardened, /VIEW_PERMISSION_USAGE/);
   assert.match(hardened, /FOREGROUND_SERVICE_LOCATION/);
+  assert.match(hardened, /FOREGROUND_SERVICE_CONNECTED_DEVICE/);
+  assert.match(hardened, /BLUETOOTH_CONNECT/);
+  assert.match(hardened, /BLUETOOTH" android:maxSdkVersion="30"/);
+  assert.doesNotMatch(hardened, /BLUETOOTH_SCAN|BLUETOOTH_ADVERTISE/);
   assert.match(hardened, /ACCESS_FINE_LOCATION/);
   assert.match(hardened, /ACCESS_COARSE_LOCATION/);
   assert.match(hardened, /POST_NOTIFICATIONS/);
   assert.doesNotMatch(hardened, /ACCESS_BACKGROUND_LOCATION/);
   assert.match(
     hardened,
-    /<service android:name="\.RecordingService" android:exported="false" android:foregroundServiceType="location"/,
+    /<service android:name="\.RecordingService" android:exported="false" android:foregroundServiceType="location\|connectedDevice"/,
   );
   assert.match(hardened, /android:label="@string\/app_name"/);
   assert.match(hardened, /android:allowBackup="false"/);
@@ -377,6 +381,7 @@ await test("configures the generated Android project with native bridges", (cont
     "RecordingService",
     "RecordingJournal",
     "RecorderPlugin",
+    "HeartSensor",
   ]) {
     assert.equal(
       readFileSync(join(dirname(activityPath), name + ".kt"), "utf8"),

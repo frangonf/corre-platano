@@ -54,6 +54,7 @@ enum Event {
 #[derive(Default)]
 struct Point {
     leg: usize,
+    gps_break: bool,
     fix: Option<(i64, i64)>,
     speed: Option<f64>,
     accuracy: Option<f64>,
@@ -84,18 +85,25 @@ fn observations(
     laps: &mut [DecodedLap],
 ) -> (Vec<DecodedSample>, Track) {
     let mut samples = Vec::with_capacity(points.len());
-    let mut previous: Option<(usize, i64, i64, i64)> = None;
+    let mut previous: Option<(i64, i64, i64)> = None;
+    let mut last_leg = None;
     let mut totals = Track::default();
     let mut splits: Vec<Track> = laps.iter().map(|_| Track::default()).collect();
     for (time, mut point) in points {
-        if let (Some((leg, t, y, x)), Some((lat, lon))) = (previous, point.fix)
-            && leg == point.leg
+        // A GPS loss followed by a new fix can fall in the same whole
+        // second. The new fix may start an edge, never finish the old one.
+        let changed_leg = last_leg.is_some_and(|leg| leg != point.leg);
+        if point.gps_break || changed_leg {
+            previous = None;
+        }
+        if let (Some((t, y, x)), Some((lat, lon))) = (previous, point.fix)
             && time - t <= 5
         {
             let dt = time - t;
             let m = haversine_m(y, x, lat, lon);
             if !m.is_finite() || m > 12.0 * dt as f64 {
                 // A teleport invalidates the fix and breaks both adjoining edges.
+                previous = None;
                 point.fix = None;
                 point.speed = None;
             } else {
@@ -119,7 +127,30 @@ fn observations(
                 }
             }
         }
-        previous = point.fix.map(|(lat, lon)| (point.leg, time, lat, lon));
+        // A reboot can make the duration of a pause unknowable. Keep an
+        // explicit missing sample so route and HR consumers cannot bridge the
+        // two legs even if the whole-second timer boundary is coincident.
+        if changed_leg {
+            samples.push(DecodedSample {
+                ordinal: samples.len(),
+                timestamp_utc: time,
+                heart_rate_bpm: None,
+                speed_mps: None,
+                raw_cadence: None,
+                altitude_m: None,
+                position_lat_semicircles: None,
+                position_long_semicircles: None,
+                distance_m: None,
+                step_length_mm: None,
+                raw_fields_json: r#"{"timerBreak":true}"#.into(),
+            });
+        }
+        last_leg = Some(point.leg);
+        // A strap sample (including loss of contact) says nothing about GPS.
+        // Retain the last accepted fix without inventing a position here.
+        if let Some((lat, lon)) = point.fix {
+            previous = Some((time, lat, lon));
+        }
         samples.push(DecodedSample {
             ordinal: samples.len(),
             timestamp_utc: time,
@@ -214,6 +245,13 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<DecodedFit, &'static str> {
             }
             Event::Resume if running.is_none() => {
                 leg += 1;
+                // Do not mix a pre-pause position with a fresh heart-rate
+                // observation when both round into the same second.
+                if let Some(point) = points.get_mut(&time) {
+                    point.hr = None;
+                    point.fix = None;
+                    point.speed = None;
+                }
                 running = Some(time);
                 timer(time, "start");
             }
@@ -235,12 +273,14 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<DecodedFit, &'static str> {
                     && accuracy <= 15.0
                     && (0..=2000).contains(&age)
                     && speed.is_none_or(|s| (0.0..=12.0).contains(&s));
+                sample.gps_break |= !valid;
                 sample.fix = valid.then(|| (semicircles(lat), semicircles(lon)));
                 sample.speed = speed.filter(|_| valid);
             }
             Event::GpsGap => {
                 let sample = points.entry(time).or_default();
                 sample.leg = leg;
+                sample.gps_break = true;
                 sample.fix = None;
                 sample.speed = None;
             }
@@ -249,7 +289,11 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<DecodedFit, &'static str> {
                 sample.leg = leg;
                 sample.hr = (1..=254).contains(&bpm).then_some(bpm);
             }
-            Event::HrGap => points.entry(time).or_default().hr = None,
+            Event::HrGap => {
+                let sample = points.entry(time).or_default();
+                sample.leg = leg;
+                sample.hr = None;
+            }
             _ => return Err(INVALID),
         }
         if matches!(event, Event::Lap | Event::Stop) {
@@ -316,6 +360,68 @@ mod tests {
         )
     }
     #[test]
+    fn interleaved_strap_samples_do_not_change_gps_coverage_or_laps() {
+        let run = |first: &str, second: &str| {
+            let text = stream(&format!(
+                r#"{}{first}
+{{"event":"lap","t":1000}}
+{}{second}
+{}
+{{"event":"stop","t":4000}}"#,
+                fix(0, 0.0),
+                fix(2000, 0.00004),
+                fix(4000, 0.00008)
+            ));
+            decode(text.as_bytes()).unwrap().sessions.remove(0)
+        };
+        let gps = run("", "");
+        let strap = run(
+            r#"
+{"event":"hr","t":1000,"bpm":135}"#,
+            r#"
+{"event":"hrGap","t":3000}"#,
+        );
+        assert!(gps.distance_m.is_some());
+        assert_eq!(gps.distance_m, strap.distance_m);
+        assert_eq!(gps.raw_fields_json, strap.raw_fields_json);
+        assert_eq!(strap.samples[1].heart_rate_bpm, Some(135));
+        assert_eq!(strap.samples[1].position_lat_semicircles, None);
+        assert_eq!(strap.laps.len(), 2);
+        for (a, b) in gps.laps.iter().zip(&strap.laps) {
+            assert!(a.distance_m.is_some());
+            assert_eq!(a.distance_m, b.distance_m);
+            assert_eq!(a.raw_fields_json, b.raw_fields_json);
+        }
+    }
+
+    #[test]
+    fn gps_loss_and_rejected_fixes_still_break_edges() {
+        for barrier in [
+            r#"{"event":"gpsGap","t":1000}"#.to_owned(),
+            r#"{"event":"gpsGap","t":2000}"#.to_owned(),
+            fix(1000, 0.00002).replace("\"age\":200", "\"age\":5000"),
+            fix(1000, 1.0),
+        ] {
+            let text = stream(&format!(
+                r#"{}
+{barrier}
+{{"event":"hr","t":2000,"bpm":135}}
+{}
+{}
+{{"event":"stop","t":4000}}"#,
+                fix(0, 0.0),
+                fix(2100, 0.00004),
+                fix(4000, 0.00008)
+            ));
+            let result = decode(text.as_bytes()).unwrap();
+            let run = &result.sessions[0];
+            assert!(run.distance_m.is_none());
+            let source: serde_json::Value = serde_json::from_str(&run.raw_fields_json).unwrap();
+            assert_eq!(source["gpsCoveredSeconds"], 2);
+        }
+    }
+
+    #[test]
     fn stopped_and_interrupted_time_never_add_motion() {
         let bytes = stream(&format!(
             r#"{}
@@ -354,6 +460,25 @@ mod tests {
         assert_eq!(record.parser_version, VERSION);
     }
 
+    #[test]
+    fn zero_elapsed_interruption_still_breaks_route_continuity() {
+        let bytes = stream(&format!(
+            r#"{}
+{{"event":"interrupted","t":5000}}
+{{"event":"resume","t":5000}}
+{}
+{{"event":"stop","t":7000}}"#,
+            fix(4000, 0.0),
+            fix(6000, 0.5)
+        ));
+        let record = decode(bytes.as_bytes()).unwrap();
+        let s = &record.sessions[0];
+        assert_eq!(s.timer_seconds, Some(7.0));
+        assert_eq!(s.samples.len(), 3);
+        assert!(s.samples[1].position_lat_semicircles.is_none());
+        assert!(s.samples[1].heart_rate_bpm.is_none());
+        assert!(s.distance_m.is_none());
+    }
     #[test]
     fn no_estimate_from_bad_fixes_or_missing_time() {
         for second in [

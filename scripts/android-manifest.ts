@@ -677,6 +677,8 @@ function addPhoneRecorder(manifest: string) {
     "POST_NOTIFICATIONS",
     "FOREGROUND_SERVICE",
     "FOREGROUND_SERVICE_LOCATION",
+    "FOREGROUND_SERVICE_CONNECTED_DEVICE",
+    "BLUETOOTH_CONNECT",
   ]) {
     const name = `android.permission.${permission}`;
     if (!configured.includes(`android:name="${name}"`))
@@ -685,22 +687,41 @@ function addPhoneRecorder(manifest: string) {
         `<uses-permission android:name="${name}" />\n    <application`,
       );
   }
+  if (!configured.includes('android:name="android.permission.BLUETOOTH"'))
+    configured = configured.replace(
+      "<application",
+      '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <application',
+    );
+  if (!configured.includes('android:name="android.hardware.bluetooth_le"'))
+    configured = configured.replace(
+      "<application",
+      '<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />\n    <application',
+    );
   if (!configured.includes('android:name="android.hardware.location.gps"'))
     configured = configured.replace(
       "<application",
       '<uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <application',
     );
+  configured = configured.replace(
+    '<service android:name=".RecordingService" android:exported="false" android:foregroundServiceType="location" />',
+    '<service android:name=".RecordingService" android:exported="false" android:foregroundServiceType="location|connectedDevice" />',
+  );
   if (!configured.includes('android:name=".RecordingService"'))
     configured = configured.replace(
       "</application>",
-      '<service android:name=".RecordingService" android:exported="false" android:foregroundServiceType="location" />\n    </application>',
+      '<service android:name=".RecordingService" android:exported="false" android:foregroundServiceType="location|connectedDevice" />\n    </application>',
     );
   return configured;
 }
 
 // The foreground service outlives the WebView, including during screen lock.
 export function installRecorderSources(directory: string) {
-  const sources = ["RecordingService", "RecordingJournal", "RecorderPlugin"];
+  const sources = [
+    "RecordingService",
+    "RecordingJournal",
+    "RecorderPlugin",
+    "HeartSensor",
+  ];
   const update = (name: string, source: string) => {
     const path = resolve(directory, name + ".kt");
     if (!existsSync(path) || readFileSync(path, "utf8") !== source)
