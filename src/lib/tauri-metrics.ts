@@ -336,6 +336,7 @@ const ISSUE_LABELS = {
   invalid_heart_rate: m.activities_reason_invalid_heart_rate,
   missing_distance: m.activities_reason_missing_distance,
   no_heart_rate: m.activities_reason_no_heart_rate,
+  incomplete_heart_rate: m.activities_reason_incomplete_heart_rate,
   half_missing: m.activities_reason_half_missing,
   half_coverage: m.activities_reason_half_coverage,
   half_heart_rate: m.activities_reason_half_heart_rate,
