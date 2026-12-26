@@ -238,39 +238,21 @@ pub fn zone_distribution(
         if duration <= 0.0 {
             continue;
         }
-        let slope = (end_hr - start_hr) / duration;
-        // Boundaries strictly between the endpoints split the piece using
-        // linear interpolation of HR over time; a boundary value itself
-        // belongs to the zone it closes (explicit inclusion).
-        let (lo_hr, hi_hr) = (start_hr.min(end_hr), start_hr.max(end_hr));
-        let mut crossings: Vec<(f64, f64)> = boundaries
-            .iter()
-            .map(|boundary| *boundary as f64)
-            .filter(|boundary| *boundary > lo_hr && *boundary < hi_hr)
-            .map(|boundary| {
-                let crossing_time = (boundary - start_hr) / slope;
-                (boundary, crossing_time)
-            })
-            .collect();
-        crossings.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-
-        let mut pieces: Vec<(f64, f64)> = Vec::new(); // (duration, hr at piece start)
-        let mut current_time = 0.0;
-        let mut current_hr = start_hr;
-        for (boundary, crossing_time) in crossings {
-            let crossing_time = crossing_time.clamp(0.0, duration);
-            if crossing_time > current_time {
-                pieces.push((crossing_time - current_time, current_hr));
-            }
-            current_time = crossing_time;
-            current_hr = boundary;
+        // A single boundary instant has zero duration. Measure the overlap
+        // of the linear ramp with each zone, independent of direction.
+        if start_hr == end_hr {
+            zones[profile.zone_of(start_hr) - 1] += duration;
+            continue;
         }
-        pieces.push((duration - current_time, current_hr));
-        for (piece_duration, piece_hr) in pieces {
-            if piece_duration > 0.0 {
-                zones[profile.zone_of(piece_hr) - 1] += piece_duration;
-            }
+        let lo = start_hr.min(end_hr);
+        let hi = start_hr.max(end_hr);
+        let mut previous = lo;
+        for (i, boundary) in boundaries.iter().enumerate() {
+            let next = (*boundary as f64).clamp(lo, hi);
+            zones[i] += duration * ((next - previous) / (hi - lo));
+            previous = next;
         }
+        zones[4] += duration * ((hi - previous) / (hi - lo));
     }
     zones
 }
@@ -356,6 +338,31 @@ mod tests {
             zone3_max_bpm: 140,
             zone4_max_bpm: 160,
             cadence_unit: unit,
+        }
+    }
+
+    #[test]
+    fn interpolated_zones_conserve_time_in_both_directions() {
+        use crate::metrics::timeline::{ChannelInterval, build_timeline};
+        let profile = profile(CadenceUnit::Steps);
+        let mut t = build_timeline(&[], &[], 0, 4, Some(4.), Some(4.));
+        let mut ramp = |a, b| {
+            t.hr_intervals = vec![ChannelInterval {
+                start_timestamp: 0,
+                end_timestamp: 4,
+                duration_seconds: 4.,
+                start_value: Some((a, b)),
+            }];
+            zone_distribution(&t, &profile)
+        };
+        assert_eq!(ramp(119., 121.), [0., 2., 2., 0., 0.]);
+        assert_eq!(ramp(121., 119.), [0., 2., 2., 0., 0.]);
+        assert_eq!(ramp(120., 120.), [0., 4., 0., 0., 0.]);
+        assert_eq!(ramp(120., 121.), [0., 0., 4., 0., 0.]);
+        for low in 90..=160 {
+            let a = ramp(low as f64, 179.);
+            assert_eq!(a, ramp(179., low as f64));
+            assert!((a.iter().sum::<f64>() - 4.).abs() < 1e-10);
         }
     }
 
