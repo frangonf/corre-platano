@@ -915,6 +915,9 @@ function SourceSelector({
           queryKey: ["activity-chart", detail.activity.id],
         }),
         queryClient.invalidateQueries({
+          queryKey: ["workout-execution", detail.activity.id],
+        }),
+        queryClient.invalidateQueries({
           queryKey: ["activity-route", detail.activity.id],
         }),
         queryClient.invalidateQueries({ queryKey: ["daily-series"] }),
