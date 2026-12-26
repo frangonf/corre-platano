@@ -288,7 +288,7 @@ mise run clean:mbx
 description = "Build, install and smoke-test the Android app (Maestro journey is Pixel AVD-scoped)"
 run = """
 set -eu
-serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --maestro --print-serial)"
 device_abi="$(node scripts/run-android.ts adb -s "$serial" shell getprop ro.product.cpu.abi)"
 target="$(node scripts/android-build-target.ts "$device_abi")"
 echo "Building Android target $target for $serial ($device_abi)."
@@ -326,7 +326,7 @@ unset ANDROID_SERIAL
 export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
 export CORRE_PLATANO_ANDROID_HEADLESS="${CORRE_PLATANO_ANDROID_HEADLESS:-1}"
 mise run test:android:avd
-serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --maestro --print-serial)"
 ANDROID_SERIAL="$serial" node scripts/run-android.ts maestro test --config .maestro/config.yaml --device "$serial" -e ARCHIVE_ID="S8$(date +%s)" .maestro/flows/archives.yaml
 """
 
@@ -348,15 +348,15 @@ export CORRE_PLATANO_ANDROID_AVD="$(node scripts/android-avd-name.ts)"
 export CORRE_PLATANO_ANDROID_TARGET=x86_64
 unset ANDROID_SERIAL
 mise run test:android:avd
-serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --maestro --print-serial)"
 ANDROID_SERIAL="$serial" node scripts/run-android.ts maestro test --config .maestro/config.yaml --device "$serial" .maestro/flows/opencode-go-probe.yaml
 """
 
 [tasks."test:android:rerun"]
-description = "Rerun the Android smoke flow against the selected installed app"
+description = "Rerun the Android smoke flow on the named Pixel AVD"
 run = """
 set -eu
-serial="$(node scripts/run-android.ts node scripts/android-device.ts --print-serial)"
+serial="$(node scripts/run-android.ts node scripts/android-device.ts --maestro --print-serial)"
 device_date="$(node scripts/run-android.ts adb -s "$serial" shell date +%Y-%m-%d | tr -d '[:space:]')"
 python3 src-tauri/tests/fixtures/generate_synthetic_fit.py --date "$device_date" --output .cache/android/synthetic-activity.fit
 node scripts/run-android.ts adb -s "$serial" push .cache/android/synthetic-activity.fit /sdcard/Download/synthetic-activity.fit
