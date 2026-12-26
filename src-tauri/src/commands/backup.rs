@@ -396,10 +396,13 @@ async fn restore(
     pass: Option<SecretString>,
 ) -> Result<(), String> {
     let storage = library.storage.clone();
-    tauri::async_runtime::spawn_blocking(move || storage.recover_pending_restore())
-        .await
-        .map_err(|error| format!("restore recovery task failed: {error}"))?
-        .map_err(|error| error.to_string())?;
+    let guard = crate::nearby::begin_sync_or_restore()?;
+    let guard = tauri::async_runtime::spawn_blocking(move || {
+        storage.recover_pending_restore().map(|()| guard)
+    })
+    .await
+    .map_err(|error| format!("restore recovery task failed: {error}"))?
+    .map_err(|error| error.to_string())?;
     if library
         .imports
         .has_active_jobs()
@@ -424,6 +427,7 @@ async fn restore(
 
     let storage = library.storage.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
         backup::restore_snapshot(&storage, &temporary.path().join("snapshot"))
     })
     .await
