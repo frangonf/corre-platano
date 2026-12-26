@@ -1,4 +1,5 @@
 mod readable;
+pub(crate) use readable::create_export_with_recovery;
 pub use readable::create_readable_export;
 
 use std::{
