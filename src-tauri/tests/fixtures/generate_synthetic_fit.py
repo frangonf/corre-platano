@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Generate the two public, wholly invented running FIT fixtures (Python 3 only).
+"""Generate public, wholly invented running FIT fixtures (Python 3 only).
 
 Run: python3 src-tauri/tests/fixtures/generate_synthetic_fit.py
 For a dated smoke fixture without modifying either checked-in file:
   python3 src-tauri/tests/fixtures/generate_synthetic_fit.py --date YYYY-MM-DD --output PATH
 
-Both checked-in files describe one session on 2026-09-18 12:00:00–12:40:00 UTC
+The two original files describe one session on 2026-09-18 12:00:00–12:40:00 UTC
 (14:00–14:40 in Europe/Madrid), with a FIT local offset of +120 minutes.
 There are 2401 records, indices 0..2400 inclusive, spaced by one second;
 distance is index * 2.5 m. A spherical 1000 m circle centered on invented
@@ -32,7 +32,10 @@ though they do not agree with the alternative recorded speed.
 File ID uses FIT manufacturer 255 (development), product 1, product_name
 'Synthetic Runner', and no serial number: these are not claims about a real
 device. FIT 14-byte header and whole-file CRCs are included. No fixture or
-external input is read. Default regeneration overwrites only these two files;
+external input is read. Default regeneration also writes two interval files with identical traces:
+120 s warm-up, 3 x (400 m at 4 m/s + 50 s recovery), 60 s cooldown.
+The timer pauses for 20 s after the second recovery. One watch records
+manual splits and the other marks kilometre splits independently.
 --date and --output generate only the primary fixture at the requested path.
 """
 
@@ -64,7 +67,7 @@ def crc(data):
     return value
 
 
-def generate(heart_rate, recorded_speed, start=START):
+def generate(heart_rate, recorded_speed, start=START, *, splits=None):
     end = start + 2400
     data = bytearray()
 
@@ -96,33 +99,75 @@ def generate(heart_rate, recorded_speed, start=START):
     message(0, file_id, 4, 255, 1, start, b"Synthetic Runner\0")
     message(1, event, start, 0, 0, 0)
 
-    # A 1000 m small circle on a sphere; the geodesic radius is chosen so
-    # its circumference, not merely its planar approximation, is 1000 m.
-    radius = 6371000.0
-    angular_radius = math.asin(1000.0 / (2 * math.pi * radius))
-    lat0, lon0 = map(math.radians, (43.0, -7.5))
-    for index in range(2401):
-        bearing = 2 * math.pi * (index % 400) / 400
-        lat = math.asin(math.sin(lat0) * math.cos(angular_radius) +
-                        math.cos(lat0) * math.sin(angular_radius) * math.cos(bearing))
-        lon = lon0 + math.atan2(math.sin(bearing) * math.sin(angular_radius) * math.cos(lat0),
-                                math.cos(angular_radius) - math.sin(lat0) * math.sin(lat))
-        lat_sc = round(math.degrees(lat) * 2**31 / 180)
-        lon_sc = round(math.degrees(lon) * 2**31 / 180)
-        if 1000 <= index <= 1004:
-            lat_sc = lon_sc = 0x7fffffff
-        speed = 0xffff if index == 1500 else recorded_speed
-        message(2, record, start + index, lat_sc, lon_sc, 3000, heart_rate,
-                80, index * 250, speed, 9375)
-        if index and index % 400 == 0:
-            lap_index = index // 400 - 1
-            message(3, lap, lap_index, start + index, 9, 1, start + index - 400,
-                    400000, 400000, 100000, 2500, 2500, heart_rate, heart_rate,
-                    80, 80, 2, 1)
-    message(1, event, end, 0, 4, 0)
-    message(4, session, 0, end, 8, 1, start, 1, 2400000, 2400000, 600000,
-            2500, 2500, heart_rate, heart_rate, 80, 80, 0, 6)
-    message(5, activity, end, 2400000, 1, 0, 26, 1, end + 7200)
+    if splits is not None:
+        # Keep the samples independent of the watch lap mode. Distances are cm.
+        steps = [(120, 250, 130)] + [(100, 400, 165), (50, 200, 140)] * 3 + [(60, 250, 125)]
+        elapsed = active = distance = ordinal = 0
+        lap_start = lap_active = lap_distance = 0
+        missing = 0x7fffffff
+
+        def sample(speed, bpm):
+            message(2, record, start + elapsed, missing, missing, 3000, bpm,
+                    80, distance, speed * 10, 9375)
+
+        sample(250, 130)
+        for step, (duration, speed, bpm) in enumerate(steps):
+            if step == 5:
+                message(1, event, start + elapsed, 0, 4, 0)
+                elapsed += 20
+                message(1, event, start + elapsed, 0, 0, 0)
+                sample(speed, bpm)
+                if splits == "manual":
+                    lap_start = elapsed
+            for second in range(1, duration + 1):
+                active += 1
+                elapsed += 1
+                distance += speed
+                sample(speed, bpm)
+                boundary = second == duration if splits == "manual" else distance % 100000 == 0
+                if boundary or (step == len(steps) - 1 and second == duration):
+                    metres_cm = distance - lap_distance
+                    seconds = active - lap_active
+                    avg = round(metres_cm * 10 / seconds)
+                    message(3, lap, ordinal, start + elapsed, 9, 1, start + lap_start,
+                            (elapsed - lap_start) * 1000, seconds * 1000, metres_cm,
+                            avg, 0xffff, bpm if splits == "manual" else 255, 255,
+                            80, 80, 0 if splits == "manual" else 2, 1)
+                    ordinal += 1
+                    lap_start, lap_active, lap_distance = elapsed, active, distance
+        end = start + elapsed
+        message(1, event, end, 0, 4, 0)
+        message(4, session, 0, end, 8, 1, start, 1, elapsed * 1000, active * 1000,
+                distance, round(distance * 10 / active), 4000, 255, 165, 80, 80, 0, ordinal)
+        message(5, activity, end, active * 1000, 1, 0, 26, 1, end + 7200)
+    else:
+        # A 1000 m small circle on a sphere; the geodesic radius is chosen so
+        # its circumference, not merely its planar approximation, is 1000 m.
+        radius = 6371000.0
+        angular_radius = math.asin(1000.0 / (2 * math.pi * radius))
+        lat0, lon0 = map(math.radians, (43.0, -7.5))
+        for index in range(2401):
+            bearing = 2 * math.pi * (index % 400) / 400
+            lat = math.asin(math.sin(lat0) * math.cos(angular_radius) +
+                            math.cos(lat0) * math.sin(angular_radius) * math.cos(bearing))
+            lon = lon0 + math.atan2(math.sin(bearing) * math.sin(angular_radius) * math.cos(lat0),
+                                    math.cos(angular_radius) - math.sin(lat0) * math.sin(lat))
+            lat_sc = round(math.degrees(lat) * 2**31 / 180)
+            lon_sc = round(math.degrees(lon) * 2**31 / 180)
+            if 1000 <= index <= 1004:
+                lat_sc = lon_sc = 0x7fffffff
+            speed = 0xffff if index == 1500 else recorded_speed
+            message(2, record, start + index, lat_sc, lon_sc, 3000, heart_rate,
+                    80, index * 250, speed, 9375)
+            if index and index % 400 == 0:
+                lap_index = index // 400 - 1
+                message(3, lap, lap_index, start + index, 9, 1, start + index - 400,
+                        400000, 400000, 100000, 2500, 2500, heart_rate, heart_rate,
+                        80, 80, 2, 1)
+        message(1, event, end, 0, 4, 0)
+        message(4, session, 0, end, 8, 1, start, 1, 2400000, 2400000, 600000,
+                2500, 2500, heart_rate, heart_rate, 80, 80, 0, 6)
+        message(5, activity, end, 2400000, 1, 0, 26, 1, end + 7200)
     header = struct.pack("<BBHI4s", 14, 0x20, 2140, len(data), b".FIT")
     header += struct.pack("<H", crc(header))
     content = header + data
@@ -145,3 +190,5 @@ if __name__ == "__main__":
         for name, hr, speed in [("synthetic-activity.fit", 150, 2500),
                                 ("synthetic-alternative.fit", 140, 2400)]:
             (directory / name).write_bytes(generate(hr, speed))
+        for name, mode in [("synthetic-intervals.fit", "manual"), ("synthetic-autolaps.fit", "distance")]:
+            (directory / name).write_bytes(generate(150, 2500, splits=mode))
