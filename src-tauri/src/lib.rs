@@ -14,6 +14,7 @@ pub mod library;
 pub mod maps;
 pub mod metrics;
 mod nearby;
+mod performance;
 pub mod planner;
 mod platform_credentials;
 mod question;
@@ -105,6 +106,7 @@ pub fn run() {
             execution::history::workout_execution_history,
             execution::reviews::save_workout_execution,
             execution::reviews::preview_workout_intervals,
+            performance::running_performance,
             seasons::training_history,
             year::training_year,
             year::save_training_card,

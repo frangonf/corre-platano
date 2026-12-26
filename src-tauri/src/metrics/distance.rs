@@ -182,7 +182,14 @@ pub fn reconstruct_distance(
         .map(|total| (total_m - total) / total);
     let worst_lap_residual = worst_lap_residual(&clipped, laps);
 
+    // Agreement at the finish cannot detect a stalled counter followed
+    // by a catch-up jump. Keep the observation but exclude suspect bests.
+    let plausible = session.sport != "running"
+        || distance_intervals.iter().all(|edge| {
+            edge.distance_m <= 12.0 * (edge.end_timestamp - edge.start_timestamp) as f64
+        });
     let eligible_for_records = timeline.resolved
+        && plausible
         && session_residual.is_some_and(|residual| residual.abs() <= DISTANCE_ELIGIBLE_RESIDUAL)
         && worst_lap_residual.is_none_or(|residual| residual.abs() <= DISTANCE_ELIGIBLE_RESIDUAL);
 
