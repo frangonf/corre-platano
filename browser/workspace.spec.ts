@@ -47,9 +47,9 @@ async function open(
         { weight: "100 900" },
       );
       document.fonts.add(inter);
-      // Load it before the first render. A select laid out with the fallback
-      // font keeps a slightly different text position after the swap.
-      void inter.load();
+      // Hold fixture responses until Inter is ready. A select laid out with
+      // the fallback font keeps a different text position after the swap.
+      const fontReady = inter.load();
       let linkedKey: unknown;
       const fixtureCalls: string[] = [];
       Object.assign(window, {
@@ -58,7 +58,8 @@ async function open(
         __TAURI_INTERNALS__: {
           transformCallback: () => 1,
           unregisterCallback: () => undefined,
-          invoke: (name: string, args: Record<string, unknown>) => {
+          invoke: async (name: string, args: Record<string, unknown>) => {
+            await fontReady;
             fixtureCalls.push(name);
             const calendar = data.planner_calendar;
             if (
@@ -173,9 +174,6 @@ async function open(
   );
   await page.goto("/#" + path);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
-  await page.evaluate(() =>
-    document.fonts.load("16px Inter").then(() => undefined),
-  );
 }
 
 for (const [locale, width, messages] of [
