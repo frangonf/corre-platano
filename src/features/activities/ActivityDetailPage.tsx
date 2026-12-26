@@ -1019,6 +1019,9 @@ function AnnotationEditor({
         queryClient.invalidateQueries({
           queryKey: ["activity-chart", detail.activity.id],
         }),
+        queryClient.invalidateQueries({
+          queryKey: ["workout-execution-history"],
+        }),
         queryClient.invalidateQueries({ queryKey: ["daily-series"] }),
         queryClient.invalidateQueries({ queryKey: ["planner-calendar"] }),
       ]);

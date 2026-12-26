@@ -3,7 +3,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 import en from "../messages/en.json" with { type: "json" };
 import es from "../messages/es.json" with { type: "json" };
 import gl from "../messages/gl.json" with { type: "json" };
-import { responses } from "./fixtures";
+import { responses, reviewedReps } from "./fixtures";
 
 const font = readFileSync(
   "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
@@ -36,7 +36,7 @@ async function open(
   path: string,
   language = "en",
   empty = false,
-  review = false,
+  review: boolean | "repetitions" = false,
 ) {
   await page.addInitScript(
     ({ data, language, font }) => {
@@ -186,7 +186,12 @@ async function open(
         },
       });
     },
-    { data: responses(empty, review), language, font },
+    {
+      data:
+        review === "repetitions" ? reviewedReps() : responses(empty, review),
+      language,
+      font,
+    },
   );
   await page.goto("/#" + path);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
@@ -385,6 +390,23 @@ test("inspect, correct and compare a linked run’s intervals", async ({
   await expect(
     review.getByRole("link", { name: "10 Mar 2026" }),
   ).toHaveAttribute("href", /activities\/previous$/);
+});
+test("compare five of six repetitions with recovery context", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page, "/activities/run", "en", false, "repetitions");
+  const notes = page.locator("#detail-notes");
+  await notes.getByText(en.execution_review).click();
+  await notes.getByText(en.execution_history, { exact: true }).click();
+  await expect(notes.getByText("Work reps compared · 5/6")).toBeVisible();
+  await expect(notes.getByText(/This session 4:18/)).toContainText("4:23/km");
+  await expect(
+    notes.getByText(en.execution_active_recovery).locator(".."),
+  ).toContainText("+30.0 s");
+  await expect(notes.getByText(/Reps with HR · 3\/5/)).toBeVisible();
+  await notes.getByText(en.execution_pair_rows).click();
+  await expect(notes.getByRole("rowheader")).toHaveCount(5);
 });
 test("edit a month entry and review repeated dates on a small screen", async ({
   page,
