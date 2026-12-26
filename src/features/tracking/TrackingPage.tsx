@@ -74,6 +74,11 @@ export function TrackingPage({
         {m.tracking_import_coverage_note()}
       </p>
 
+      {data.hasPhoneDistance && (
+        <p className="mt-2 text-sm text-amber-200">
+          {m.tracking_phone_totals()}
+        </p>
+      )}
       <TrackingSection icon={Target} title={m.tracking_goals_title()}>
         {data.goalProgress.length === 0 ? (
           <EmptyState>{m.tracking_goals_empty()}</EmptyState>
@@ -312,6 +317,11 @@ export function ComparisonGrid({
           <p className="mt-1 text-sm text-stone-400">
             {m.tracking_comparison_note()}
           </p>
+          {comparison.phoneGpsIds?.length ? (
+            <p className="mt-2 text-sm text-amber-200">
+              {m.activities_phone_comparison()}
+            </p>
+          ) : null}
           <ul className="mt-4 divide-y divide-white/10 text-sm">
             {comparison.activities.map((activity, index) => {
               const metrics = comparison.deltas.find(
@@ -332,6 +342,11 @@ export function ComparisonGrid({
                         : m.tracking_comparison_role_compared()}
                     </span>
                   </div>
+                  {comparison.phoneGpsIds?.includes(activity.id) && (
+                    <p className="mt-2 text-xs text-amber-200">
+                      {m.activities_phone_estimate()}
+                    </p>
+                  )}
                   <p className="mt-2 text-xs text-stone-400">
                     {[
                       metrics?.distanceM == null

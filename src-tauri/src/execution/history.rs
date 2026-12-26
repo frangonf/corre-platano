@@ -23,6 +23,7 @@ pub struct History {
 struct Summary {
     activity_id: String,
     local_date: String,
+    phone_gps: bool,
     matched_work: usize,
     total_work: usize,
     pace_seconds_per_km: Option<f64>,
@@ -61,6 +62,7 @@ fn summary(activity_id: String, local_date: String, review: &Execution) -> Summa
     Summary {
         activity_id,
         local_date,
+        phone_gps: review.phone_gps,
         matched_work,
         total_work,
         pace_seconds_per_km: totals.and_then(|(s, m)| pace(Some(s), Some(m))),
