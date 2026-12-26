@@ -9,6 +9,7 @@ import {
   workoutExecution,
 } from "@/lib/tauri-execution";
 import { m } from "@/paraglide/messages.js";
+import { ExecutionHistory } from "./ExecutionHistory";
 import { formatDistance, formatDuration } from "./format";
 
 function target(step: ExecutionStep) {
@@ -293,6 +294,12 @@ function IntervalEditor({
             {save.isPending ? m.ux_saving() : m.execution_save()}
           </Button>
         )
+      )}
+      {execution.saved && !changed && steps.some((s) => s.role === "work") && (
+        <ExecutionHistory
+          activityId={activityId}
+          revision={execution.revision}
+        />
       )}
     </>
   );

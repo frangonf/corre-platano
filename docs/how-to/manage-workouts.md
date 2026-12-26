@@ -38,3 +38,13 @@ A watch app must have written the session to Health Connect for this route to wo
 4. If you chose incorrectly, use **Undo** immediately. A later journal or calendar change can prevent reversal.
 
 A conflicting note, effort rating, shoe assignment or plan link can block the operation. Refresh and compare both entries before retrying. Keep both if you cannot establish which details belong to the recording. See [how entries count](../explanation/training-evidence.md).
+
+## Review intervals in a structured workout
+
+1. Open a FIT recording and choose **Link and mark complete** for a plan with at least two steps. The review needs one recording for the entire plan, the same sport and a resolved duplicate status.
+2. Open **Review intervals**. Compare each target with the lap or sample estimate shown below it. A likely match can still be wrong. Choose **Highlight step** to locate the effort on the charts and, when available, the route.
+3. Choose **Edit step** to pick a different interval or **No matching interval**. Use each interval once, in order. If two steps compete for the same interval, clear one first.
+4. Choose **Confirm and save matches**. You can reopen the review to correct it again. Reloading after a conflict discards your unsaved edits.
+5. Open **Compare past sessions** to see how many work intervals you matched and compare pace with up to five earlier reviews. Follow a date to inspect the recording.
+
+Reviews stay on the device and work offline. Changing a match leaves the recording and weekly totals alone. See [how interval review works](../reference/training-calendar.md#interval-review).

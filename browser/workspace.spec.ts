@@ -114,6 +114,23 @@ async function open(
               return Promise.resolve({ plan: candidate, calendarRevision: 2 });
             }
             if (
+              name === "save_workout_execution" &&
+              linkedKey &&
+              args.activityId === "run" &&
+              Object.keys(args).length === 3 &&
+              args.expectedRevision === data.workout_execution.revision &&
+              JSON.stringify(args.matches) === "[0,1,3]"
+            ) {
+              const execution = data.workout_execution;
+              execution.saved = true;
+              execution.revision = "confirmed";
+              execution.assignments = [0, 1, 3].map((interval) => ({
+                interval,
+                confidence: "confirmed",
+              }));
+              return Promise.resolve(structuredClone(execution));
+            }
+            if (
               name === "undo_planner_mutation" &&
               candidate &&
               linkedKey &&
@@ -329,6 +346,45 @@ test("review a run against its plan, save zero effort and undo only the link", a
   await review.getByRole("button", { name: en.planner_undo_button }).click();
   await expect(link).toBeEnabled();
   await expect(effort).toHaveValue("0");
+});
+test("inspect, correct and compare a linked run’s intervals", async ({
+  page,
+}) => {
+  await open(page, "/activities/run", "en", false, true);
+  const review = page.locator("#detail-notes");
+  await review
+    .getByRole("button", { name: /Link and mark complete · Morning run/ })
+    .click();
+  await review.getByText(en.execution_review).click();
+  const step = review.getByRole("button", {
+    name: en.execution_highlight.replace("{number}", "3"),
+  });
+  await expect(step).toContainText(en.execution_samples);
+  await expect(review.getByText(en.execution_uncertain)).toBeVisible();
+  await step.click();
+  const charts = page.locator("#detail-charts");
+  await expect(charts).toBeFocused();
+  await expect(charts).toContainText(
+    en.chart_selection_range
+      .replace("{start}", "20:00")
+      .replace("{end}", "30:00"),
+  );
+  await page.getByRole("button", { name: en.ux_notes, exact: true }).click();
+  await review
+    .getByRole("button", { name: en.execution_change.replace("{number}", "3") })
+    .click();
+  await review
+    .getByLabel(en.execution_select.replace("{number}", "3"))
+    .selectOption("3");
+  await expect(review.getByText(en.execution_changed)).toBeVisible();
+  await expect(step).toContainText("30:00–40:00");
+  await review.getByRole("button", { name: en.execution_save }).click();
+  await expect(review.getByText(en.execution_saved)).toBeVisible();
+  await expect(step).toContainText("30:00–40:00");
+  await review.getByText(en.execution_history, { exact: true }).click();
+  await expect(
+    review.getByRole("link", { name: "10 Mar 2026" }),
+  ).toHaveAttribute("href", /activities\/previous$/);
 });
 test("edit a month entry and review repeated dates on a small screen", async ({
   page,
