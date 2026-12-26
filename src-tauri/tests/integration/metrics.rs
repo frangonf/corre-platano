@@ -855,6 +855,7 @@ fn owner_seed_replaces_the_zero_estimate() {
         .expect("save profile");
     storage
         .upsert_load_seed(&LoadSeed {
+            method: METHOD_HR_RESERVE_TRIMP.into(),
             effective_date: "2026-01-01".to_owned(),
             ctl: 40.0,
             atl: 15.0,
@@ -864,7 +865,10 @@ fn owner_seed_replaces_the_zero_estimate() {
     let series = storage
         .daily_series(
             METHOD_HR_RESERVE_TRIMP,
-            storage.load_seed().expect("seed").as_ref(),
+            storage
+                .load_seed(METHOD_HR_RESERVE_TRIMP)
+                .expect("seed")
+                .as_ref(),
             false,
         )
         .expect("series");
@@ -877,4 +881,48 @@ fn owner_seed_replaces_the_zero_estimate() {
     // The day's TSB still reads the state before the day's load, built up
     // from the seed through the empty days that precede it.
     assert!(day.ctl > 0.0);
+}
+
+#[test]
+fn old_untyped_seeds_are_visible_but_never_applied_to_either_method() {
+    let dir = tempfile::tempdir().unwrap();
+    let storage = LibraryStorage::open(dir.path(), "UTC").unwrap();
+    let db = rusqlite::Connection::open(storage.database_path()).unwrap();
+    db.execute_batch("DROP TABLE method_load_seeds; DELETE FROM schema_migrations WHERE version>=15;
+        PRAGMA user_version=14; INSERT INTO load_seeds(effective_date,ctl,atl,created_at_utc) VALUES('2026-01-01',42,17,0);").unwrap();
+    drop(db);
+    drop(storage);
+    let storage = LibraryStorage::open(dir.path(), "UTC").unwrap();
+    let old = storage.load_seed("unassigned").unwrap().unwrap();
+    for method in [METHOD_HR_RESERVE_TRIMP, METHOD_SESSION_RPE] {
+        assert!(storage.load_seed(method).unwrap().is_none());
+        assert!(
+            storage
+                .daily_series(method, Some(&old), false)
+                .unwrap()
+                .seeded_from_zero
+        );
+        storage
+            .upsert_load_seed(&LoadSeed {
+                method: method.into(),
+                ..old.clone()
+            })
+            .unwrap();
+    }
+    let trimp = storage.load_seed(METHOD_HR_RESERVE_TRIMP).unwrap().unwrap();
+    assert!(
+        storage
+            .daily_series(METHOD_SESSION_RPE, Some(&trimp), false)
+            .unwrap()
+            .seeded_from_zero
+    );
+    storage.clear_load_seed(METHOD_HR_RESERVE_TRIMP).unwrap();
+    assert!(storage.load_seed(METHOD_SESSION_RPE).unwrap().is_some());
+    assert!(
+        storage
+            .load_seed(METHOD_HR_RESERVE_TRIMP)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(storage.load_seed("unassigned").unwrap(), Some(old));
 }

@@ -193,7 +193,11 @@ pub fn create_readable_export(
     export.json("activity_records.json", &records(&db, "activities")?)?;
     export.json("source_sessions.json", &records(&db, "source_sessions")?)?;
     export.json("profile.json", &frozen.profile_history()?)?;
-    export.json("load_seed.json", &frozen.load_seed()?)?;
+    export.json("load_seed.json", &frozen.load_seed("unassigned")?)?;
+    export.json(
+        "method_load_seeds.json",
+        &records(&db, "method_load_seeds")?,
+    )?;
     for table in [
         "goals",
         "shoes",

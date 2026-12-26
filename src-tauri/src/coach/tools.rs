@@ -748,7 +748,7 @@ impl ToolRuntime {
                 DAILY_LOAD_METHODS.join(", ")
             )));
         }
-        let seed = self.storage.load_seed().map_err(internal_failure)?;
+        let seed = self.storage.load_seed(&method).map_err(internal_failure)?;
         let series = self
             .storage
             .daily_series(&method, seed.as_ref(), false)
@@ -884,7 +884,7 @@ impl ToolRuntime {
                 if !DAILY_LOAD_METHODS.contains(&method.as_str()) {
                     return Err(ToolFailure::invalid("loadMethod is not recognized"));
                 }
-                let seed = self.storage.load_seed().map_err(internal_failure)?;
+                let seed = self.storage.load_seed(&method).map_err(internal_failure)?;
                 let series = self
                     .storage
                     .daily_series(&method, seed.as_ref(), false)

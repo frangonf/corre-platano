@@ -44,8 +44,14 @@ pub fn delete_profile_entry(
 }
 
 #[tauri::command]
-pub fn load_seed(library: tauri::State<'_, LibraryRuntime>) -> Result<Option<LoadSeed>, String> {
-    library.storage.load_seed().map_err(|e| e.to_string())
+pub fn load_seed(
+    method: String,
+    library: tauri::State<'_, LibraryRuntime>,
+) -> Result<Option<LoadSeed>, String> {
+    library
+        .storage
+        .load_seed(&method)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -60,8 +66,14 @@ pub fn upsert_load_seed(
 }
 
 #[tauri::command]
-pub fn clear_load_seed(library: tauri::State<'_, LibraryRuntime>) -> Result<i64, String> {
-    library.storage.clear_load_seed().map_err(|e| e.to_string())
+pub fn clear_load_seed(
+    method: String,
+    library: tauri::State<'_, LibraryRuntime>,
+) -> Result<i64, String> {
+    library
+        .storage
+        .clear_load_seed(&method)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -147,7 +159,7 @@ pub async fn daily_series(
         if !crate::metrics::daily::DAILY_LOAD_METHODS.contains(&method.as_str()) {
             return Err(format!("unknown load method: {method}"));
         }
-        let seed = storage.load_seed().map_err(|e| e.to_string())?;
+        let seed = storage.load_seed(&method).map_err(|e| e.to_string())?;
         storage
             .daily_series(&method, seed.as_ref(), false)
             .map_err(|e| e.to_string())
