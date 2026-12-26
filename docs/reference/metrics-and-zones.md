@@ -12,7 +12,7 @@ Rust owns metric calculations in `src-tauri/src/metrics/` and journal and calend
 | Daily load history     | Selected load method      | `2`     | Chronological CTL/ATL/TSB rebuilds                                          |
 | Cadence normalization  | `cadence-normalization`   | `1`     | Applies profile unit to running/walking only; other sports stay source-only |
 | Efficiency & drift     | `efficiency`              | `1`     | Efficiency factor, cardiac cost, HR decoupling                              |
-| Reconstructed distance | `distance-reconstruction` | `1`     | Per-interval GPS haversine with speed fallback                              |
+| Reconstructed distance | `distance-reconstruction` | `2`     | Per-interval GPS haversine with speed fallback                              |
 | Grade                  | `grade`                   | `1`     | Smoothed altitude over eligible reconstructed distance                      |
 | Grade-adjusted pace    | `gap-minetti`             | `1`     | Minetti grade–energy-cost ratio (always `estimated`)                        |
 
@@ -21,7 +21,8 @@ Rust owns metric calculations in `src-tauri/src/metrics/` and journal and calend
 - Adjacent FIT samples form half-open intervals `[t_i, t_(i+1))` accepted only when `0 < dt <= 5 s`.
 - Intervals bridging explicit `null` values, timer pauses, or gaps larger than `5 s` are rejected per channel (no terminal-sample bonus second and no extrapolation).
 - Active running time comes from FIT `timer` events (`start`, `stop_all`, `stop`). When events are absent or unusable, one continuous interval is inferred only if session start/end, elapsed duration, and timer duration agree within `1 s` (flagged `assumed_unpaused_timeline`); otherwise active-time metrics stay unavailable.
-- Coverage is duration-weighted (`covered_seconds / total_seconds`), never sample-counted.
+- Coverage is duration-weighted (`covered_seconds / total_seconds`), never sample-counted. Distance coverage includes missing active time before the first sample, between samples and after the last sample. Pauses break the trace without entering that denominator. Counter resets leave gaps.
+- Configured zone durations split each linear HR ramp by the fraction spent in each band. A steady value exactly at a boundary belongs to the lower band. The chart keeps missing time and pauses unclassified.
 
 ## Core formulas and gates
 
