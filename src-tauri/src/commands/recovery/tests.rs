@@ -217,7 +217,7 @@ fn upgrade_from_method_seeds_preserves_settings_without_creating_observations() 
         let db = storage.connection().unwrap();
         db.execute_batch(
             "DROP TABLE recovery_entries;
-             DELETE FROM schema_migrations WHERE version=16;
+             DELETE FROM schema_migrations WHERE version>=16;
              PRAGMA user_version=15;
              INSERT INTO method_load_seeds(method,effective_date,ctl,atl,created_at_utc)
              VALUES('session-rpe','2024-02-29',38,35,0);",

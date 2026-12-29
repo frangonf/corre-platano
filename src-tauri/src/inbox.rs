@@ -313,6 +313,19 @@ mod tests {
         let saved = super::reconcile_exercises(&db, vec![row(end, "a")]).unwrap();
         assert!(saved[0].already_saved);
         assert!(saved[0].overlap.is_none());
+        // Later planner edits prune old undo history, never a processed key.
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<250)
+             INSERT INTO planner_idempotency(idempotency_key,operation,request_json,response_json,inverse_json,created_at_utc)
+             SELECT 'move-plan-'||i,'updatePlan','{}','{}','{}',i FROM n;",
+        )
+        .unwrap();
+        let count: i64 = db
+            .query_row("SELECT count(*) FROM planner_idempotency", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 201);
+        let saved = super::reconcile_exercises(&db, vec![row(end, "a")]).unwrap();
+        assert!(saved[0].already_saved);
     }
 
     #[test]
