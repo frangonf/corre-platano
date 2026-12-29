@@ -2696,11 +2696,10 @@ pub(crate) fn load_calendar_actuals(
          SELECT j.activity_id, j.origin, j.local_date, j.local_time, j.sport, j.distance_m,
                 j.duration_seconds, j.session_rpe, j.note, link.plan_id, j.start_time_utc, j.local_date_source_json
          FROM journal j LEFT JOIN plan_actual_links link ON link.activity_id = j.activity_id
-         WHERE j.local_date BETWEEN ?1 AND ?2
-         ORDER BY j.local_date, j.local_time IS NULL, j.local_time, j.activity_id",
+         WHERE j.local_date BETWEEN ?1 AND ?2",
         crate::storage::activities::TRAINING_SESSIONS
     ))?;
-    statement
+    let mut actuals = statement
         .query_map(params![range_start, range_end], |row| {
             Ok(CalendarActualActivity {
                 activity_id: row.get(0)?,
@@ -2718,8 +2717,16 @@ pub(crate) fn load_calendar_actuals(
                 linked_plan_id: row.get(9)?,
             })
         })?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(StorageError::from)
+        .collect::<Result<Vec<_>, _>>()?;
+    // Recorded times are only known here, so SQL cannot order them.
+    actuals.sort_by(|a, b| {
+        a.local_date
+            .cmp(&b.local_date)
+            .then_with(|| a.local_time.is_none().cmp(&b.local_time.is_none()))
+            .then_with(|| a.local_time.cmp(&b.local_time))
+            .then_with(|| a.activity_id.cmp(&b.activity_id))
+    });
+    Ok(actuals)
 }
 
 fn load_plan_actuals(

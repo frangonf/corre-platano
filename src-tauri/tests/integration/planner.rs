@@ -120,6 +120,53 @@ fn calendar_projects_recorded_and_manual_activities_without_creating_plans() {
 }
 
 #[test]
+fn calendar_orders_recorded_activities_by_their_local_time() {
+    let directory = tempfile::tempdir().unwrap();
+    let storage = LibraryStorage::open(directory.path(), "Europe/Madrid").unwrap();
+    FitImportService::new(storage.clone())
+        .import_bytes("baseline.fit", BASELINE_FIT)
+        .unwrap();
+    for (revision, time) in [Some("18:00"), None, Some("08:30")].into_iter().enumerate() {
+        storage
+            .create_manual_activity(
+                &NewManualActivity {
+                    local_date: "2026-09-18".to_owned(),
+                    local_time: time.map(str::to_owned),
+                    sport: "walking".to_owned(),
+                    duration_seconds: 1_800.0,
+                    distance_m: None,
+                    session_rpe: None,
+                    note: None,
+                    shoe_id: None,
+                    plan_id: None,
+                    expected_plan_revision: None,
+                },
+                revision as i64,
+                &format!("manual-{revision}"),
+            )
+            .unwrap();
+    }
+
+    let day = storage
+        .planner_calendar("2026-09-18", "2026-09-18")
+        .unwrap();
+    let order: Vec<_> = day
+        .actual_activities
+        .iter()
+        .map(|actual| (actual.origin.as_str(), actual.local_time.as_deref()))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            ("manual", Some("08:30")),
+            ("fit", Some("14:00")),
+            ("manual", Some("18:00")),
+            ("manual", None),
+        ]
+    );
+}
+
+#[test]
 fn stores_local_planning_context_with_revision_checks() {
     let directory = tempfile::tempdir().expect("create test directory");
     let storage = LibraryStorage::open(directory.path(), "Europe/Madrid").expect("open storage");
