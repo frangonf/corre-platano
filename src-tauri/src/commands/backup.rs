@@ -23,7 +23,7 @@ mod tests {
         let path = root.path().join("library.correplatano-backup");
         fs::write(&path, b"previous backup").unwrap();
 
-        let error = write_local_archive(&path, |output| {
+        let error = write_local_archive(&path, root.path(), |output| {
             output.write_all(b"partial")?;
             Err(io::ErrorKind::StorageFull.into())
         })
@@ -40,7 +40,7 @@ mod tests {
         let path = root.path().join("library.correplatano-backup");
         fs::write(&path, b"previous backup").unwrap();
 
-        write_local_archive(&path, |output| {
+        write_local_archive(&path, root.path(), |output| {
             output.write_all(b"new")?;
             assert_eq!(fs::read(&path)?, b"previous backup");
             output.write_all(b" backup")
@@ -48,6 +48,59 @@ mod tests {
         .unwrap();
 
         assert_eq!(fs::read(&path).unwrap(), b"new backup");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacing_an_archive_keeps_its_symlink_and_permissions() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let path = other.path().join("real");
+        let link = root.path().join("library.correplatano-backup");
+        fs::write(&path, b"previous backup").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+
+        write_local_archive(&link, root.path(), |output| output.write_all(b"new")).unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
+
+        // Renaming must not get around a file the owner made read-only.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o440)).unwrap();
+        if fs::OpenOptions::new().write(true).open(&path).is_err() {
+            write_local_archive(&link, root.path(), |output| output.write_all(b"newer"))
+                .unwrap_err();
+            assert_eq!(fs::read(&path).unwrap(), b"new");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn existing_archive_is_replaced_in_a_folder_that_allows_no_new_files() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("shared");
+        fs::create_dir(&folder).unwrap();
+        let path = folder.join("library.correplatano-backup");
+        fs::write(&path, b"previous backup").unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+        // Root ignores folder permissions, so there is nothing to test there.
+        if tempfile::tempfile_in(&folder).is_err() {
+            write_local_archive(&path, root.path(), |output| {
+                output.write_all(b"partial")?;
+                Err(io::ErrorKind::StorageFull.into())
+            })
+            .unwrap_err();
+            assert_eq!(fs::read(&path).unwrap(), b"previous backup");
+            write_local_archive(&path, root.path(), |output| output.write_all(b"new")).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"new");
+        }
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
     }
 
     #[test]
@@ -358,11 +411,34 @@ pub async fn export_library(
 
 fn write_local_archive(
     destination: &Path,
+    staging: &Path,
     write: impl FnOnce(&mut fs::File) -> io::Result<()>,
 ) -> io::Result<()> {
+    // Replace the file behind a link, not the link.
+    let destination = &fs::canonicalize(destination).unwrap_or_else(|_| destination.to_owned());
+    // Opening for writing also stops a rename from replacing a read-only file.
+    let permissions = match fs::OpenOptions::new().write(true).open(destination) {
+        Ok(existing) => Some(existing.metadata()?.permissions()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
     let parent = destination.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    let mut temporary = match tempfile::NamedTempFile::new_in(parent) {
+        // The folder can allow changes to this file but no new ones.
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied && permissions.is_some() => {
+            return write_document(
+                staging,
+                || fs::File::open(destination),
+                || fs::File::create(destination),
+                write,
+            );
+        }
+        result => result?,
+    };
     write(temporary.as_file_mut())?;
+    if let Some(permissions) = permissions {
+        temporary.as_file().set_permissions(permissions)?;
+    }
     temporary.as_file().sync_all()?;
     temporary.persist(destination)?;
     Ok(())
@@ -455,13 +531,13 @@ async fn write_archive(
             output.flush()
         };
         match destination {
-            FilePath::Path(path) => write_local_archive(&path, write),
+            FilePath::Path(path) => write_local_archive(&path, temporary.path(), write),
             #[cfg(desktop)]
             FilePath::Url(url) if url.scheme() == "file" => {
                 let path = url
                     .to_file_path()
                     .map_err(|_| io::ErrorKind::InvalidInput)?;
-                write_local_archive(&path, write)
+                write_local_archive(&path, temporary.path(), write)
             }
             uri => write_document(
                 temporary.path(),
