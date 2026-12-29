@@ -78,6 +78,25 @@ mod tests {
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn document_write_accepts_a_provider_that_streams() {
+        let root = tempfile::tempdir().unwrap();
+        let (mut reader, writer) = io::pipe().unwrap();
+        let writer = std::os::fd::OwnedFd::from(writer);
+        write_document(
+            root.path(),
+            || Err(io::ErrorKind::NotFound.into()),
+            || Ok(fs::File::from(writer.try_clone()?)),
+            |output| output.write_all(b"backup"),
+        )
+        .unwrap();
+        drop(writer);
+        let mut received = String::new();
+        reader.read_to_string(&mut received).unwrap();
+        assert_eq!(received, "backup");
+    }
+
     #[test]
     fn document_write_reports_when_the_previous_contents_are_lost() {
         let root = tempfile::tempdir().unwrap();
@@ -349,6 +368,15 @@ fn write_local_archive(
     Ok(())
 }
 
+// Android can accept every byte and only then fail to store them. Confirm they
+// reached the storage. A provider that streams has nothing to sync.
+fn sync_document(document: &fs::File) -> io::Result<()> {
+    document.sync_all().or_else(|error| match error.kind() {
+        io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported => Ok(()),
+        _ => Err(error),
+    })
+}
+
 // A document provider grants one file, so nothing can be renamed over it. Keep
 // its contents in private storage and put them back if the write fails.
 fn write_document(
@@ -365,13 +393,21 @@ fn write_document(
         }
         Err(_) => None,
     };
-    let Err(error) = truncate().and_then(|mut output| write(&mut output)) else {
+    let written = truncate().and_then(|mut output| {
+        write(&mut output)?;
+        sync_document(&output)
+    });
+    let Err(error) = written else {
         return Ok(());
     };
     if let Some(mut previous) = previous {
         previous
             .rewind()
-            .and_then(|()| io::copy(&mut previous, &mut truncate()?))
+            .and_then(|()| {
+                let mut output = truncate()?;
+                io::copy(&mut previous, &mut output)?;
+                sync_document(&output)
+            })
             .map_err(|lost| {
                 io::Error::new(
                     error.kind(),
