@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::{self, Read as _, Write as _},
+    io::{self, Read as _, Seek as _, Write as _},
     path::Path,
 };
 
@@ -48,6 +48,70 @@ mod tests {
         .unwrap();
 
         assert_eq!(fs::read(&path).unwrap(), b"new backup");
+    }
+
+    #[test]
+    fn failed_document_write_puts_the_previous_contents_back() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("document");
+        fs::write(&path, b"previous backup").unwrap();
+        let save = |write: fn(&mut fs::File) -> io::Result<()>| {
+            write_document(
+                root.path(),
+                || fs::File::open(&path),
+                || fs::File::create(&path),
+                write,
+            )
+        };
+
+        let error = save(|output| {
+            output.write_all(b"partial")?;
+            Err(io::ErrorKind::StorageFull.into())
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+        assert_eq!(fs::read(&path).unwrap(), b"previous backup");
+
+        save(|output| output.write_all(b"new")).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        // The private copy never outlives the call.
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn document_write_reports_when_the_previous_contents_are_lost() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("document");
+        fs::write(&path, b"previous backup").unwrap();
+        let opened = std::cell::Cell::new(false);
+        let error = write_document(
+            root.path(),
+            || fs::File::open(&path),
+            || {
+                if opened.replace(true) {
+                    return Err(io::ErrorKind::PermissionDenied.into());
+                }
+                fs::File::create(&path)
+            },
+            |_| Err(io::ErrorKind::StorageFull.into()),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("previous file could not be"));
+    }
+
+    #[test]
+    fn document_is_untouched_when_its_contents_cannot_be_kept() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("document");
+        fs::write(&path, b"previous backup").unwrap();
+        write_document(
+            &root.path().join("missing"),
+            || fs::File::open(&path),
+            || panic!("must not truncate the document"),
+            |_| Ok(()),
+        )
+        .unwrap_err();
+        assert_eq!(fs::read(&path).unwrap(), b"previous backup");
     }
 
     #[test]
@@ -285,6 +349,39 @@ fn write_local_archive(
     Ok(())
 }
 
+// A document provider grants one file, so nothing can be renamed over it. Keep
+// its contents in private storage and put them back if the write fails.
+fn write_document(
+    staging: &Path,
+    read: impl FnOnce() -> io::Result<fs::File>,
+    truncate: impl Fn() -> io::Result<fs::File>,
+    write: impl FnOnce(&mut fs::File) -> io::Result<()>,
+) -> io::Result<()> {
+    // Some providers cannot read a document that was only just created.
+    let previous = match read() {
+        Ok(mut document) => {
+            let mut copy = tempfile::tempfile_in(staging)?;
+            (io::copy(&mut document, &mut copy)? > 0).then_some(copy)
+        }
+        Err(_) => None,
+    };
+    let Err(error) = truncate().and_then(|mut output| write(&mut output)) else {
+        return Ok(());
+    };
+    if let Some(mut previous) = previous {
+        previous
+            .rewind()
+            .and_then(|()| io::copy(&mut previous, &mut truncate()?))
+            .map_err(|lost| {
+                io::Error::new(
+                    error.kind(),
+                    format!("{error}; the previous file could not be put back: {lost}"),
+                )
+            })?;
+    }
+    Err(error)
+}
+
 async fn write_archive(
     app: tauri::AppHandle,
     library: tauri::State<'_, LibraryRuntime>,
@@ -330,12 +427,20 @@ async fn write_archive(
                     .map_err(|_| io::ErrorKind::InvalidInput)?;
                 write_local_archive(&path, write)
             }
-            // Mobile document providers grant access to the selected URI only.
-            uri => {
-                let mut options = OpenOptions::new();
-                options.write(true).create(true).truncate(true);
-                write(&mut app.fs().open(uri, options)?)
-            }
+            uri => write_document(
+                temporary.path(),
+                || {
+                    let mut options = OpenOptions::new();
+                    options.read(true);
+                    app.fs().open(uri.clone(), options)
+                },
+                || {
+                    let mut options = OpenOptions::new();
+                    options.write(true).create(true).truncate(true);
+                    app.fs().open(uri.clone(), options)
+                },
+                write,
+            ),
         }
     })
     .await
