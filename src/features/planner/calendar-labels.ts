@@ -36,6 +36,10 @@ export function actualTitle(actual: CalendarActualActivity): string {
 
 export function actualSummary(actual: CalendarActualActivity): string {
   const parts: string[] = [];
+  // The agenda already leads a manual entry with its time.
+  if (actual.origin !== "manual" && actual.localTime) {
+    parts.push(actual.localTime);
+  }
   if (actual.durationSeconds != null) {
     parts.push(formatDuration(actual.durationSeconds));
   }
