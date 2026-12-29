@@ -179,6 +179,7 @@ describe("PlannerPage", () => {
           activityId: "fit:fictional:0",
           origin: "fit",
           localDate: "2024-04-12",
+          localTime: "06:30",
           sport: "running",
           distanceM: 7_500,
           durationSeconds: 2_400,
@@ -214,6 +215,9 @@ describe("PlannerPage", () => {
     expect(
       within(dayAgenda!).getByText(m.planner_actual_view_link()),
     ).toBeInTheDocument();
+    expect(
+      within(dayAgenda!).getByText("06:30 · 40:00 · 7.50 km"),
+    ).toBeInTheDocument();
     fireEvent.click(
       within(dayAgenda!).getByRole("button", {
         name: m.planner_actual_open_label({
@@ -226,7 +230,7 @@ describe("PlannerPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: m.planner_view_week() }),
     );
-    expect(screen.getByText("40:00 · 7.50 km")).toBeInTheDocument();
+    expect(screen.getByText("06:30 · 40:00 · 7.50 km")).toBeInTheDocument();
     expect(
       screen.queryByText(
         new RegExp(m.planner_actual_summary_rpe({ value: "null" })),
