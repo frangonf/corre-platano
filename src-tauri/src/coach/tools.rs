@@ -620,8 +620,9 @@ impl ToolRuntime {
             return Ok(None);
         }
         let db = self.storage.connection().map_err(internal_failure)?;
-        let Some(review) = crate::execution::saved_execution(&db, id).map_err(internal_failure)?
-        else {
+        // This section is optional. An unreadable review or plan origin withholds
+        // it, never the activity itself.
+        let Ok(Some(review)) = crate::execution::saved_execution(&db, id) else {
             return Ok(None);
         };
         // A stored target can predate the current plan. Both versions must
@@ -636,8 +637,8 @@ impl ToolRuntime {
         {
             return Ok(None);
         }
-        let Some(lineage) = coach_plan_shareable_categories(&db, &review.plan_id, &self.consent)
-            .map_err(internal_failure)?
+        let Ok(Some(lineage)) =
+            coach_plan_shareable_categories(&db, &review.plan_id, &self.consent)
         else {
             return Ok(None);
         };
@@ -2296,6 +2297,40 @@ mod tests {
             !runtime
                 .used_categories()
                 .contains(&ConsentCategory::PlanningContext)
+        );
+
+        // A damaged review withholds interval evidence, not the activity.
+        storage
+            .finish_coach_run(
+                "long",
+                crate::coach::records::RunStatus::Finished,
+                Some(1),
+                Default::default(),
+                None,
+            )
+            .unwrap();
+        storage
+            .connection()
+            .unwrap()
+            .execute("UPDATE execution_reviews SET matches_json = '[0]'", [])
+            .unwrap();
+        let consent = storage.coach_config().unwrap().consent;
+        let damaged = test_runtime(&storage, &conversation, "damaged", consent);
+        let output = damaged
+            .execute(
+                CoachToolName::GetActivityDetail,
+                json!({"activityId":activity}),
+            )
+            .await
+            .unwrap();
+        let data = &output.as_json().unwrap()["data"];
+        assert!(data["activity"].is_object());
+        assert!(data["metrics"].is_object());
+        assert!(data.get("intervalExecution").is_none());
+        assert!(
+            !damaged
+                .used_categories()
+                .contains(&ConsentCategory::GoalsAndSchedule)
         );
     }
 
