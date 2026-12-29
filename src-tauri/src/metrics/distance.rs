@@ -412,42 +412,56 @@ pub fn gap_pace_metric(
 
 // Integrate local cost before combining climbs and descents. Aggregate
 // consecutive edges for at least 25 m to avoid amplifying one-second
-// elevation jitter. Keep the final partial section; never smooth over stops.
+// elevation jitter. A shorter remainder joins the section before it; never
+// smooth over stops.
 fn equivalent_flat_distance(intervals: &[DistanceInterval]) -> Option<f64> {
     const SECTION_M: f64 = 25.;
-    let cost = |rise: f64, metres: f64| -> Option<f64> {
-        if metres == 0. {
-            return Some(0.);
-        }
-        let grade = rise / metres;
-        // Outside the treadmill study's slope range the polynomial is unsupported.
-        if !(-0.45..=0.45).contains(&grade) {
-            return None;
-        }
-        Some(metres * minetti_cost(grade) / minetti_cost(0.))
-    };
-    let (mut equivalent, mut rise, mut metres) = (0., 0., 0.);
+    // Sections of (rise, metres), grouped by uninterrupted run.
+    let mut runs: Vec<Vec<(f64, f64)>> = vec![Vec::new()];
     let mut previous_end = None;
     for edge in intervals {
         if edge.source == "gap" || previous_end.is_some_and(|t| t != edge.start_timestamp) {
-            equivalent += cost(rise, metres)?;
-            rise = 0.;
-            metres = 0.;
+            runs.push(Vec::new());
         }
         previous_end = Some(edge.end_timestamp);
         if edge.source == "gap" || edge.distance_m == 0. {
             continue;
         }
-        rise += edge.altitude_end_m? - edge.altitude_start_m?;
-        metres += edge.distance_m;
-        if metres >= SECTION_M {
-            equivalent += cost(rise, metres)?;
-            rise = 0.;
-            metres = 0.;
+        let rise = edge.altitude_end_m? - edge.altitude_start_m?;
+        let run = runs.last_mut()?;
+        match run.last_mut() {
+            Some(section) if section.1 < SECTION_M => {
+                section.0 += rise;
+                section.1 += edge.distance_m;
+            }
+            _ => run.push((rise, edge.distance_m)),
         }
     }
-    equivalent += cost(rise, metres)?;
-    (equivalent.is_finite() && equivalent > 0.).then_some(equivalent)
+    let (mut equivalent, mut measured) = (0., false);
+    for mut run in runs {
+        if run.len() > 1
+            && let Some((rise, metres)) = run.pop_if(|section| section.1 < SECTION_M)
+            && let Some(section) = run.last_mut()
+        {
+            section.0 += rise;
+            section.1 += metres;
+        }
+        for (rise, metres) in run {
+            // Too short to measure a slope on its own: count it as flat.
+            if metres < SECTION_M {
+                equivalent += metres;
+                continue;
+            }
+            let grade = rise / metres;
+            // Outside the treadmill study's slope range the polynomial is unsupported.
+            if !(-0.45..=0.45).contains(&grade) {
+                return None;
+            }
+            equivalent += metres * minetti_cost(grade) / minetti_cost(0.);
+            measured = true;
+        }
+    }
+    (measured && equivalent.is_finite()).then_some(equivalent)
 }
 
 /// Compute distance-weighted grade after a deterministic three-point moving
@@ -722,6 +736,39 @@ mod tests {
         assert!(simulate("walking", Some(0.), 0.).is_none());
         assert!(simulate("running", None, 0.).is_none());
         assert!(simulate("running", Some(20.), 40.).is_none());
+    }
+
+    #[test]
+    fn altitude_jitter_in_short_leftovers_does_not_withhold_flat_equivalence() {
+        let edge = |start: i64, metres: f64, rise: f64| DistanceInterval {
+            start_timestamp: start,
+            end_timestamp: start + 1,
+            distance_m: metres,
+            source: "recorded",
+            altitude_start_m: Some(0.),
+            altitude_end_m: Some(rise),
+        };
+        let flat = |metres: f64| metres;
+        let climb =
+            |metres: f64, rise: f64| metres * minetti_cost(rise / metres) / minetti_cost(0.);
+        let close = |edges: &[DistanceInterval], expected: f64| {
+            let actual = equivalent_flat_distance(edges).unwrap();
+            assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+        };
+        // A steep 3 m remainder joins the section before it.
+        close(&[edge(0, 25., 0.), edge(1, 3., 1.6)], climb(28., 1.6));
+        // The same applies before a pause, without smoothing over the stop.
+        close(
+            &[edge(0, 25., 0.), edge(1, 3., 1.6), edge(9, 25., 1.)],
+            climb(28., 1.6) + climb(25., 1.),
+        );
+        // A fragment alone between pauses is too short to measure a slope.
+        close(
+            &[edge(0, 25., 1.), edge(5, 3., 1.6), edge(9, 25., 0.)],
+            climb(25., 1.) + flat(3.) + flat(25.),
+        );
+        assert!(equivalent_flat_distance(&[edge(0, 3., 0.)]).is_none());
+        assert!(equivalent_flat_distance(&[edge(0, 25., 0.), edge(1, 25., 12.)]).is_none());
     }
 
     #[test]
